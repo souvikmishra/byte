@@ -905,6 +905,12 @@
   // `trigger` says where the change came from ('init' | 'storage' | 'compare' |
   // 'navigate' | 'instant'); only 'storage' may animate (Core.motionMode).
   function applyAll(trigger = 'instant') {
+    // A change during phase B (e.g. + + on the stepper): the cards' rects now
+    // include the running FLIP, so the next FLIP starts where they are seen.
+    let seen = null;
+    if (trigger === 'storage' && motion && !motion.commit) {
+      try { seen = cardRects(); } catch (_) { /* start from the layout */ }
+    }
     settleMotion();
     const target = Core.effectiveState(settings, { comparing });
     miniplayerEnabled = target.miniplayer;
@@ -915,7 +921,7 @@
       } catch (_) { /* fail safe: instant */ }
     }
     const changes = Core.diffState(state, target);
-    if (mode === 'animate' && changes.length) transition(target, changes);
+    if (mode === 'animate' && changes.length) transition(target, changes, seen);
     else commitState(target);
   }
 
@@ -991,40 +997,44 @@
     };
   }
 
-  // In-view, outermost matches of the features' selectors with their rects. Reads only.
-  function motionTargets(features) {
-    const found = new Set();
+  // In-view, outermost matches of the features' selectors: { el, r, feature }.
+  // `skip` drops targets before the MAX_FADE cap counts them. Reads only.
+  function motionTargets(features, skip = () => false) {
+    const found = new Map(); // element -> feature
     for (const f of features) {
       for (const sel of Core.HIGHLIGHT_SELECTORS[f] || []) {
-        try { document.querySelectorAll(sel).forEach(el => found.add(el)); } catch (_) {}
+        try { document.querySelectorAll(sel).forEach(el => { if (!found.has(el)) found.set(el, f); }); } catch (_) {}
       }
     }
     const out = [];
-    for (const el of found) {
+    for (const [el, feature] of found) {
       if (out.length >= M.MAX_FADE) break;
       let p = el.parentElement;
       while (p && !found.has(p)) p = p.parentElement;
-      if (p) continue;
+      if (p || skip(el)) continue;
       const r = el.getBoundingClientRect();
-      if (Core.inView(r, innerHeight, M.VIEW_MARGIN_PX)) out.push({ el, r });
+      if (Core.inView(r, innerHeight, M.VIEW_MARGIN_PX)) out.push({ el, r, feature });
     }
     return out;
   }
 
-  // Each target with the box to collapse/expand when it is a full-width row
-  // (outside the grid while the grid FLIPs), at most MAX_COLLAPSE; else null = fade.
+  // { el, box, row }: `row` = full width (a fade lifts instead of scaling);
+  // `box` = collapse/expand it. A feature's rows collapse only outside the
+  // FLIPping grid, never for thumbnails, and only when all of them can (at
+  // most MAX_COLLAPSE); otherwise that feature's targets all fade.
   function planRows(targets, flip) {
-    let rows = 0;
-    return targets.map(({ el, r }) => {
-      if (rows >= M.MAX_COLLAPSE || (flip && el.closest('ytd-rich-grid-renderer'))) return { el, box: null };
+    const plans = targets.map(({ el, r, feature }) => {
       let p = el.parentElement;
       while (p && !p.getBoundingClientRect().width) p = p.parentElement;
-      if (!p || r.width < M.ROW_RATIO * p.getBoundingClientRect().width) return { el, box: null };
       const cs = getComputedStyle(el);
-      if (cs.display === 'inline') return { el, box: null };
-      rows++;
-      return { el, box: measureBox(el, cs) };
+      const row = !!p && r.width >= M.ROW_RATIO * p.getBoundingClientRect().width && cs.display !== 'inline';
+      const collapsible = row && feature !== 'thumbs' && !(flip && el.closest('ytd-rich-grid-renderer'));
+      return { el, feature, row, box: collapsible ? measureBox(el, cs) : null };
     });
+    const count = {};
+    for (const p of plans) if (p.box) count[p.feature] = (count[p.feature] || 0) + 1;
+    return plans.map(({ el, feature, row, box }) =>
+      ({ el, row, box: count[feature] > M.MAX_COLLAPSE ? null : box }));
   }
 
   function gridCards() {
@@ -1037,7 +1047,7 @@
     for (const el of gridCards()) {
       if (rects.size >= M.MAX_FLIP) break;
       const r = el.getBoundingClientRect();
-      if (r.height && r.bottom < -M.VIEW_MARGIN_PX) continue;
+      if (!r.width || !r.height || r.bottom < -M.VIEW_MARGIN_PX) continue;
       if (r.top > 2 * innerHeight) break;
       rects.set(el, r);
     }
@@ -1045,28 +1055,30 @@
   }
 
   // Phase A: leaving content fades (or collapses, for rows), then phase B.
-  function transition(target, changes) {
+  // `seen`: card rects read during a running phase B (see applyAll), or null.
+  function transition(target, changes, seen) {
     try {
       if (!canAnimate()) { commitState(target); return; }
       // Every feature diffState reports can move the grid's cards.
-      const flip = [...cardRects().values()].some(r => Core.inView(r, innerHeight, M.VIEW_MARGIN_PX));
+      const inView = r => Core.inView(r, innerHeight, M.VIEW_MARGIN_PX);
+      const flip = [...cardRects().values(), ...(seen ? seen.values() : [])].some(inView);
       const leaving = planRows(motionTargets(changes.filter(c => c.dir === 'hide').map(c => c.feature)), flip);
       const m = startMotion(() => commitState(target));
-      for (const { el, box } of leaving) {
-        play(m, el, box ? Core.collapseKeyframes(box) : Core.fadeKeyframes('out'), M.HIDE_MS, 'forwards');
+      for (const { el, box, row } of leaving) {
+        play(m, el, box ? Core.collapseKeyframes(box) : Core.fadeKeyframes('out', { row }), M.HIDE_MS, 'forwards');
       }
-      const next = () => arrive(target, changes, flip);
-      if (!endMotion(m, M.HIDE_MS, next)) next();
+      if (endMotion(m, M.HIDE_MS, () => arrive(target, changes, flip, null))) return;
+      arrive(target, changes, flip, seen); // nothing left first: the seen rects are still true
     } catch (_) {
       fallback(target);
     }
   }
 
   // Phase B: commit, FLIP the grid cards to their new places, bring arrivals in.
-  function arrive(target, changes, flip) {
+  function arrive(target, changes, flip, seen) {
     try {
       const vh = innerHeight, band = M.VIEW_MARGIN_PX;
-      const before = flip ? cardRects() : new Map();
+      const before = !flip ? new Map() : seen || cardRects();
       settleMotion(); // commits phase A and cancels its animations
       if (state !== target) commitState(target);
 
@@ -1081,15 +1093,15 @@
           const shownAfter = Core.inView(a, vh, band);
           if (!shownAfter && !(b && Core.inView(b, vh, band))) continue;
           const d = b && b.width > 0 ? Core.flipDelta(b, a, { scale }) : null;
-          if (d) flips.push({ el, d });
-          else if (shownAfter && !(b && b.width > 0)) fadeIns.push(el);
+          if (d && !Core.flipScaleTooLarge(d.s)) flips.push({ el, d });
+          else if (shownAfter && (d || !(b && b.width > 0))) fadeIns.push(el);
           else continue;
           moved.add(el);
         }
       }
       const inMoved = el => { for (let p = el; p; p = p.parentElement) if (moved.has(p)) return true; return false; };
       const shows = changes.filter(c => c.dir === 'show').map(c => c.feature);
-      const arrivals = planRows(motionTargets(shows).filter(t => !inMoved(t.el)), flip);
+      const arrivals = planRows(motionTargets(shows, inMoved), flip);
 
       // Writes.
       const m = startMotion(null);
@@ -1097,9 +1109,11 @@
         play(m, el, [{ transform: `translate(${d.dx}px, ${d.dy}px) scale(${d.s})`, transformOrigin: '0 0' },
           { transform: 'none', transformOrigin: '0 0' }], M.FLIP_MS);
       }
-      for (const el of fadeIns) play(m, el, Core.fadeKeyframes('in'), M.SHOW_MS);
-      for (const { el, box } of arrivals) {
-        play(m, el, box ? Core.expandKeyframes(box) : Core.fadeKeyframes('in'), M.SHOW_MS);
+      for (const el of fadeIns) {
+        play(m, el, Core.fadeKeyframes('in', { row: el.matches('ytd-rich-section-renderer') }), M.SHOW_MS);
+      }
+      for (const { el, box, row } of arrivals) {
+        play(m, el, box ? Core.expandKeyframes(box) : Core.fadeKeyframes('in', { row }), M.SHOW_MS);
       }
       endMotion(m, Math.max(flips.length ? M.FLIP_MS : 0, M.SHOW_MS) + 32);
     } catch (_) {
@@ -1131,15 +1145,18 @@
   }
 
   function foldInsight(bar) {
+    const panel = bar.querySelector('.byte-ib-rest');
+    let box = null;
+    // Measured before settling: a fold during the unfold starts at the height seen.
+    try { if (panel && canAnimate()) box = measureBox(panel); } catch (_) {}
     settleMotion();
     insightExpanded = false;
     try {
-      const panel = bar.querySelector('.byte-ib-rest');
-      if (!panel || !canAnimate()) { syncExpanded(bar); return; }
+      if (!box) { syncExpanded(bar); return; }
       syncPill(bar);
       const m = startMotion(() => syncExpanded(bar));
       m.bar = true;
-      play(m, panel, Core.collapseKeyframes(measureBox(panel)), M.FOLD_MS, 'forwards');
+      play(m, panel, Core.collapseKeyframes(box), M.FOLD_MS, 'forwards');
       endMotion(m, M.FOLD_MS);
     } catch (_) {
       settleMotion();
@@ -1263,10 +1280,13 @@
         applyHighlight();
       }
     });
+    // Closing the popup mid-animation must not cut it: re-apply only if a
+    // compare was held.
     port.onDisconnect.addListener(() => {
+      const wasComparing = comparing;
       comparing = false;
       highlight = null;
-      applyAll('compare');
+      if (wasComparing) applyAll('compare'); else applyHighlight();
     });
   });
 

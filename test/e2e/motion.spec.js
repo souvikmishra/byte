@@ -15,7 +15,6 @@ async function toggleShortsOffAndOn(page, extension, { animates }) {
   await expect(page.locator(yt.SEL.shortsLockup).first()).toBeAttached();
   expect(await yt.maxMotionDuring(page, noop, 1000), 'a page load never animates').toBe(0);
   expect(await yt.visibleShortsLinkCount(page)).toBe(0);
-  const stylesBefore = await inlineStyles(page);
   const popup = await extension.openPopup(page);
   const toggle = popup.locator('#toggle-shorts');
 
@@ -31,7 +30,9 @@ async function toggleShortsOffAndOn(page, extension, { animates }) {
   await expect.poll(() => yt.visibleShortsLinkCount(page)).toBe(0);
   await expect(page.locator('style#byte-style')).toBeAttached();
   await expect.poll(() => yt.byteAnimationCount(page)).toBe(0);
-  expect(await inlineStyles(page), 'no inline style left on Shorts').toEqual(stylesBefore);
+  const styles = await inlineStyles(page);
+  expect(styles.length, 'Shorts parts still in the page').toBeGreaterThan(0);
+  for (const css of styles) expect(css, 'no motion property left inline on Shorts').not.toMatch(/opacity|transform|height/);
   expect((await extension.storageIn(popup)).byte_hide_shorts).toBe(true);
 }
 

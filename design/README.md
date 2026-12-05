@@ -104,3 +104,4 @@ All 25 states, including every hover preview, each accent, the forced themes and
 Each round of design options is one self-contained HTML page in [`reviews/`](reviews/). Open it in a browser: every version runs inside a working copy of YouTube (with theme and accent switches), so choices can be made before anything is built.
 
 - [Round 1, 5 Dec 2026: the channel bar (four ways) and Most relevant on Subscriptions (three ways)](reviews/2026-12-05-round-1-channel-bar-and-subscriptions.html)
+- [Round 2, 6 Dec 2026: the share strip with A1's list (label and one-video options), and Subscriptions headers that step back when YouTube changes (three ways to tell you)](reviews/2026-12-06-round-2-share-strip-and-headers.html)

@@ -581,7 +581,7 @@ test('startSubs: default on, only an explicit false turns it off, pause and comp
 });
 
 test('shouldStartOnSubs: every condition is required', () => {
-  const ok = { startSubs: true, hostname: 'www.youtube.com', pathname: '/', search: '', hash: '', navType: 'navigate', signedIn: true };
+  const ok = { startSubs: true, hostname: 'www.youtube.com', pathname: '/', search: '', hash: '', navType: 'navigate', signedIn: true, freshLoad: true };
   assert.equal(Core.shouldStartOnSubs(ok), true);
   assert.equal(Core.shouldStartOnSubs({ ...ok, hostname: 'youtube.com' }), true, 'bare host');
   const no = {
@@ -598,6 +598,9 @@ test('shouldStartOnSubs: every condition is required', () => {
     'back/forward': { navType: 'back_forward' },
     'no nav entry': { navType: undefined },
     'signed out': { signedIn: false },
+    // Firefox injects into tabs already open on install/update: the page has loaded long ago.
+    'injected into an open tab': { freshLoad: false },
+    'freshness unknown': { freshLoad: undefined },
   };
   for (const [why, patch] of Object.entries(no)) assert.equal(Core.shouldStartOnSubs({ ...ok, ...patch }), false, why);
 });

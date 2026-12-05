@@ -4,6 +4,10 @@
   // Shared pure logic from lib/core.js (listed before this file in manifest.json).
   const Core = globalThis.ByteCore;
 
+  // Injected at document_start into a page that is still loading. Firefox also
+  // injects into tabs already open on install/update: those are not fresh.
+  const freshLoad = document.readyState === 'loading';
+
   // ── Constants ─────────────────────────────────────────
 
   const STYLE_ID        = 'byte-style';
@@ -1228,6 +1232,7 @@
         hash: location.hash,
         navType: nav && nav.type,
         signedIn: Core.hasAuthCookie(document.cookie),
+        freshLoad,
       })) {
         location.replace('/feed/subscriptions');
         return true;

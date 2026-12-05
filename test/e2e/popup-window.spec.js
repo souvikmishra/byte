@@ -45,6 +45,8 @@ test.describe('Popup window', () => {
     const popup = await openConnected(extension, page);
     // A fresh profile has no feed memory, so a channel page shows the receipt.
     await expect(popup.locator('#mirror-headline')).toHaveText(/^(BYTE hid .* here|Nothing to hide here)$/);
+    await expect(popup.locator('#mirror-bars')).toBeHidden();
+    await expect(popup.locator('#where')).toBeHidden();
   });
 
   test('hold to compare shows Shorts and the summary; release hides them', async ({ page, extension }) => {

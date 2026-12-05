@@ -63,7 +63,7 @@ test('subscriptions: mirror with the subscriptions feed wording', async ({ page 
   await expect(headline(page)).toHaveText('4 channels');
   await expect(sub(page)).toContainText('subscriptions feed');
   await expect(page.locator('#mirror-bars i.top')).toHaveCount(4);
-  await expect(where(page)).toHaveText('your subscriptions');
+  await expect(where(page)).toHaveText('your subscriptions feed');
   await expect(page.locator('#compare')).toBeEnabled();
 });
 
@@ -76,7 +76,10 @@ test('channel in feed memory shows its share', async ({ page }) => {
   const memory = { source: 'home', at: Date.now() - 5 * 60000, total: 40, counts: { '/@kurzgesagt': 6, '/@other': 2 } };
   await open(page, { page: 'channel', channel: '/@kurzgesagt' }, { byte_feed_memory: memory });
   await expect(headline(page)).toHaveText('6 of 40');
-  await expect(sub(page)).toHaveText('videos on your home page came from this channel (5 min ago)');
+  await expect(sub(page)).toHaveText('videos on your home feed came from this channel (5 min ago)');
+  await expect(page.locator('#mirror-share')).toBeVisible();
+  await expect(page.locator('#mirror-share-pct')).toHaveText('15%');
+  await expect(page.locator('#window')).toHaveClass(/big/);
   await expect(page.locator('#mirror-bars')).toBeHidden();
   await expect(where(page)).toBeHidden();
 });
@@ -85,6 +88,8 @@ test('channel not in feed memory', async ({ page }) => {
   const memory = { source: 'subscriptions', at: Date.now(), total: 40, counts: { '/@other': 2 } };
   await open(page, { page: 'channel', channel: '/@kurzgesagt' }, { byte_feed_memory: memory });
   await expect(headline(page)).toHaveText('Not in your feed lately');
+  await expect(page.locator('#mirror-share')).toBeHidden();
+  await expect(page.locator('#window')).not.toHaveClass(/big/);
   await expect(sub(page)).toHaveText('None of the 40 videos on your subscriptions feed last time came from this channel.');
 });
 

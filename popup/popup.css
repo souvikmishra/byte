@@ -167,12 +167,41 @@ body.paused #pause .icon-play { display: block; }
   text-wrap: balance;
 }
 /* Fallbacks and pause: a sentence, not a number. */
-#window.fallback .headline {
+#window.fallback:not(.big) .headline {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0;
 }
 #window.fallback .sub { max-width: 250px; }
+
+/* This channel's share of the remembered feed: the on-page meter, bigger. */
+.share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 30px; /* clear of the compare button */
+}
+.share-track {
+  flex: 1;
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.share-track i {
+  flex: 1;
+  border-radius: inherit;
+  background: var(--bar);
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+}
+.share.is-loop .share-track i { background: var(--accent); }
+.share-pct {
+  font-size: 12px;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Videos per channel, largest first; the loop channels are in the accent. */
 .bars {

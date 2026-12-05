@@ -456,7 +456,7 @@ test('pageCopy: home and subscriptions mirror, with where', () => {
   assert.deepEqual([home.headline, home.sub], Core.feedCopy(Core.loopStat(loop), 'home'));
   const subs = copy({ page: 'subscriptions', channelCounts: loop });
   assert.equal(subs.face, 'mirror');
-  assert.equal(subs.where, 'your subscriptions');
+  assert.equal(subs.where, 'your subscriptions feed');
   assert.deepEqual([subs.headline, subs.sub], Core.feedCopy(Core.loopStat(loop), 'subscriptions'));
   assert.match(subs.sub, /subscriptions feed/);
 });
@@ -465,14 +465,55 @@ test('pageCopy: empty home falls back to the receipt', () => {
   const c = copy({ page: 'home', channelCounts: [], hidden: { shorts: 2, promos: 0 } });
   assert.equal(c.face, 'text');
   assert.equal(c.headline, 'BYTE hid 2 Shorts here');
-  assert.equal(c.where, 'your home feed');
+  assert.equal(c.where, '');
+  assert.equal(c.big, true);
+});
+
+test('pageCopy: big marks numeric headlines only', () => {
+  const big = (status, settings, memory) => copy(status, settings, memory).big;
+  assert.equal(big({ page: 'home', channelCounts: [3, 2] }), true);
+  assert.equal(big({ page: 'search', hidden: { shorts: 1, promos: 0 } }), true);
+  assert.equal(big({ page: 'search', hidden: { shorts: 0, promos: 2 } }), true);
+  assert.equal(big({ page: 'search' }), false);
+  assert.equal(big({ page: 'watch' }), false);
+  assert.equal(big({ page: 'channel', channel: '/@z' }, S0, mem({ '/@a': 3 }, 20)), false);
+  assert.equal(big({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 3 }, 20)), true);
+});
+
+test('pageCopy: channel share and loop flag', () => {
+  // loop feed: /@a (9) and /@b (8) fill 17 of 30
+  const counts = { '/@a': 9, '/@b': 8, '/@c': 5, '/@d': 4, '/@e': 1, '/@f': 1, '/@g': 1, '/@h': 1 };
+  const m = mem(counts, 30);
+  const a = copy({ page: 'channel', channel: '/@a' }, S0, m);
+  assert.equal(a.share, 9 / 30);
+  assert.equal(a.loop, true);
+  const e = copy({ page: 'channel', channel: '/@e' }, S0, m);
+  assert.equal(e.loop, false);
+  // a single-video channel is never a loop channel, even in a tiny feed
+  assert.equal(copy({ page: 'channel', channel: '/@x' }, S0, mem({ '/@x': 1 }, 1)).loop, false);
+  // varied feed: nobody is a loop channel
+  const varied = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`/@c${i}`, 2]));
+  assert.equal(copy({ page: 'channel', channel: '/@c0' }, S0, mem(varied, 60)).loop, false);
+  // share never exceeds 1
+  assert.equal(copy({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 9 }, 5)).share, 1);
+  assert.equal(copy({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 9 }, 9)).share, 1);
+});
+
+test('pageCopy: corrupt memory counts as absent', () => {
+  const st = { page: 'channel', channel: '/@a', hidden: { shorts: 0, promos: 0 } };
+  const ok = mem({ '/@a': 3 }, 20);
+  assert.equal(copy(st, S0, ok).headline, '3 of 20');
+  for (const bad of [{ ...ok, counts: 'abc' }, { ...ok, counts: ['x'] }, { ...ok, counts: null }, { ...ok, at: undefined },
+    { ...ok, at: 'now' }, { ...ok, source: 'x' }, 'junk', null]) {
+    assert.equal(copy(st, S0, bad).headline, 'Nothing to hide here', JSON.stringify(bad));
+  }
 });
 
 test('pageCopy: channel in memory', () => {
   const m = mem({ '/@a': 3, '/@b': 1 }, 20);
   const c = copy({ page: 'channel', channel: '/@a' }, S0, m);
   assert.deepEqual([c.face, c.headline, c.sub, c.where],
-    ['text', '3 of 20', 'videos on your home page came from this channel (5 min ago)', '']);
+    ['text', '3 of 20', 'videos on your home feed came from this channel (5 min ago)', '']);
   const one = copy({ page: 'channel', channel: '/@b' }, S0, mem({ '/@b': 1 }, 20, NOW, 'subscriptions'));
   assert.equal(one.headline, '1 of 20');
   assert.equal(one.sub, 'video on your subscriptions feed came from this channel (just now)');
@@ -481,7 +522,7 @@ test('pageCopy: channel in memory', () => {
 test('pageCopy: channel not in memory', () => {
   const c = copy({ page: 'channel', channel: '/@z' }, S0, mem({ '/@a': 3 }, 20));
   assert.equal(c.headline, 'Not in your feed lately');
-  assert.equal(c.sub, 'None of the 20 videos on your home page last time came from this channel.');
+  assert.equal(c.sub, 'None of the 20 videos on your home feed last time came from this channel.');
 });
 
 test('pageCopy: channel without memory or handle falls back to the receipt', () => {

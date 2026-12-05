@@ -186,6 +186,8 @@
   const headlineEl = $('mirror-headline');
   const subEl = $('mirror-sub');
   const barsEl = $('mirror-bars');
+  const shareEl = $('mirror-share');
+  const sharePctEl = $('mirror-share-pct');
   const captionEl = $('wf-caption');
   const summaryEl = $('summary');
   const compareBtn = $('compare');
@@ -241,6 +243,13 @@
     headlineEl.textContent = c.headline;
     subEl.textContent = c.sub;
     winEl.classList.toggle('fallback', !c.stat);
+    winEl.classList.toggle('big', !!c.big);
+    shareEl.hidden = c.share === undefined;
+    if (c.share !== undefined) {
+      shareEl.classList.toggle('is-loop', !!c.loop);
+      shareEl.style.setProperty('--share', String(c.share));
+      sharePctEl.textContent = `${Math.round(c.share * 100)}%`;
+    }
     barsEl.hidden = !c.stat;
     if (c.stat) drawBars(c.stat, status.channelCounts);
     whereEl.textContent = c.where;

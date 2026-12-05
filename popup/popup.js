@@ -16,6 +16,7 @@
   const BACK_TO_MIRROR_MS = 900; // after compare, "With BYTE" shows before the mirror returns
   const MAX_BARS = 24;           // the chart draws this many channels, then "+N more"
   const DENSE_BARS = 16;         // more bars than this get thinner gaps
+  const STATUS_REFRESH_MS = 500; // after a settings change, re-read the page once its motion has committed
 
   // [headline, sub] when the window is not about a YouTube page. Pages: Core.pageCopy.
   const COPY = {
@@ -166,6 +167,7 @@
     Object.assign(written, changes);
     if (!loaded) Object.keys(changes).forEach(k => savedBeforeLoad.add(k));
     if (store) store.set(changes);
+    refreshStatus();
   }
 
   // ── Controls ──────────────────────────────────────────
@@ -353,28 +355,17 @@
   }
 
   let targetSeq = 0;
-  function setTarget(tab) {
-    const seq = ++targetSeq;
-    endCompare();
-    if (port) port.disconnect();
-    port = null;
-    if (!tab || !isYouTube(tab.url)) {
-      setStatus({ kind: 'outside' });
-      return;
-    }
-    const p = tabs.connect(tab.id, { name: 'byte-popup' });
-    port = p;
-    p.onDisconnect.addListener(() => {
-      void chrome.runtime.lastError; // no content script in the tab
-      if (port !== p) return;
-      port = null;
-      renderWindow();
-    });
-    if (hovered) send({ type: 'HIGHLIGHT', feature: hovered });
-    setStatus({ kind: 'loading' });
-    tabs.sendMessage(tab.id, { type: 'GET_STATUS' }, res => {
+  let targetTabId = null; // the YouTube tab the window describes, or null
+  let statusReq = 0;      // only the newest GET_STATUS answer is shown
+  let refreshTimer = 0;
+
+  // Asks the tab what is on its page. A failed refresh keeps the face it has.
+  function fetchStatus(tabId, seq, refresh) {
+    const req = ++statusReq;
+    tabs.sendMessage(tabId, { type: 'GET_STATUS' }, res => {
       const failed = chrome.runtime.lastError || !res;
-      if (seq !== targetSeq) return;
+      if (seq !== targetSeq || req !== statusReq) return;
+      if (failed && refresh) return;
       setStatus(failed
         ? { kind: 'unreachable' }
         : {
@@ -385,6 +376,41 @@
           channel: res.channel || null,
         });
     });
+  }
+
+  // A settings change alters what the page hides: re-read it once it settles (debounced).
+  function refreshStatus() {
+    clearTimeout(refreshTimer);
+    if (!tabs || targetTabId === null) return;
+    const seq = targetSeq, tabId = targetTabId;
+    refreshTimer = setTimeout(() => {
+      if (seq === targetSeq) fetchStatus(tabId, seq, true);
+    }, STATUS_REFRESH_MS);
+  }
+
+  function setTarget(tab) {
+    const seq = ++targetSeq;
+    clearTimeout(refreshTimer);
+    targetTabId = null;
+    endCompare();
+    if (port) port.disconnect();
+    port = null;
+    if (!tab || !isYouTube(tab.url)) {
+      setStatus({ kind: 'outside' });
+      return;
+    }
+    targetTabId = tab.id;
+    const p = tabs.connect(tab.id, { name: 'byte-popup' });
+    port = p;
+    p.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError; // no content script in the tab
+      if (port !== p) return;
+      port = null;
+      renderWindow();
+    });
+    if (hovered) send({ type: 'HIGHLIGHT', feature: hovered });
+    setStatus({ kind: 'loading' });
+    fetchStatus(tab.id, seq, false);
   }
 
   // As a real popup, the active tab can't change while it's open. Opened as a
@@ -437,6 +463,9 @@
       }
       values[k] = newValue;
     }
-    if (Object.keys(values).length) update(values);
+    if (!Object.keys(values).length) return;
+    update(values);
+    // The count and the feed memory change on their own; they don't change the page.
+    if (Object.keys(values).some(k => k !== S.COUNT && k !== S.FEED_MEMORY)) refreshStatus();
   });
 })();

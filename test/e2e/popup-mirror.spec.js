@@ -6,20 +6,29 @@ const { test, expect } = require('@playwright/test');
 
 const POPUP = pathToFileURL(path.resolve(__dirname, '..', '..', 'popup', 'popup.html')).href;
 
+// `statuses` (optional): GET_STATUS answers in call order; the last one repeats.
+// window.__getStatusCalls counts the calls; window.__storageChanged fires onChanged.
 function installChrome(arg) {
-  const { status, data } = Array.isArray(arg) ? { status: { page: 'home', channelCounts: arg }, data: {} } : arg;
+  const { status, data, statuses } = Array.isArray(arg) ? { status: { page: 'home', channelCounts: arg }, data: {} } : arg;
+  const answers = statuses || [status];
   const port = () => ({ postMessage() {}, disconnect() {}, onMessage: { addListener() {} }, onDisconnect: { addListener() {} } });
+  const changed = [];
+  window.__getStatusCalls = 0;
+  window.__storageChanged = changes => changed.forEach(fn => fn(changes, 'local'));
   window.chrome = {
     runtime: { lastError: undefined },
     storage: {
       local: { get(keys, cb) { cb({ ...data }); }, set(values, cb) { if (cb) cb(); } },
-      onChanged: { addListener() {} },
+      onChanged: { addListener(fn) { changed.push(fn); } },
     },
     tabs: {
       getCurrent(cb) { cb(undefined); },
       query(q, cb) { cb([{ id: 1, url: 'https://www.youtube.com/' }]); },
       connect: port,
-      sendMessage(id, msg, cb) { setTimeout(() => cb({ sessionBlocked: 3, page: 'other', channelCounts: [], hidden: { shorts: 0, promos: 0 }, channel: null, ...status }), 10); },
+      sendMessage(id, msg, cb) {
+        const answer = answers[Math.min(window.__getStatusCalls++, answers.length - 1)];
+        setTimeout(() => cb({ sessionBlocked: 3, page: 'other', channelCounts: [], hidden: { shorts: 0, promos: 0 }, channel: null, ...answer }), 10);
+      },
       get(id, cb) { cb({ id, url: 'https://www.youtube.com/' }); },
       onActivated: { addListener() {} },
     },
@@ -111,4 +120,38 @@ test('nothing hidden says so', async ({ page }) => {
   await open(page, { page: 'other' });
   await expect(headline(page)).toHaveText('Nothing to hide here');
   await expect(sub(page)).toHaveText('BYTE is on and keeps watching as the page loads.');
+});
+
+test('the receipt follows a toggle: it refreshes the page status', async ({ page }) => {
+  await page.addInitScript(installChrome, {
+    data: { byte_hide_promos: false },
+    statuses: [{ page: 'search', hidden: { shorts: 4, promos: 0 } }, { page: 'search', hidden: { shorts: 4, promos: 2 } }],
+  });
+  await page.goto(POPUP);
+  await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
+  await expect(sub(page)).toHaveText('');
+  await page.locator('#toggle-promos').click();
+  await expect(sub(page)).toHaveText('and 2 promo shelves');
+  expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
+});
+
+test('a switch turned off drops its count at once', async ({ page }) => {
+  await open(page, { page: 'search', hidden: { shorts: 4, promos: 0 } });
+  await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
+  await page.locator('#toggle-shorts').click();
+  await expect(headline(page)).toHaveText('Nothing to hide here');
+});
+
+test('a setting changed elsewhere refreshes the page status too', async ({ page }) => {
+  await page.addInitScript(installChrome, {
+    data: {},
+    statuses: [{ page: 'search', hidden: { shorts: 4, promos: 0 } }, { page: 'search', hidden: { shorts: 7, promos: 0 } }],
+  });
+  await page.goto(POPUP);
+  await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
+  // The count changes on its own as the page loads: no refresh for it.
+  await page.evaluate(() => window.__storageChanged({ byte_count: { newValue: 99 } }));
+  await page.evaluate(() => window.__storageChanged({ byte_grid_columns: { newValue: 5 } }));
+  await expect(headline(page)).toHaveText('BYTE hid 7 Shorts here');
+  expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
 });

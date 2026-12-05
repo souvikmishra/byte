@@ -554,8 +554,16 @@ test('pageCopy: receipt wording', () => {
   assert.equal(h('channel', { shorts: 5, promos: 0 }).sub, '3 videos per row');
   assert.equal(h('other', { shorts: 5, promos: 0 }).sub, '');
   assert.equal(h('subscriptions', { shorts: 0, promos: 4 }).sub, '3 videos per row');
-  // paused: the grid is off in the effective state
-  assert.equal(h('channel', { shorts: 5, promos: 0 }, Core.readSettings({ byte_paused: true })).sub, '');
+  // paused: nothing is hidden and the grid is off in the effective state
+  assert.equal(h('channel', { shorts: 5, promos: 0 }, Core.readSettings({ byte_paused: true })).headline, 'Nothing to hide here');
+  // counts only what the settings still hide (the status can predate a toggle)
+  const noShorts = Core.readSettings({ byte_hide_shorts: false });
+  assert.equal(h('search', { shorts: 4, promos: 2 }, noShorts).headline, 'BYTE hid 2 promo shelves here');
+  assert.equal(h('search', { shorts: 4, promos: 0 }, noShorts).headline, 'Nothing to hide here');
+  const noPromos = Core.readSettings({ byte_hide_promos: false });
+  assert.deepEqual([h('search', { shorts: 4, promos: 2 }, noPromos).headline, h('search', { shorts: 4, promos: 2 }, noPromos).sub],
+    ['BYTE hid 4 Shorts here', '']);
+  assert.equal(h('search', { shorts: 4, promos: 2 }, Core.readSettings({ byte_paused: true })).headline, 'Nothing to hide here');
   const none = h('other', { shorts: 0, promos: 0 });
   assert.deepEqual([none.headline, none.sub, none.where], ['Nothing to hide here', 'BYTE is on and keeps watching as the page loads.', '']);
   assert.equal(copy({ page: 'other' }).headline, 'Nothing to hide here');

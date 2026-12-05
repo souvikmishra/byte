@@ -54,6 +54,7 @@ const SHOTS = [
   ['rest-light', {}],
   ['rest-varied', { counts: VARIED_COUNTS }],
   ['rest-dark', { scheme: 'dark' }],
+  ['hover-start-subs', {}, hover('.row[data-feature=startSubs]')],
   ['hover-shorts', {}, hover('.row[data-feature=shorts]')],
   ['hover-grid', {}, hover('.row[data-feature=grid]')],
   ['hover-promos', {}, hover('.row[data-feature=promos]')],

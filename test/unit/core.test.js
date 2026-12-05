@@ -174,13 +174,80 @@ test('escapeAttr escapes HTML-significant characters', () => {
   assert.equal(Core.escapeAttr(42), '42');
 });
 
-test('loopStat: fewest channels that fill half', () => {
-  assert.deepEqual(Core.loopStat([10, 9, 6, 5, 5, 5, 4, 2, 2]), { loopCount: 3, share: 25 / 48, total: 48 });
+test('loopStat: fewest repeat channels that fill half', () => {
+  assert.deepEqual(Core.loopStat([10, 9, 6, 5, 5, 5, 4, 2, 2]),
+    { varied: false, loopCount: 3, share: 25 / 48, total: 48, channels: 9, topCount: 3, topShare: 25 / 48 });
 });
-test('loopStat: one channel can be the whole loop', () => assert.equal(Core.loopStat([30, 2, 1]).loopCount, 1));
-test('loopStat: all equal → half of them, rounded up', () => assert.equal(Core.loopStat([1, 1, 1, 1, 1]).loopCount, 3));
-test('loopStat: unsorted input', () => assert.equal(Core.loopStat([2, 30, 1]).loopCount, 1));
-test('loopStat: empty feed', () => assert.equal(Core.loopStat([]), null));
+test('loopStat: one channel can be the whole loop, any input order', () => {
+  assert.equal(Core.loopStat([30, 2, 1]).loopCount, 1);
+  assert.equal(Core.loopStat([2, 30, 1]).loopCount, 1);
+});
+test('loopStat: a feed of single videos is varied, top count 0', () => {
+  assert.deepEqual(Core.loopStat([1, 1, 1, 1, 1]),
+    { varied: true, loopCount: 0, share: 0, total: 5, channels: 5, topCount: 0, topShare: 0 });
+});
+test('loopStat: exactly 50% is a loop', () => {
+  const s = Core.loopStat([2, 1, 1]);
+  assert.equal(s.varied, false);
+  assert.equal(s.loopCount, 1);
+  assert.equal(s.share, 0.5);
+});
+test('loopStat: one channel with everything is 100%', () => {
+  const s = Core.loopStat([3]);
+  assert.equal(s.loopCount, 1);
+  assert.equal(s.share, 1);
+  assert.equal(s.channels, 1);
+});
+test('loopStat: crossing the channel cap is varied', () => {
+  const s = Core.loopStat([...Array(20).fill(2), ...Array(24).fill(1)]);
+  assert.equal(s.varied, true);
+  assert.equal(s.total, 64);
+  assert.equal(s.topCount, 10);
+  assert.equal(s.topShare, 20 / 64);
+  assert.equal(s.loopCount, 0);
+});
+test('loopStat: the owner\u2019s feed (146 channels, 208 videos) is varied', () => {
+  const counts = [6, 5, 4, 4, 3, 3, 3, 3, ...Array(39).fill(2), ...Array(99).fill(1)];
+  const s = Core.loopStat(counts);
+  assert.equal(s.channels, 146);
+  assert.equal(s.total, 208);
+  assert.equal(s.varied, true);
+  assert.equal(s.topCount, 10);
+  assert.equal(s.topShare, 35 / 208);
+  assert.equal(Core.feedCopy(s)[1], '146 channels across 208 videos; your top 10 fill 16%');
+});
+test('loopStat: empty, zero and non-integer counts give null', () => {
+  assert.equal(Core.loopStat([]), null);
+  assert.equal(Core.loopStat([0, 0]), null);
+  assert.equal(Core.loopStat([1.5, 0.5]), null);
+});
+test('loop constants', () => {
+  assert.equal(Core.LOOP_MIN_VIDEOS, 2);
+  assert.equal(Core.LOOP_MAX_CHANNELS, 10);
+});
+
+test('feedCopy: loop, both sources, singular and plural', () => {
+  const one = Core.loopStat([30, 2, 1]);
+  assert.deepEqual(Core.feedCopy(one), ['1 channel', 'fills 91% of the 33 videos on your home page']);
+  assert.deepEqual(Core.feedCopy(one, 'subscriptions'), ['1 channel', 'fills 91% of the 33 videos on your subscriptions feed']);
+  const three = Core.loopStat([10, 9, 6, 5, 5, 5, 4, 2, 2]);
+  assert.deepEqual(Core.feedCopy(three), ['3 channels', 'fill 52% of the 48 videos on your home page']);
+});
+test('feedCopy: varied with top channels, one top channel, none', () => {
+  const many = Core.loopStat([2, 2, 2, ...Array(10).fill(1)]);
+  assert.deepEqual(Core.feedCopy(many), ['Varied feed', '13 channels across 16 videos; your top 3 fill 37%']);
+  const top1 = Core.loopStat([2, 1, 1, 1, 1, 1]);
+  assert.deepEqual(Core.feedCopy(top1, 'subscriptions'),
+    ['Varied feed', '6 channels across 7 videos; your top channel fills 28%']);
+  const none = Core.loopStat([1, 1, 1]);
+  assert.deepEqual(Core.feedCopy(none), ['Varied feed', '3 channels, one video each']);
+});
+test('feedCopy: varied copy floors, loop copy rounds', () => {
+  const varied = { varied: true, loopCount: 0, share: 0, total: 1000, channels: 50, topCount: 5, topShare: 0.496 };
+  assert.equal(Core.feedCopy(varied)[1], '50 channels across 1000 videos; your top 5 fill 49%');
+  const loop = { varied: false, loopCount: 2, share: 0.504, total: 1000, channels: 50, topCount: 2, topShare: 0.504 };
+  assert.equal(Core.feedCopy(loop)[1], 'fill 50% of the 1000 videos on your home page');
+});
 
 test('FEATURES lists the six features in popup order', () => {
   assert.deepEqual(Core.FEATURES.map(f => f.id),

@@ -57,8 +57,8 @@
     );
   }
 
-  // effectiveState -> what the picture shows. The mini player is a behaviour,
-  // so it only appears in its own preview.
+  // effectiveState -> what the picture shows. The mini player and Start on
+  // Subscriptions are behaviours, so they only appear in their own previews.
   function view(state) {
     return {
       shorts: state.hideShorts,
@@ -66,6 +66,7 @@
       thumbs: state.hideThumbs,
       bar:    state.channelBar,
       mini:   false,
+      subs:   false,
       cols:   state.gridColumns ?? YOUTUBE_COLS,
     };
   }
@@ -73,7 +74,7 @@
   // The picture before and after one feature, with everything else as it is.
   function previewViews(featureId, state) {
     const now = view(state);
-    const field = { shorts: 'shorts', promos: 'promos', thumbs: 'thumbs', channelBar: 'bar', miniplayer: 'mini' }[featureId];
+    const field = { shorts: 'shorts', promos: 'promos', thumbs: 'thumbs', channelBar: 'bar', miniplayer: 'mini', startSubs: 'subs' }[featureId];
     if (field) return [{ ...now, [field]: false }, { ...now, [field]: true }];
     if (featureId === 'grid') return [{ ...now, cols: FEWER_COLS }, now];
     return [now, now];
@@ -98,6 +99,7 @@
       el.classList.toggle('no-thumbs', v.thumbs);
       el.classList.toggle('plain', !v.bar);
       el.classList.toggle('mini', v.mini);
+      el.classList.toggle('subs', v.subs);
       el.style.setProperty('--cols', String(displayCols(v.cols)));
     }
 

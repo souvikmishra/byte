@@ -6,7 +6,7 @@ const Core = require('../../lib/core.js');
 
 test('readSettings defaults', () => {
   assert.deepEqual(Core.readSettings({}), { hideShorts: true, paused: false, channelBar: true, accent: 'lime', theme: 'system',
-    gridColumns: 3, hideThumbs: false, hidePromos: true, miniplayer: true });
+    gridColumns: 3, hideThumbs: false, hidePromos: true, miniplayer: true, startSubs: true });
   assert.deepEqual(Core.readSettings(undefined), Core.readSettings({}));
 });
 
@@ -21,9 +21,10 @@ test('readSettings: stored values win over defaults', () => {
     [Core.STORAGE.HIDE_THUMBS]: true,
     [Core.STORAGE.HIDE_PROMOS]: false,
     [Core.STORAGE.MINIPLAYER]: false,
+    [Core.STORAGE.START_SUBS]: false,
   });
   assert.deepEqual(s, { hideShorts: false, paused: true, channelBar: false, accent: 'violet', theme: 'dark',
-    gridColumns: 6, hideThumbs: true, hidePromos: false, miniplayer: false });
+    gridColumns: 6, hideThumbs: true, hidePromos: false, miniplayer: false, startSubs: false });
 });
 
 test('readSettings ignores corrupt values', () => {
@@ -61,7 +62,7 @@ test('PALETTES holds the four accents', () => {
 
 test('effectiveState: paused turns everything off, including the mini player', () => {
   const e = Core.effectiveState(Core.readSettings({ byte_paused: true }));
-  assert.deepEqual(e, { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null, miniplayer: false });
+  assert.deepEqual(e, { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null, miniplayer: false, startSubs: false });
 });
 
 test('effectiveState: comparing turns visuals off but keeps the mini player', () => {
@@ -367,9 +368,9 @@ test('feedCopy: varied floor survives float error (29/100 is 29%)', () => {
   assert.equal(Core.feedCopy(stat)[1], '40 channels across 100 videos; your top 3 fill 29%');
 });
 
-test('FEATURES lists the six features in popup order', () => {
+test('FEATURES lists the seven features in popup order', () => {
   assert.deepEqual(Core.FEATURES.map(f => f.id),
-    ['shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']);
+    ['startSubs', 'shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']);
   assert.ok(Core.FEATURES.every(f => f.label && f.caption));
 });
 
@@ -558,4 +559,39 @@ test('pageCopy: receipt wording', () => {
   const none = h('other', { shorts: 0, promos: 0 });
   assert.deepEqual([none.headline, none.sub, none.where], ['Nothing to hide here', 'BYTE is on and keeps watching as the page loads.', '']);
   assert.equal(copy({ page: 'other' }).headline, 'Nothing to hide here');
+});
+
+test('startSubs: default on, only an explicit false turns it off, pause and compare', () => {
+  assert.equal(Core.STORAGE.START_SUBS, 'byte_start_subs');
+  assert.equal(Core.readSettings({}).startSubs, true);
+  assert.equal(Core.readSettings({ byte_start_subs: false }).startSubs, false);
+  assert.equal(Core.readSettings({ byte_start_subs: 0 }).startSubs, true);
+  assert.equal(Core.effectiveState(Core.readSettings({})).startSubs, true);
+  assert.equal(Core.effectiveState(Core.readSettings({ byte_paused: true })).startSubs, false);
+  assert.equal(Core.effectiveState(Core.readSettings({}), { comparing: true }).startSubs, true);
+  assert.deepEqual(Core.HIGHLIGHT_SELECTORS.startSubs, []);
+});
+
+test('shouldStartOnSubs: every condition is required', () => {
+  const ok = { startSubs: true, pathname: '/', search: '', hash: '', navType: 'navigate', signedIn: true };
+  assert.equal(Core.shouldStartOnSubs(ok), true);
+  const no = {
+    'setting off': { startSubs: false },
+    'not home': { pathname: '/feed/subscriptions' },
+    'query': { search: '?bp=x' },
+    'hash': { hash: '#a' },
+    'reload': { navType: 'reload' },
+    'back/forward': { navType: 'back_forward' },
+    'no nav entry': { navType: undefined },
+    'signed out': { signedIn: false },
+  };
+  for (const [why, patch] of Object.entries(no)) assert.equal(Core.shouldStartOnSubs({ ...ok, ...patch }), false, why);
+});
+
+test('hasAuthCookie: a readable Google auth cookie by exact name', () => {
+  assert.equal(Core.hasAuthCookie('SOCS=CAI; SAPISID=abc/def'), true);
+  assert.equal(Core.hasAuthCookie('PREF=x; __Secure-3PAPISID=abc'), true);
+  assert.equal(Core.hasAuthCookie('SOCS=CAI; PREF=SAPISID=1; XSAPISID=2'), false);
+  assert.equal(Core.hasAuthCookie(''), false);
+  assert.equal(Core.hasAuthCookie(undefined), false);
 });

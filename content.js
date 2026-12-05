@@ -939,11 +939,32 @@
     insightKey = '';
   }
 
+  let startChecked = false; // the redirect is decided once, on the page's first read
+
   function readAndApply() {
     chrome.storage.local.get(null, data => {
       settings = Core.readSettings(data);
+      if (!startChecked) { startChecked = true; startOnSubscriptions(); }
       applyAll();
     });
+  }
+
+  // A fresh visit to the bare home page opens Subscriptions instead. Decided
+  // once per page load (the navigation entry's type never changes during SPA
+  // navigation); a failure anywhere means no redirect.
+  function startOnSubscriptions() {
+    try {
+      if (!Core.effectiveState(settings).startSubs) return;
+      const nav = performance.getEntriesByType('navigation')[0];
+      if (Core.shouldStartOnSubs({
+        startSubs: true,
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+        navType: nav && nav.type,
+        signedIn: Core.hasAuthCookie(document.cookie),
+      })) location.replace('/feed/subscriptions');
+    } catch (_) { /* fail safe: stay where we are */ }
   }
 
   function init() {

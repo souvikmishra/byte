@@ -41,3 +41,12 @@ test('the picture draws large column counts without hitting a limit early', () =
   assert.equal(Wireframe.displayCols(3), 3);
   assert.equal(Wireframe.displayCols(20), 20);
 });
+
+test('startSubs preview moves the selected sidebar entry and keeps everything else', () => {
+  const state = stateWith({});
+  const [before, after] = Wireframe.previewViews('startSubs', state);
+  assert.equal(before.subs, false);
+  assert.equal(after.subs, true);
+  assert.deepEqual({ ...after, subs: false }, before);
+  assert.equal(Wireframe.view(state).subs, false, 'at rest the picture is unchanged');
+});

@@ -318,6 +318,10 @@ body.paused #pause .icon-play { display: block; }
 .wf-top { display: flex; align-items: center; gap: 6px; height: 9px; flex: none; }
 .wf-top .lg { width: 18px; height: 7px; border-radius: 2px; background: var(--b3); }
 .wf-top .sr { flex: 1; max-width: 45%; height: 7px; margin: 0 auto; border: 1px solid var(--b2); border-radius: 99px; background: var(--b1); }
+/* Start on Subscriptions: the sidebar's selected entry moves from Home to Subscriptions. */
+.wf-side i:nth-child(1) { background: var(--ink); }
+.wf.subs .wf-side i:nth-child(1) { background: var(--b2); }
+.wf.subs .wf-side i:nth-child(3) { background: var(--accent); }
 .wf-body { display: flex; flex: 1; gap: 6px; min-height: 0; }
 .wf-side { display: flex; flex-direction: column; flex: none; gap: 4px; width: 26px; padding-top: 2px; }
 .wf-side i {
@@ -424,7 +428,8 @@ body.paused #pause .icon-play { display: block; }
 .wf.flag-shorts .wf-side .sh,
 .wf.flag-thumbs .wf-thumb,
 .wf.flag-promos .wf-promo,
-.wf.flag-grid .wf-card { outline-color: var(--hi); }
+.wf.flag-grid .wf-card,
+.wf.flag-startSubs .wf-side i:nth-child(3) { outline-color: var(--hi); }
 
 /* ── Setting rows ────────────────────────────────────── */
 

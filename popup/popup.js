@@ -27,6 +27,7 @@
 
   // Switch rows: feature id -> storage key and settings field.
   const SWITCHES = {
+    startSubs:  { key: S.START_SUBS,  field: 'startSubs' },
     shorts:     { key: S.HIDE_SHORTS, field: 'hideShorts' },
     promos:     { key: S.HIDE_PROMOS, field: 'hidePromos' },
     thumbs:     { key: S.HIDE_THUMBS, field: 'hideThumbs' },

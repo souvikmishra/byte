@@ -216,7 +216,7 @@ test('content.js reacts to storage changes, not popup SET_* messages', () => {
 test('content.js passes applyAll a string trigger, never an Event', () => {
   const src = read('content.js');
   assert.doesNotMatch(src, /addEventListener\(\s*'yt-navigate-finish',\s*applyAll\s*\)/);
-  assert.match(src, /addEventListener\('yt-navigate-finish', \(\) => \{\s*insightExpanded = false;\s*applyAll\('navigate'\);/);
+  assert.match(src, /addEventListener\('yt-navigate-finish', \(\) => \{[^}]*\binsightExpanded = false;\s*applyAll\('navigate'\);/);
   const calls = [...src.matchAll(/\bapplyAll\(([^)]*)\)/g)].map(m => m[1]).filter(a => !a.startsWith('trigger ='));
   for (const a of calls) assert.match(a, /^('[a-z]+'|trigger)$/, `applyAll(${a}) must pass a string trigger`);
 });

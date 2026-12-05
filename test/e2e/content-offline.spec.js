@@ -1,8 +1,8 @@
 // content.js against a fake YouTube page, offline: https://www.youtube.com/ is
 // answered by page.route with a minimal page, `chrome` is stubbed, and
 // lib/core.js + content.js are added as init scripts (document_start, like the
-// manifest). SPA navigations are simulated the way YouTube does them: a
-// yt-navigate-start, the URL change, the old page hidden, a yt-navigate-finish.
+// manifest). SPA navigations are simulated the way YouTube does them (checked
+// live): the URL change, yt-navigate-start, the old page hidden, yt-navigate-finish.
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
@@ -44,10 +44,11 @@ function installChrome(stored) {
     el.innerHTML = `<ytd-rich-grid-renderer><div id="contents">${inner}</div></ytd-rich-grid-renderer>`;
     return el;
   };
-  // An in-app navigation: start (old page still showing), URL, swap pages, finish.
+  // An in-app navigation as seen live: the URL changes, yt-navigate-start fires
+  // (the old page still showing), the pages swap, yt-navigate-finish fires.
   window.__navigate = (url, show) => {
-    document.dispatchEvent(new CustomEvent('yt-navigate-start'));
     history.pushState({}, '', url);
+    document.dispatchEvent(new CustomEvent('yt-navigate-start'));
     const manager = document.querySelector('ytd-page-manager');
     for (const p of manager.children) p.hidden = true;
     if (!show.isConnected) manager.append(show);
@@ -71,12 +72,49 @@ async function open(page, url = 'https://www.youtube.com/', stored = {}) {
   return errors;
 }
 
+// Resolves once the observer's debounced tick has run: it marks a new Shorts shelf as seen.
+let ticks = 0;
+async function tick(page) {
+  const id = `byte-test-tick-${++ticks}`;
+  await page.evaluate(i => { const el = document.createElement('ytd-reel-shelf-renderer'); el.id = i; document.body.append(el); }, id);
+  await expect(page.locator(`#${id}`)).toHaveAttribute('data-byte-seen', '1');
+}
+
 // The bar's position: the page-subtype of the ytd-browse holding it, and
 // whether it sits right before that page's grid #contents.
 const barPlace = page => page.evaluate(() => {
   const bar = document.getElementById('byte-insight');
   if (!bar) return null;
   return { page: bar.closest('ytd-browse')?.getAttribute('page-subtype'), beforeGrid: bar.nextElementSibling?.id === 'contents' };
+});
+
+test('feed memory: the first ticks before the grid renders do not hold back the first write', async ({ page }) => {
+  const errors = await open(page);
+  // An empty home page first (YouTube renders the grid later): ticks find no cards.
+  await page.evaluate(() => document.querySelector('ytd-page-manager').append(window.__page('home', '')));
+  await tick(page);
+  expect(await page.evaluate(() => window.__memories().length)).toBe(0);
+  await page.evaluate(() => { document.querySelector('#contents').innerHTML = window.__cards(['a', 'a', 'b']); });
+  await expect.poll(() => page.evaluate(() => window.__memories().map(m => m.total))).toEqual([3]);
+  expect(errors).toEqual([]);
+});
+
+test('feed memory: leaving the feed writes what it last showed, without waiting for the throttle', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => document.querySelector('ytd-page-manager').append(window.__page('home', window.__cards(['a', 'a', 'b']))));
+  await expect.poll(() => page.evaluate(() => window.__memories().map(m => m.total))).toEqual([3]);
+  // More of the feed loads within the throttle window, then the user leaves.
+  await page.evaluate(() => { document.querySelector('#contents').insertAdjacentHTML('beforeend', window.__cards(['c', 'd'])); });
+  await tick(page);
+  expect(await page.evaluate(() => window.__memories().length)).toBe(1);
+  await page.evaluate(() => window.__navigate('/@a', window.__page('channel', '')));
+  const memories = await page.evaluate(() => window.__memories());
+  expect(memories.map(m => [m.source, m.total])).toEqual([['home', 3], ['home', 5]]);
+  expect(memories[1].counts).toEqual({ '/@a': 2, '/@b': 1, '/@c': 1, '/@d': 1 });
+  // Leaving a page that is not a feed writes nothing.
+  await page.evaluate(() => window.__navigate('/results?search_query=x', window.__page('search', '')));
+  expect(await page.evaluate(() => window.__memories().length)).toBe(2);
+  expect(errors).toEqual([]);
 });
 
 test('receipt counts distinct Shorts videos; the Shorts chip is not one', async ({ page }) => {

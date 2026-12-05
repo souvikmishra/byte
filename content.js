@@ -528,29 +528,54 @@
   // The last feed BYTE measured, for the popup's channel-share face. Local only.
 
   let feedMemory = null; // what this tab last wrote
+  let lastFeedCheck = 0;  // the last check that found the feed
+  let feedPage = null;    // the feed page element seen at the last tick, and its kind
+  let feedKind = null;
+  let navigating = false; // yt-navigate-start..finish: location already names the next page
 
-  let lastFeedCheck = 0;
-
-  // getChannels is the tick's shared, memoized walk, so a due check costs no extra pass.
-  function rememberFeed(getChannels) {
-    if (leaving) return;
-    const kind = Core.pageKind(location.pathname);
-    if (kind !== 'home' && kind !== 'subscriptions') return;
-    const now = Date.now();
-    // Throttle the check itself (set before any DOM walk), not just the write.
-    if (now - lastFeedCheck < Core.FEED_MEMORY_MIN_MS) return;
-    lastFeedCheck = now;
+  function measureFeed(kind, channels, now) {
     const counts = {};
     let total = 0;
-    for (const ch of getChannels()) {
+    for (const ch of channels) {
       const key = Core.normalizeHandle(ch.href) || ch.href;
       counts[key] = (counts[key] || 0) + ch.count;
       total += ch.count;
     }
-    const next = { source: kind, at: now, total, counts };
-    if (!Core.shouldWriteFeedMemory(feedMemory, next, now)) return;
+    return { source: kind, at: now, total, counts };
+  }
+
+  function writeFeed(next, throttle) {
+    if (!Core.shouldWriteFeedMemory(feedMemory, next, next.at, { throttle })) return;
     feedMemory = next;
     chrome.storage.local.set({ [STORAGE.FEED_MEMORY]: next });
+  }
+
+  // getChannels is the tick's shared, memoized walk, so a due check costs no extra pass.
+  function rememberFeed(getChannels) {
+    if (leaving || navigating) return;
+    const kind = Core.pageKind(location.pathname);
+    if (kind !== 'home' && kind !== 'subscriptions') { feedPage = null; return; }
+    feedPage = activePage();
+    feedKind = kind;
+    const now = Date.now();
+    // Throttle the check itself (before any DOM walk), not just the write. Only
+    // a check that found the feed counts: the first ticks run before the grid renders.
+    if (now - lastFeedCheck < Core.FEED_MEMORY_MIN_MS) return;
+    const next = measureFeed(kind, getChannels(), now);
+    if (!next.total) return;
+    lastFeedCheck = now;
+    writeFeed(next, true);
+  }
+
+  // Leaving the feed: write what it shows now, without the time throttle. At
+  // yt-navigate-start the location already names the next page but the page
+  // being left is still the active one (checked live), so it is read by
+  // reference. If YouTube has swapped it already, nothing is written.
+  function rememberFeedOnLeave() {
+    const page = feedPage;
+    feedPage = null;
+    if (leaving || !page || activePage() !== page) return;
+    writeFeed(measureFeed(feedKind, collectChannelData(), Date.now()), false);
   }
 
   // The channel page's canonical /@handle (lowercase), or null when not found.
@@ -1264,8 +1289,14 @@
 
   // ── YouTube SPA navigation ────────────────────────────
 
+  document.addEventListener('yt-navigate-start', () => {
+    try { rememberFeedOnLeave(); } catch (_) { /* fail safe: keep the last memory */ }
+    navigating = true;
+  });
+
   // A new page starts with the channel bar folded.
   document.addEventListener('yt-navigate-finish', () => {
+    navigating = false;
     insightExpanded = false;
     applyAll('navigate');
   });

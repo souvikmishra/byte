@@ -421,6 +421,11 @@ test('shouldWriteFeedMemory writes only on change, at most every 10s', () => {
   assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@a': 5 }), T * 9), false);
   assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@b': 5 }), T), true);
   assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@a': 5 }, 0, 'subscriptions'), T), true);
+  // leaving the feed: no time throttle, but still only a non-empty change
+  const leave = { throttle: false };
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(6, { '/@a': 6 }), 1, leave), true);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@a': 5 }), 1, leave), false);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(0, {}), 1, leave), false);
 });
 
 test('normalizeHandle gives a lowercase /@handle or null', () => {

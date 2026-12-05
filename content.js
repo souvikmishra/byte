@@ -488,15 +488,16 @@
     if (insightExpanded) foldInsight(e.currentTarget); else unfoldInsight(e.currentTarget);
   }
 
-  function updateInsightBar(channels) {
+  // `getChannels`: the tick's memoized walk, called only once the page has a grid.
+  function updateInsightBar(getChannels = collectChannelData) {
     if (barBusy) return; // re-rendered when its animation ends (releaseBar)
-    if (!channels) channels = collectChannelData();
     // Only show on pages that have the rich grid (homepage, subscriptions).
     const contentsEl = activePage().querySelector('ytd-rich-grid-renderer #contents');
     if (!contentsEl) {
       removeInsightBar();
       return;
     }
+    const channels = getChannels();
 
     let bar = document.getElementById(INSIGHT_BAR_ID);
     if (!bar) {
@@ -627,7 +628,7 @@
       countNewElements();
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
-      if (state.channelBar && !barBusy) updateInsightBar(getChannels());
+      if (state.channelBar && !barBusy) updateInsightBar(getChannels);
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
       rememberFeed(getChannels);

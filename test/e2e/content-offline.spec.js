@@ -131,3 +131,23 @@ test('receipt counts distinct Shorts videos; the Shorts chip is not one', async 
   await expect.poll(() => page.evaluate(() => window.__status().then(s => s.hidden.shorts))).toBe(4);
   expect(errors).toEqual([]);
 });
+
+test('no rich grid: the tick never walks the channels', async ({ page }) => {
+  const errors = await open(page, 'https://www.youtube.com/results?search_query=cat');
+  await page.evaluate(() => {
+    const el = document.createElement('ytd-search');
+    el.innerHTML = '<ytd-rich-item-renderer><a href="/@a">a</a></ytd-rich-item-renderer>';
+    document.querySelector('ytd-page-manager').append(el);
+    // Count the walks: collectChannelData is the only reader of this selector.
+    window.__walks = 0;
+    const qsa = Element.prototype.querySelectorAll;
+    Element.prototype.querySelectorAll = function (sel) {
+      if (sel === 'ytd-rich-item-renderer') window.__walks++;
+      return qsa.call(this, sel);
+    };
+  });
+  await tick(page);
+  expect(await page.evaluate(() => window.__walks)).toBe(0);
+  await expect(page.locator('#byte-insight')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

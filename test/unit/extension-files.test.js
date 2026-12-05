@@ -173,7 +173,7 @@ test('content.js starts with lib/core.js loaded and reads settings from storage'
     runtime: { onMessage: { addListener: () => {} }, onConnect: { addListener: () => {} } },
   };
   class MutationObserver { observe() {} disconnect() {} }
-  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout });
+  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia: () => ({ matches: false }) });
   ctx.globalThis = ctx;
   for (const f of manifest.content_scripts[0].js) vm.runInContext(read(f), ctx, { filename: f });
   assert.equal(getKeys, null, 'reads all keys so applyAll sees every setting');
@@ -185,4 +185,12 @@ test('content.js reacts to storage changes, not popup SET_* messages', () => {
   assert.match(src, /storage\.onChanged\.addListener/);
   assert.doesNotMatch(src, /SET_[A-Z]+/);
   assert.doesNotMatch(read('popup/popup.js'), /SET_[A-Z]+/);
+});
+
+test('content.js passes applyAll a string trigger, never an Event', () => {
+  const src = read('content.js');
+  assert.doesNotMatch(src, /addEventListener\(\s*'yt-navigate-finish',\s*applyAll\s*\)/);
+  assert.match(src, /addEventListener\('yt-navigate-finish', \(\) => \{\s*insightExpanded = false;\s*applyAll\('navigate'\);/);
+  const calls = [...src.matchAll(/\bapplyAll\(([^)]*)\)/g)].map(m => m[1]).filter(a => !a.startsWith('trigger ='));
+  for (const a of calls) assert.match(a, /^('[a-z]+'|trigger)$/, `applyAll(${a}) must pass a string trigger`);
 });

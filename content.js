@@ -904,9 +904,34 @@
 
   // Applies everything from the effective state. Every step is idempotent, so
   // this is cheap to call on storage changes and on each navigation.
-  function applyAll() {
-    state = Core.effectiveState(settings, { comparing });
-    miniplayerEnabled = state.miniplayer;
+  // `trigger` says where the change came from ('init' | 'storage' | 'compare' |
+  // 'navigate' | 'instant'); only 'storage' may animate (Core.motionMode).
+  function applyAll(trigger = 'instant') {
+    settleMotion();
+    const target = Core.effectiveState(settings, { comparing });
+    miniplayerEnabled = target.miniplayer;
+    const mode = Core.motionMode({
+      trigger,
+      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      hidden: document.hidden,
+    });
+    const changes = Core.diffState(state, target);
+    if (mode === 'animate' && changes.length) transition(target, changes);
+    else commitState(target);
+  }
+
+  // Finishes any running motion at once. Nothing animates yet (Task 9).
+  function settleMotion() {}
+
+  // Moves to the target state with motion. Nothing animates yet (Task 9).
+  function transition(target, _changes) {
+    commitState(target);
+  }
+
+  // Makes `target` the committed state (what the observer, counters and
+  // GET_STATUS read) and runs every applier.
+  function commitState(target) {
+    state = target;
 
     if (state.hideShorts) injectCSS(); else removeCSS();
     applyPromoStyle(state.hidePromos);
@@ -941,14 +966,14 @@
 
   let startChecked = false; // the redirect is decided once, on the page's first read
 
-  function readAndApply() {
+  function readAndApply(trigger) {
     chrome.storage.local.get(null, data => {
       settings = Core.readSettings(data);
       if (!startChecked) {
         startChecked = true;
         if (startOnSubscriptions()) return; // leaving this page: apply nothing to it
       }
-      applyAll();
+      applyAll(trigger);
     });
   }
 
@@ -976,13 +1001,13 @@
   }
 
   function init() {
-    readAndApply();
+    readAndApply('init');
   }
 
   // byte_count and byte_feed_memory change on their own, so they must not trigger a re-apply.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (Object.keys(changes).some(k => k !== STORAGE.COUNT && k !== STORAGE.FEED_MEMORY && k.startsWith('byte_'))) readAndApply();
+    if (Object.keys(changes).some(k => k !== STORAGE.COUNT && k !== STORAGE.FEED_MEMORY && k.startsWith('byte_'))) readAndApply('storage');
   });
 
   // ── YouTube SPA navigation ────────────────────────────
@@ -990,7 +1015,7 @@
   // A new page starts with the channel bar folded.
   document.addEventListener('yt-navigate-finish', () => {
     insightExpanded = false;
-    applyAll();
+    applyAll('navigate');
   });
 
   // ── Messages from popup ───────────────────────────────
@@ -1013,7 +1038,7 @@
     port.onMessage.addListener(msg => {
       if (msg.type === 'COMPARE') {
         comparing = msg.on === true;
-        applyAll();
+        applyAll('compare');
       } else if (msg.type === 'HIGHLIGHT') {
         highlight = typeof msg.feature === 'string' ? msg.feature : null;
         applyHighlight();
@@ -1022,7 +1047,7 @@
     port.onDisconnect.addListener(() => {
       comparing = false;
       highlight = null;
-      applyAll();
+      applyAll('compare');
     });
   });
 

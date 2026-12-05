@@ -11,6 +11,17 @@ const signedIn = context => context.addCookies([
 ]);
 const onSubs = url => url.pathname === '/feed/subscriptions';
 
+// A late redirect would show up within the polling window; the URL must hold
+// for all of it (expect.poll with a failing-on-change check, no fixed sleep).
+async function expectStaysHome(page) {
+  await expect(page.locator(yt.SEL.app)).toBeAttached();
+  const start = Date.now();
+  await expect.poll(() => {
+    if (new URL(page.url()).pathname !== '/') throw new Error(`redirected to ${page.url()}`);
+    return Date.now() - start >= 1500;
+  }, { timeout: 5000, intervals: [100] }).toBe(true);
+}
+
 test.describe('Start on Subscriptions', () => {
   test('a fresh visit to the home page lands on Subscriptions', async ({ page, context }) => {
     await signedIn(context);
@@ -23,14 +34,12 @@ test.describe('Start on Subscriptions', () => {
     await extension.setStorage({ byte_start_subs: false });
     await page.bringToFront();
     await page.goto(`${yt.ORIGIN}/`);
-    await expect.poll(() => page.evaluate(() => document.readyState)).toBe('complete');
-    await expect(page).toHaveURL(`${yt.ORIGIN}/`);
+    await expectStaysHome(page);
   });
 
   test('control: signed out stays on the home page', async ({ page }) => {
     await page.goto(`${yt.ORIGIN}/`);
-    await expect.poll(() => page.evaluate(() => document.readyState)).toBe('complete');
-    await expect(page).toHaveURL(`${yt.ORIGIN}/`);
+    await expectStaysHome(page);
   });
 
   test('control: in-app navigation to the home page is not redirected', async ({ page, context }) => {
@@ -39,7 +48,6 @@ test.describe('Start on Subscriptions', () => {
     await page.waitForURL(onSubs);
     await page.locator('ytd-masthead a#logo, ytd-masthead a[title="YouTube Home"]').first().click();
     await page.waitForURL(url => url.pathname === '/');
-    await expect.poll(() => page.evaluate(() => document.readyState)).toBe('complete');
-    await expect(page).toHaveURL(`${yt.ORIGIN}/`);
+    await expectStaysHome(page);
   });
 });

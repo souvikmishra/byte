@@ -944,27 +944,35 @@
   function readAndApply() {
     chrome.storage.local.get(null, data => {
       settings = Core.readSettings(data);
-      if (!startChecked) { startChecked = true; startOnSubscriptions(); }
+      if (!startChecked) {
+        startChecked = true;
+        if (startOnSubscriptions()) return; // leaving this page: apply nothing to it
+      }
       applyAll();
     });
   }
 
   // A fresh visit to the bare home page opens Subscriptions instead. Decided
   // once per page load (the navigation entry's type never changes during SPA
-  // navigation); a failure anywhere means no redirect.
+  // navigation); a failure anywhere means no redirect. Returns true when it redirected.
   function startOnSubscriptions() {
     try {
-      if (!Core.effectiveState(settings).startSubs) return;
+      if (!Core.effectiveState(settings).startSubs) return false;
       const nav = performance.getEntriesByType('navigation')[0];
       if (Core.shouldStartOnSubs({
         startSubs: true,
+        hostname: location.hostname,
         pathname: location.pathname,
         search: location.search,
         hash: location.hash,
         navType: nav && nav.type,
         signedIn: Core.hasAuthCookie(document.cookie),
-      })) location.replace('/feed/subscriptions');
+      })) {
+        location.replace('/feed/subscriptions');
+        return true;
+      }
     } catch (_) { /* fail safe: stay where we are */ }
+    return false;
   }
 
   function init() {

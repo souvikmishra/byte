@@ -573,10 +573,16 @@ test('startSubs: default on, only an explicit false turns it off, pause and comp
 });
 
 test('shouldStartOnSubs: every condition is required', () => {
-  const ok = { startSubs: true, pathname: '/', search: '', hash: '', navType: 'navigate', signedIn: true };
+  const ok = { startSubs: true, hostname: 'www.youtube.com', pathname: '/', search: '', hash: '', navType: 'navigate', signedIn: true };
   assert.equal(Core.shouldStartOnSubs(ok), true);
+  assert.equal(Core.shouldStartOnSubs({ ...ok, hostname: 'youtube.com' }), true, 'bare host');
   const no = {
     'setting off': { startSubs: false },
+    'm host': { hostname: 'm.youtube.com' },
+    'music host': { hostname: 'music.youtube.com' },
+    'studio host': { hostname: 'studio.youtube.com' },
+    'tv host': { hostname: 'tv.youtube.com' },
+    'kids host': { hostname: 'kids.youtube.com' },
     'not home': { pathname: '/feed/subscriptions' },
     'query': { search: '?bp=x' },
     'hash': { hash: '#a' },

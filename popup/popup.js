@@ -17,12 +17,10 @@
   const MAX_BARS = 24;           // the chart draws this many channels, then "+N more"
   const DENSE_BARS = 16;         // more bars than this get thinner gaps
 
-  // [headline, sub] for the mirror when there is no stat to show.
+  // [headline, sub] when the window is not about a YouTube page. Pages: Core.pageCopy.
   const COPY = {
     paused:      ['BYTE is paused', 'Your YouTube is back to normal.'],
     outside:     ['Nothing to measure here', 'Open YouTube to see what your feed is made of.'],
-    notHome:     ['Nothing to measure here', 'Open your YouTube home page to see which channels fill your feed.'],
-    emptyHome:   ['Nothing to measure here', 'BYTE found no videos on this page yet.'],
     unreachable: ['Nothing to measure here', 'Reload this YouTube tab so BYTE can see it.'],
     loading:     ['', ''],
   };
@@ -196,8 +194,7 @@
   const captions = Object.fromEntries(Core.FEATURES.map(f => [f.id, f.caption]));
 
   let port = null;                    // to the active YouTube tab's content script
-  let status = { kind: 'loading' };   // loading | outside | unreachable | page
-  let homeStat = null;                // Core.loopStat of the Home feed, or null
+  let status = { kind: 'loading' };   // loading | outside | unreachable | page (+ GET_STATUS fields)
   let hovered = null;                 // feature id of the row under the pointer
   let holding = false;
   let previewKey = '';                // effective state the running preview was built from
@@ -210,12 +207,14 @@
 
   function setStatus(next) {
     status = next;
-    const counts = next.kind === 'page' && next.page === 'home' ? next.counts : [];
-    homeStat = Core.loopStat(counts);
+    renderWindow();
+  }
+
+  function drawBars(stat, counts) {
     const sorted = counts.filter(n => n > 0).sort((a, b) => b - a);
     const shown = sorted.slice(0, MAX_BARS);
     const bars = shown.map((n, i) => {
-      const loop = homeStat && !homeStat.varied && i < homeStat.loopCount;
+      const loop = !stat.varied && i < stat.loopCount;
       const bar = el('i', { className: loop ? 'top' : '' });
       bar.style.height = `${n / sorted[0] * 100}%`;
       return bar;
@@ -225,25 +224,27 @@
     }
     barsEl.replaceChildren(...bars);
     barsEl.classList.toggle('dense', shown.length > DENSE_BARS);
-    renderWindow();
   }
 
-  function mirrorCopy(stat) {
-    if (settings.paused) return COPY.paused;
-    if (status.kind !== 'page') return COPY[status.kind];
-    if (status.page !== 'home') return COPY.notHome;
-    if (!stat) return COPY.emptyHome;
-    return Core.feedCopy(stat, 'home');
+  // What the window says: { headline, sub, where, stat } (stat only for the mirror).
+  function windowCopy() {
+    if (settings.paused) return { headline: COPY.paused[0], sub: COPY.paused[1], where: '' };
+    if (status.kind !== 'page') {
+      const [headline, sub] = COPY[status.kind];
+      return { headline, sub, where: '' };
+    }
+    return Core.pageCopy(status, settings, data[S.FEED_MEMORY], Date.now());
   }
 
   function renderWindow() {
-    const stat = settings.paused ? null : homeStat;
-    const [headline, sub] = mirrorCopy(stat);
-    headlineEl.textContent = headline;
-    subEl.textContent = sub;
-    winEl.classList.toggle('fallback', !stat);
-    barsEl.hidden = !stat;
-    whereEl.hidden = !stat; // "your home feed" only when that is what's measured
+    const c = windowCopy();
+    headlineEl.textContent = c.headline;
+    subEl.textContent = c.sub;
+    winEl.classList.toggle('fallback', !c.stat);
+    barsEl.hidden = !c.stat;
+    if (c.stat) drawBars(c.stat, status.channelCounts);
+    whereEl.textContent = c.where;
+    whereEl.hidden = !c.where;
 
     compareBtn.disabled = !port || settings.paused;
     if (holding && compareBtn.disabled) endCompare();
@@ -366,7 +367,13 @@
       if (seq !== targetSeq) return;
       setStatus(failed
         ? { kind: 'unreachable' }
-        : { kind: 'page', page: res.page, counts: Array.isArray(res.channelCounts) ? res.channelCounts : [] });
+        : {
+          kind: 'page',
+          page: res.page,
+          channelCounts: Array.isArray(res.channelCounts) ? res.channelCounts : [],
+          hidden: res.hidden || {},
+          channel: res.channel || null,
+        });
     });
   }
 

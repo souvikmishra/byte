@@ -164,6 +164,7 @@ body.paused #pause .icon-play { display: block; }
   margin-top: 2px;
   color: var(--ink2);
   font-size: 12px;
+  text-wrap: balance;
 }
 /* Fallbacks and pause: a sentence, not a number. */
 #window.fallback .headline {
@@ -179,6 +180,7 @@ body.paused #pause .icon-play { display: block; }
   align-items: flex-end;
   gap: 4px;
   height: 50px;
+  margin-top: 8px;
   margin-bottom: 30px; /* clear of the compare button */
 }
 .bars.dense { gap: 2px; }

@@ -429,3 +429,92 @@ test('normalizeHandle gives a lowercase /@handle or null', () => {
   for (const v of ['', null, undefined, '/channel/UC1', 'YouTube', ' 1.2M subscribers']) assert.equal(Core.normalizeHandle(v), null, String(v));
   assert.ok(Core.CHANNEL_HANDLE_SELECTORS.length > 0);
 });
+
+// ── pageCopy ──────────────────────────────────────────
+
+const S0 = Core.readSettings({});
+const NOW = 1_000_000_000_000;
+const mem = (counts, total, at = NOW - 5 * 60000, source = 'home') => ({ source, at, total, counts });
+const copy = (status, settings = S0, memory, now = NOW) => Core.pageCopy(status, settings, memory, now);
+
+test('relativeTime', () => {
+  const t = ms => Core.relativeTime(NOW - ms, NOW);
+  assert.equal(t(0), 'just now');
+  assert.equal(t(59_000), 'just now');
+  assert.equal(t(-5000), 'just now');
+  assert.equal(t(5 * 60000), '5 min ago');
+  assert.equal(t(2 * 3600000 + 1000), '2 h ago');
+  assert.equal(t(30 * 3600000), 'yesterday');
+  assert.equal(t(3 * 86400000), '3 days ago');
+});
+
+test('pageCopy: home and subscriptions mirror, with where', () => {
+  const loop = [9, 8, 6, 5, 4, 4, 3, 2, 2, 1, 1, 1, 1, 1];
+  const home = copy({ page: 'home', channelCounts: loop });
+  assert.equal(home.face, 'mirror');
+  assert.equal(home.where, 'your home feed');
+  assert.deepEqual([home.headline, home.sub], Core.feedCopy(Core.loopStat(loop), 'home'));
+  const subs = copy({ page: 'subscriptions', channelCounts: loop });
+  assert.equal(subs.face, 'mirror');
+  assert.equal(subs.where, 'your subscriptions');
+  assert.deepEqual([subs.headline, subs.sub], Core.feedCopy(Core.loopStat(loop), 'subscriptions'));
+  assert.match(subs.sub, /subscriptions feed/);
+});
+
+test('pageCopy: empty home falls back to the receipt', () => {
+  const c = copy({ page: 'home', channelCounts: [], hidden: { shorts: 2, promos: 0 } });
+  assert.equal(c.face, 'text');
+  assert.equal(c.headline, 'BYTE hid 2 Shorts here');
+  assert.equal(c.where, 'your home feed');
+});
+
+test('pageCopy: channel in memory', () => {
+  const m = mem({ '/@a': 3, '/@b': 1 }, 20);
+  const c = copy({ page: 'channel', channel: '/@a' }, S0, m);
+  assert.deepEqual([c.face, c.headline, c.sub, c.where],
+    ['text', '3 of 20', 'videos on your home page came from this channel (5 min ago)', '']);
+  const one = copy({ page: 'channel', channel: '/@b' }, S0, mem({ '/@b': 1 }, 20, NOW, 'subscriptions'));
+  assert.equal(one.headline, '1 of 20');
+  assert.equal(one.sub, 'video on your subscriptions feed came from this channel (just now)');
+});
+
+test('pageCopy: channel not in memory', () => {
+  const c = copy({ page: 'channel', channel: '/@z' }, S0, mem({ '/@a': 3 }, 20));
+  assert.equal(c.headline, 'Not in your feed lately');
+  assert.equal(c.sub, 'None of the 20 videos on your home page last time came from this channel.');
+});
+
+test('pageCopy: channel without memory or handle falls back to the receipt', () => {
+  const hidden = { shorts: 0, promos: 0 };
+  assert.equal(copy({ page: 'channel', channel: '/@a', hidden }).headline, 'Nothing to hide here');
+  assert.equal(copy({ page: 'channel', channel: null, hidden }, S0, mem({ '/@a': 1 }, 5)).headline, 'Nothing to hide here');
+  assert.equal(copy({ page: 'channel', channel: '/@a', hidden }, S0, mem({}, 0)).headline, 'Nothing to hide here');
+});
+
+test('pageCopy: watch hint needs Keep playing on', () => {
+  const on = copy({ page: 'watch', hidden: { shorts: 0, promos: 0 } });
+  assert.deepEqual([on.face, on.headline, on.sub], ['text', 'Keep playing is on', 'Search or browse; this video keeps playing in the corner.']);
+  const off = copy({ page: 'watch', hidden: { shorts: 0, promos: 0 } }, Core.readSettings({ byte_miniplayer: false }));
+  assert.equal(off.headline, 'Nothing to hide here');
+});
+
+test('pageCopy: receipt wording', () => {
+  const h = (page, hidden, settings = S0) => copy({ page, hidden }, settings);
+  assert.deepEqual([h('search', { shorts: 14, promos: 2 }).headline, h('search', { shorts: 14, promos: 2 }).sub],
+    ['BYTE hid 14 Shorts here', 'and 2 promo shelves']);
+  assert.equal(h('search', { shorts: 1, promos: 1 }).headline, 'BYTE hid 1 Short here');
+  assert.equal(h('search', { shorts: 1, promos: 1 }).sub, 'and 1 promo shelf');
+  assert.equal(h('search', { shorts: 0, promos: 1 }).headline, 'BYTE hid 1 promo shelf here');
+  assert.equal(h('search', { shorts: 0, promos: 3 }).headline, 'BYTE hid 3 promo shelves here');
+  assert.equal(h('search', { shorts: 0, promos: 3 }).sub, '');
+  // videos per row only on pages with a grid
+  assert.equal(h('channel', { shorts: 5, promos: 2 }).sub, 'and 2 promo shelves · 3 videos per row');
+  assert.equal(h('channel', { shorts: 5, promos: 0 }).sub, '3 videos per row');
+  assert.equal(h('other', { shorts: 5, promos: 0 }).sub, '');
+  assert.equal(h('subscriptions', { shorts: 0, promos: 4 }).sub, '3 videos per row');
+  // paused: the grid is off in the effective state
+  assert.equal(h('channel', { shorts: 5, promos: 0 }, Core.readSettings({ byte_paused: true })).sub, '');
+  const none = h('other', { shorts: 0, promos: 0 });
+  assert.deepEqual([none.headline, none.sub, none.where], ['Nothing to hide here', 'BYTE is on and keeps watching as the page loads.', '']);
+  assert.equal(copy({ page: 'other' }).headline, 'Nothing to hide here');
+});

@@ -487,7 +487,7 @@
     if (insightExpanded) foldInsight(e.currentTarget); else unfoldInsight(e.currentTarget);
   }
 
-  function updateInsightBar() {
+  function updateInsightBar(channels = collectChannelData()) {
     // Only show on pages that have the rich grid (homepage, subscriptions).
     const contentsEl = activePage().querySelector('ytd-rich-grid-renderer #contents');
     if (!contentsEl) {
@@ -504,7 +504,6 @@
       insightKey = '';
     }
 
-    const channels = collectChannelData();
     const stat = Core.loopStat(channels.map(ch => ch.count));
     setBarProperty(bar, '--byte-accent', Core.paletteFor(settings.accent).accent);
     setBarProperty(bar, '--byte-share', stat ? String(Math.round(stat.topShare * 1000) / 1000) : '0');
@@ -527,19 +526,43 @@
 
   let feedMemory = null; // what this tab last wrote
 
-  function rememberFeed() {
+  let lastFeedCheck = 0;
+
+  // getChannels is the tick's shared, memoized walk, so a due check costs no extra pass.
+  function rememberFeed(getChannels) {
     const kind = Core.pageKind(location.pathname);
     if (kind !== 'home' && kind !== 'subscriptions') return;
     const now = Date.now();
-    // Cheap early exit so the throttle also skips the DOM walk.
-    if (feedMemory && now - feedMemory.at < Core.FEED_MEMORY_MIN_MS) return;
+    // Throttle the check itself (set before any DOM walk), not just the write.
+    if (now - lastFeedCheck < Core.FEED_MEMORY_MIN_MS) return;
+    lastFeedCheck = now;
     const counts = {};
     let total = 0;
-    for (const ch of collectChannelData()) { counts[ch.href] = ch.count; total += ch.count; }
+    for (const ch of getChannels()) {
+      const key = Core.normalizeHandle(ch.href) || ch.href;
+      counts[key] = (counts[key] || 0) + ch.count;
+      total += ch.count;
+    }
     const next = { source: kind, at: now, total, counts };
     if (!Core.shouldWriteFeedMemory(feedMemory, next, now)) return;
     feedMemory = next;
     chrome.storage.local.set({ [STORAGE.FEED_MEMORY]: next });
+  }
+
+  // The channel page's canonical /@handle (lowercase), or null when not found.
+  function channelHandleOnPage() {
+    const fromPath = Core.normalizeHandle(location.pathname);
+    if (fromPath) return fromPath;
+    const root = activePage();
+    for (const sel of Core.CHANNEL_HANDLE_SELECTORS) {
+      try {
+        for (const el of root.querySelectorAll(sel)) {
+          const h = Core.normalizeHandle(el.getAttribute('href') || el.textContent);
+          if (h) return h;
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   // What BYTE is hiding on the page now: outermost matches only, computed on demand.
@@ -566,10 +589,12 @@
     if (observer) return;
     const tick = debounce(() => {
       countNewElements();
-      if (state.channelBar) updateInsightBar();
+      let walked = null;
+      const getChannels = () => walked || (walked = collectChannelData());
+      if (state.channelBar) updateInsightBar(getChannels());
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
-      rememberFeed();
+      rememberFeed(getChannels);
     }, 120);
     observer = new MutationObserver(tick);
     observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -946,7 +971,7 @@
       const page = Core.pageKind(location.pathname);
       const feed = page === 'home' || page === 'subscriptions';
       const channelCounts = feed ? collectChannelData().map(ch => ch.count) : [];
-      const channel = page === 'channel' ? (location.pathname.match(/^\/(?:@[^/]+|(?:channel|c|user)\/[^/]+)/) || [null])[0] : null;
+      const channel = page === 'channel' ? channelHandleOnPage() : null;
       sendResponse({ sessionBlocked, page, channelCounts, hidden: hiddenCounts(), channel });
       return;
     }

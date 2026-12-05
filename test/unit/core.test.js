@@ -421,3 +421,11 @@ test('shouldWriteFeedMemory writes only on change, at most every 10s', () => {
   assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@b': 5 }), T), true);
   assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@a': 5 }, 0, 'subscriptions'), T), true);
 });
+
+test('normalizeHandle gives a lowercase /@handle or null', () => {
+  assert.equal(Core.normalizeHandle('@YouTube'), '/@youtube');
+  assert.equal(Core.normalizeHandle('/@YouTube/videos'), '/@youtube');
+  assert.equal(Core.normalizeHandle('/@Caf%C3%A9?x=1'), '/@café');
+  for (const v of ['', null, undefined, '/channel/UC1', 'YouTube', ' 1.2M subscribers']) assert.equal(Core.normalizeHandle(v), null, String(v));
+  assert.ok(Core.CHANNEL_HANDLE_SELECTORS.length > 0);
+});

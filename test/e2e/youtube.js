@@ -213,6 +213,33 @@ async function expectVideoStopped(page, before) {
   }, { timeout: 15_000, message: `no mini player, and video ${before.id} no longer playing` }).toBe(true);
 }
 
+// BYTE's page motion: Web Animations tagged with Core.MOTION.ANIM_ID. The
+// sampler counts them on every frame (main world: getAnimations() sees the
+// content script's animations too) and keeps the maximum.
+const MOTION_ID = 'byte-motion';
+
+function byteAnimationCount(page) {
+  return page.evaluate(id => document.getAnimations().filter(a => a.id === id).length, MOTION_ID);
+}
+
+// Runs `action` while sampling for `ms` and returns the most BYTE animations
+// seen in any one frame. The sampler is running before the action starts.
+async function maxMotionDuring(page, action, ms = 1500) {
+  await page.evaluate(({ id, ms }) => new Promise(started => {
+    let max = 0;
+    const end = performance.now() + ms;
+    window.__byteMotionMax = new Promise(done => {
+      const tick = () => {
+        max = Math.max(max, document.getAnimations().filter(a => a.id === id).length);
+        if (performance.now() < end) requestAnimationFrame(tick); else done(max);
+      };
+      requestAnimationFrame(() => { tick(); started(); });
+    });
+  }), { id: MOTION_ID, ms });
+  await action();
+  return page.evaluate(() => window.__byteMotionMax);
+}
+
 async function gotoWatch(page, videoId = TEST_VIDEO_ID) {
   await gotoYouTube(page, `/watch?v=${videoId}`);
   await waitForVideoPlaying(page);
@@ -223,5 +250,5 @@ module.exports = {
   handleConsent, failIfRateLimited, gotoYouTube, gotoSearch, gotoWatch, search,
   visibleShortsLinkCount, gridItemsPerRow, playerState, waitForVideoPlaying,
   playerVideo, expectStillPlaying, expectVideoStopped, miniplayerActive,
-  recordUrls, recordedUrls,
+  recordUrls, recordedUrls, byteAnimationCount, maxMotionDuring,
 };

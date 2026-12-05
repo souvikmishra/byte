@@ -29,6 +29,7 @@
   let observer         = null;
   let insightKey       = '';    // last HTML written to the channel bar
   let insightExpanded  = false; // channel bar panel open; reset on navigation
+  let barBusy          = false; // the channel bar is animating: hold its re-renders
 
   // ── Shorts blocking ───────────────────────────────────
 
@@ -330,9 +331,11 @@
     }
     #byte-insight .byte-ib-more:hover { background: var(--byte-raised); color: var(--byte-ink); }
     #byte-insight .byte-ib-more:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 2px; }
+    /* The pill follows aria-expanded (it flips at once); the panel follows
+       data-expanded (cleared only when the fold animation ends). */
     #byte-insight .byte-ib-more .when-open,
-    #byte-insight[data-expanded] .byte-ib-more .when-closed { display: none; }
-    #byte-insight[data-expanded] .byte-ib-more .when-open { display: inline; }
+    #byte-insight .byte-ib-more[aria-expanded="true"] .when-closed { display: none; }
+    #byte-insight .byte-ib-more[aria-expanded="true"] .when-open { display: inline; }
     #byte-insight .byte-ib-more .chev {
       width: 5px;
       height: 5px;
@@ -341,7 +344,7 @@
       transform: translateY(-1.5px) rotate(45deg);
       transition: transform 150ms var(--byte-ease);
     }
-    #byte-insight[data-expanded] .byte-ib-more .chev { transform: translateY(1.5px) rotate(225deg); }
+    #byte-insight .byte-ib-more[aria-expanded="true"] .chev { transform: translateY(1.5px) rotate(225deg); }
 
     #byte-insight:not([data-expanded]) .byte-ib-rest { display: none; }
     #byte-insight .byte-ib-rest {
@@ -464,22 +467,15 @@
   }
 
   // The expanded state lives on the bar, not in its HTML. No-op writes skipped.
-  function syncExpanded(bar) {
-    if (bar.hasAttribute('data-expanded') !== insightExpanded) bar.toggleAttribute('data-expanded', insightExpanded);
+  function syncPill(bar) {
     const pill = bar.querySelector('.byte-ib-more');
     const value = String(insightExpanded);
     if (pill && pill.getAttribute('aria-expanded') !== value) pill.setAttribute('aria-expanded', value);
   }
 
-  // Open and close the panel. Instant for now; the motion engine animates these.
-  function unfoldInsight(bar) {
-    insightExpanded = true;
-    syncExpanded(bar);
-  }
-
-  function foldInsight(bar) {
-    insightExpanded = false;
-    syncExpanded(bar);
+  function syncExpanded(bar) {
+    if (bar.hasAttribute('data-expanded') !== insightExpanded) bar.toggleAttribute('data-expanded', insightExpanded);
+    syncPill(bar);
   }
 
   function onInsightClick(e) {
@@ -487,7 +483,9 @@
     if (insightExpanded) foldInsight(e.currentTarget); else unfoldInsight(e.currentTarget);
   }
 
-  function updateInsightBar(channels = collectChannelData()) {
+  function updateInsightBar(channels) {
+    if (barBusy) return; // re-rendered when its animation ends (releaseBar)
+    if (!channels) channels = collectChannelData();
     // Only show on pages that have the rich grid (homepage, subscriptions).
     const contentsEl = activePage().querySelector('ytd-rich-grid-renderer #contents');
     if (!contentsEl) {
@@ -591,7 +589,7 @@
       countNewElements();
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
-      if (state.channelBar) updateInsightBar(getChannels());
+      if (state.channelBar && !barBusy) updateInsightBar(getChannels());
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
       rememberFeed(getChannels);
@@ -910,22 +908,243 @@
     settleMotion();
     const target = Core.effectiveState(settings, { comparing });
     miniplayerEnabled = target.miniplayer;
-    const mode = Core.motionMode({
-      trigger,
-      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-      hidden: document.hidden,
-    });
+    let mode = 'instant';
+    if (trigger === 'storage') {
+      try {
+        mode = Core.motionMode({ trigger, reducedMotion: reducedMotion(), hidden: document.hidden });
+      } catch (_) { /* fail safe: instant */ }
+    }
     const changes = Core.diffState(state, target);
     if (mode === 'animate' && changes.length) transition(target, changes);
     else commitState(target);
   }
 
-  // Finishes any running motion at once. Nothing animates yet (Task 9).
-  function settleMotion() {}
+  // ── Motion ────────────────────────────────────────────
+  // A settings change from the popup ('storage') moves the page instead of
+  // jumping: leaving content fades or collapses (phase A), then the state is
+  // committed, the grid cards FLIP to their new places and arrivals fade or
+  // expand (phase B). Web Animations only: nothing writes inline styles or
+  // attributes, so the observer never sees an animation. Every phase ends on a
+  // timer (animation.finished rejects when cancelled), and any failure commits
+  // instantly. One mover per transaction: when the grid FLIPs, everything in
+  // it only fades. Spec: design-detail "Task 9".
 
-  // Moves to the target state with motion. Nothing animates yet (Task 9).
-  function transition(target, _changes) {
-    commitState(target);
+  const M = Core.MOTION;
+  let motion = null; // { anims, commit: fn|null, bar: bool, timer }
+
+  function reducedMotion() {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function canAnimate() {
+    try {
+      return typeof document.documentElement.animate === 'function' && !reducedMotion();
+    } catch (_) { return false; }
+  }
+
+  // Ends the running motion at once: commit first, then cancel, in the same
+  // task, so no frame shows hidden content coming back.
+  function settleMotion() {
+    const m = motion;
+    if (!m) return;
+    motion = null;
+    clearTimeout(m.timer);
+    try {
+      if (m.commit) m.commit();
+    } finally {
+      for (const a of m.anims) { try { a.cancel(); } catch (_) {} }
+      if (m.bar) releaseBar();
+    }
+  }
+
+  function releaseBar() {
+    barBusy = false;
+    try { if (state.channelBar) updateInsightBar(); } catch (_) {}
+  }
+
+  function startMotion(commit) {
+    settleMotion();
+    return (motion = { anims: [], commit, bar: false, timer: null });
+  }
+
+  // Ends `m` after `ms` (plus a frame of slack: an animation starts on the next frame).
+  function endMotion(m, ms, next = settleMotion) {
+    if (!m.anims.length) { if (motion === m) motion = null; return false; }
+    if (m.bar) barBusy = true;
+    m.timer = setTimeout(next, ms);
+    return true;
+  }
+
+  function play(m, el, keyframes, duration, fill = 'none') {
+    m.anims.push(el.animate(keyframes, { id: M.ANIM_ID, duration, easing: M.EASE, fill }));
+    if (el.id === INSIGHT_BAR_ID) m.bar = true;
+  }
+
+  // The border-box height and the computed vertical box (collapse/expandKeyframes' contract).
+  function measureBox(el, cs = getComputedStyle(el)) {
+    const px = v => parseFloat(v) || 0;
+    return {
+      height: el.offsetHeight ?? el.getBoundingClientRect().height,
+      marginTop: px(cs.marginTop), marginBottom: px(cs.marginBottom),
+      paddingTop: px(cs.paddingTop), paddingBottom: px(cs.paddingBottom),
+      borderTopWidth: px(cs.borderTopWidth), borderBottomWidth: px(cs.borderBottomWidth),
+    };
+  }
+
+  // In-view, outermost matches of the features' selectors with their rects. Reads only.
+  function motionTargets(features) {
+    const found = new Set();
+    for (const f of features) {
+      for (const sel of Core.HIGHLIGHT_SELECTORS[f] || []) {
+        try { document.querySelectorAll(sel).forEach(el => found.add(el)); } catch (_) {}
+      }
+    }
+    const out = [];
+    for (const el of found) {
+      if (out.length >= M.MAX_FADE) break;
+      let p = el.parentElement;
+      while (p && !found.has(p)) p = p.parentElement;
+      if (p) continue;
+      const r = el.getBoundingClientRect();
+      if (Core.inView(r, innerHeight, M.VIEW_MARGIN_PX)) out.push({ el, r });
+    }
+    return out;
+  }
+
+  // Each target with the box to collapse/expand when it is a full-width row
+  // (outside the grid while the grid FLIPs), at most MAX_COLLAPSE; else null = fade.
+  function planRows(targets, flip) {
+    let rows = 0;
+    return targets.map(({ el, r }) => {
+      if (rows >= M.MAX_COLLAPSE || (flip && el.closest('ytd-rich-grid-renderer'))) return { el, box: null };
+      let p = el.parentElement;
+      while (p && !p.getBoundingClientRect().width) p = p.parentElement;
+      if (!p || r.width < M.ROW_RATIO * p.getBoundingClientRect().width) return { el, box: null };
+      const cs = getComputedStyle(el);
+      if (cs.display === 'inline') return { el, box: null };
+      rows++;
+      return { el, box: measureBox(el, cs) };
+    });
+  }
+
+  function gridCards() {
+    try { return activePage().querySelectorAll(Core.MOTION_SELECTORS.flip.join(',')); } catch (_) { return []; }
+  }
+
+  // Grid card rects in DOM order from the top of the band to 2 viewports down.
+  function cardRects() {
+    const rects = new Map();
+    for (const el of gridCards()) {
+      if (rects.size >= M.MAX_FLIP) break;
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom < -M.VIEW_MARGIN_PX) continue;
+      if (r.top > 2 * innerHeight) break;
+      rects.set(el, r);
+    }
+    return rects;
+  }
+
+  // Phase A: leaving content fades (or collapses, for rows), then phase B.
+  function transition(target, changes) {
+    try {
+      if (!canAnimate()) { commitState(target); return; }
+      // Every feature diffState reports can move the grid's cards.
+      const flip = [...cardRects().values()].some(r => Core.inView(r, innerHeight, M.VIEW_MARGIN_PX));
+      const leaving = planRows(motionTargets(changes.filter(c => c.dir === 'hide').map(c => c.feature)), flip);
+      const m = startMotion(() => commitState(target));
+      for (const { el, box } of leaving) {
+        play(m, el, box ? Core.collapseKeyframes(box) : Core.fadeKeyframes('out'), M.HIDE_MS, 'forwards');
+      }
+      const next = () => arrive(target, changes, flip);
+      if (!endMotion(m, M.HIDE_MS, next)) next();
+    } catch (_) {
+      fallback(target);
+    }
+  }
+
+  // Phase B: commit, FLIP the grid cards to their new places, bring arrivals in.
+  function arrive(target, changes, flip) {
+    try {
+      const vh = innerHeight, band = M.VIEW_MARGIN_PX;
+      const before = flip ? cardRects() : new Map();
+      settleMotion(); // commits phase A and cancels its animations
+      if (state !== target) commitState(target);
+
+      // Reads: new card rects, then the arrivals.
+      const scale = changes.some(c => c.feature === 'grid') && !changes.some(c => c.feature === 'thumbs');
+      const flips = [], fadeIns = [], moved = new Set();
+      if (flip) {
+        for (const el of gridCards()) {
+          if (flips.length + fadeIns.length >= M.MAX_FLIP) break;
+          const b = before.get(el), a = el.getBoundingClientRect();
+          if (!b && a.top > vh + band) break;
+          const shownAfter = Core.inView(a, vh, band);
+          if (!shownAfter && !(b && Core.inView(b, vh, band))) continue;
+          const d = b && b.width > 0 ? Core.flipDelta(b, a, { scale }) : null;
+          if (d) flips.push({ el, d });
+          else if (shownAfter && !(b && b.width > 0)) fadeIns.push(el);
+          else continue;
+          moved.add(el);
+        }
+      }
+      const inMoved = el => { for (let p = el; p; p = p.parentElement) if (moved.has(p)) return true; return false; };
+      const shows = changes.filter(c => c.dir === 'show').map(c => c.feature);
+      const arrivals = planRows(motionTargets(shows).filter(t => !inMoved(t.el)), flip);
+
+      // Writes.
+      const m = startMotion(null);
+      for (const { el, d } of flips) {
+        play(m, el, [{ transform: `translate(${d.dx}px, ${d.dy}px) scale(${d.s})`, transformOrigin: '0 0' },
+          { transform: 'none', transformOrigin: '0 0' }], M.FLIP_MS);
+      }
+      for (const el of fadeIns) play(m, el, Core.fadeKeyframes('in'), M.SHOW_MS);
+      for (const { el, box } of arrivals) {
+        play(m, el, box ? Core.expandKeyframes(box) : Core.fadeKeyframes('in'), M.SHOW_MS);
+      }
+      endMotion(m, Math.max(flips.length ? M.FLIP_MS : 0, M.SHOW_MS) + 32);
+    } catch (_) {
+      fallback(target);
+    }
+  }
+
+  function fallback(target) {
+    try { settleMotion(); } catch (_) {}
+    if (state !== target) commitState(target);
+  }
+
+  // Channel bar panel: unfold expands it, fold collapses it and then hides it.
+  // The pill flips at once; barBusy holds re-renders while the panel moves.
+  function unfoldInsight(bar) {
+    settleMotion();
+    insightExpanded = true;
+    syncExpanded(bar);
+    try {
+      const panel = bar.querySelector('.byte-ib-rest');
+      if (!panel || !canAnimate()) return;
+      const m = startMotion(null);
+      m.bar = true;
+      play(m, panel, Core.expandKeyframes(measureBox(panel)), M.UNFOLD_MS);
+      endMotion(m, M.UNFOLD_MS + 32);
+    } catch (_) {
+      settleMotion();
+    }
+  }
+
+  function foldInsight(bar) {
+    settleMotion();
+    insightExpanded = false;
+    try {
+      const panel = bar.querySelector('.byte-ib-rest');
+      if (!panel || !canAnimate()) { syncExpanded(bar); return; }
+      syncPill(bar);
+      const m = startMotion(() => syncExpanded(bar));
+      m.bar = true;
+      play(m, panel, Core.collapseKeyframes(measureBox(panel)), M.FOLD_MS, 'forwards');
+      endMotion(m, M.FOLD_MS);
+    } catch (_) {
+      settleMotion();
+      syncExpanded(bar);
+    }
   }
 
   // Makes `target` the committed state (what the observer, counters and

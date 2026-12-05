@@ -156,28 +156,54 @@ test('lib/core.js exposes ByteCore as a plain script (no module system)', () => 
   assert.deepEqual([...ctx.ByteCore.SHORTS_SELECTORS], [...Core.SHORTS_SELECTORS]);
 });
 
-test('content.js starts with lib/core.js loaded and reads settings from storage', () => {
+// Runs the content scripts in a vm with a stubbed page and chrome.
+function runContent({ matchMedia = () => ({ matches: false }), data = {} } = {}) {
   const appended = [];
+  const removed = [];
   let getKeys;
+  let onChanged = null;
+  const styles = new Map();
   const document = {
-    head: { appendChild: el => appended.push(el.id) },
+    head: { appendChild: el => { appended.push(el.id); styles.set(el.id, el); } },
     documentElement: {},
-    getElementById: () => null,
-    createElement: () => ({ remove() {} }),
+    hidden: false,
+    getElementById: id => styles.get(id) || null,
+    createElement: () => { const el = { remove() { removed.push(el.id); styles.delete(el.id); } }; return el; },
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {},
   };
   const chrome = {
-    storage: { local: { get: (keys, cb) => { getKeys = keys; cb({}); }, set: () => {} }, onChanged: { addListener: () => {} } },
+    storage: {
+      local: { get: (keys, cb) => { getKeys = keys; cb(data.current || {}); }, set: () => {} },
+      onChanged: { addListener: fn => { onChanged = fn; } },
+    },
     runtime: { onMessage: { addListener: () => {} }, onConnect: { addListener: () => {} } },
   };
   class MutationObserver { observe() {} disconnect() {} }
-  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia: () => ({ matches: false }) });
+  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia });
   ctx.globalThis = ctx;
   for (const f of manifest.content_scripts[0].js) vm.runInContext(read(f), ctx, { filename: f });
-  assert.equal(getKeys, null, 'reads all keys so applyAll sees every setting');
-  assert.ok(appended.includes('byte-style'), 'Shorts CSS injected with default settings');
+  return {
+    appended, removed, getKeys: () => getKeys,
+    change(next) { data.current = next; onChanged({ byte_hide_shorts: { newValue: next.byte_hide_shorts } }, 'local'); },
+  };
+}
+
+test('content.js starts with lib/core.js loaded and reads settings from storage', () => {
+  const page = runContent();
+  assert.equal(page.getKeys(), null, 'reads all keys so applyAll sees every setting');
+  assert.ok(page.appended.includes('byte-style'), 'Shorts CSS injected with default settings');
+});
+
+test('applyAll reads reduced motion only for storage changes, and a failing matchMedia means instant', () => {
+  let calls = 0;
+  const page = runContent({ matchMedia: () => { calls++; throw new Error('no matchMedia'); } });
+  assert.equal(calls, 0, 'init never asks about motion');
+  assert.ok(page.appended.includes('byte-style'));
+  page.change({ byte_hide_shorts: false });
+  assert.equal(calls, 1, 'a storage change asks once');
+  assert.ok(page.removed.includes('byte-style'), 'committed instantly');
 });
 
 test('content.js reacts to storage changes, not popup SET_* messages', () => {

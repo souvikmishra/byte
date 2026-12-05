@@ -162,3 +162,20 @@ test('fadeKeyframes: out and in are mirror images, scaled from MOTION.SCALE_FROM
   assert.deepEqual(Core.fadeKeyframes('out'), [{ opacity: 1, transform: 'none' }, gone]);
   assert.deepEqual(Core.fadeKeyframes('in'), [gone, { opacity: 1, transform: 'none' }]);
 });
+
+test('fadeKeyframes for rows: a 4px lift, never a scale (wide rows would move their edges)', () => {
+  const out = Core.fadeKeyframes('out', { row: true });
+  assert.deepEqual(out, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }]);
+  assert.deepEqual(Core.fadeKeyframes('in', { row: true }), [out[1], out[0]]);
+  for (const f of [...out, ...Core.fadeKeyframes('in', { row: true })]) assert.doesNotMatch(f.transform, /scale\(/);
+  assert.match(Core.fadeKeyframes('out', { row: false })[1].transform, /scale\(/);
+});
+
+test('flipScaleTooLarge: uniform FLIP scale is kept within MOTION.MAX_FLIP_SCALE either way', () => {
+  assert.equal(Core.MOTION.MAX_FLIP_SCALE, 1.5);
+  assert.equal(Core.flipScaleTooLarge(1), false);
+  assert.equal(Core.flipScaleTooLarge(1.5), false);
+  assert.equal(Core.flipScaleTooLarge(1 / 1.5), false);
+  assert.equal(Core.flipScaleTooLarge(1.51), true);
+  assert.equal(Core.flipScaleTooLarge(0.66), true);
+});

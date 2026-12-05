@@ -68,11 +68,16 @@ test('diffState: pause reports every change, in fixed order', () => {
   assert.deepEqual(Core.diffState(off, on).map(c => c.feature), ['channelBar', 'shorts', 'promos', 'thumbs', 'grid']);
 });
 
-test('diffState works on real effectiveState output', () => {
+test('diffState: pausing the install defaults reports exactly what pause turns off', () => {
   const s = Core.readSettings({});
   const a = Core.effectiveState(s);
   const b = Core.effectiveState(Object.assign({}, s, { paused: true }));
-  assert.ok(Core.diffState(a, b).length >= 1);
+  assert.deepEqual(Core.diffState(a, b), [
+    { feature: 'channelBar', dir: 'hide' },
+    { feature: 'shorts', dir: 'show' },
+    { feature: 'promos', dir: 'show' },
+    { feature: 'grid', dir: 'move', from: 3, to: null }]);
+  assert.deepEqual(Core.diffState(b, a).map(c => c.dir), ['show', 'hide', 'hide', 'move']);
 });
 
 test('motionMode: only a visible, motion-allowed storage change animates', () => {
@@ -103,7 +108,13 @@ test('flipDelta: null, translate, scale', () => {
   assert.equal(Core.flipDelta(rc(10, 10, 100, 100), rc(10.5, 10.5, 100, 100), {}), null);
   assert.deepEqual(Core.flipDelta(rc(10, 20, 100, 100), rc(50, 70, 100, 100), {}), { dx: -40, dy: -50, s: 1 });
   assert.deepEqual(Core.flipDelta(rc(0, 0, 200, 100), rc(0, 0, 100, 50), { scale: true }), { dx: 0, dy: 0, s: 2 });
-  assert.equal(Core.flipDelta(rc(0, 0, 200, 100), rc(0, 0, 100, 50), { scale: false }).s, 1);
+  assert.deepEqual(Core.flipDelta(rc(0, 0, 200, 100), rc(5, 0, 100, 50), { scale: false }), { dx: -5, dy: 0, s: 1 });
+});
+
+test('flipDelta without scale: a size-only change is nothing to animate', () => {
+  const rc = (left, top, width, height) => ({ left, top, width, height });
+  assert.equal(Core.flipDelta(rc(0, 0, 200, 100), rc(0, 0, 100, 50), { scale: false }), null);
+  assert.equal(Core.flipDelta(rc(0, 0, 200, 100), rc(0.5, 0.5, 100, 50), {}), null);
 });
 
 const box = { height: 80, marginTop: 8, marginBottom: 12, paddingTop: 4, paddingBottom: 6, borderTopWidth: 1, borderBottomWidth: 2 };
@@ -145,7 +156,9 @@ test('expandKeyframes mirrors collapse; opacity stays 0 until offset .4', () => 
   for (const f of [z, a]) { assert.equal(f.overflow, 'hidden'); assert.equal(f.boxSizing, 'border-box'); }
 });
 
-test('fadeKeyframes: out and in are mirror images', () => {
-  assert.deepEqual(Core.fadeKeyframes('out'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }]);
-  assert.deepEqual(Core.fadeKeyframes('in'), [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }]);
+test('fadeKeyframes: out and in are mirror images, scaled from MOTION.SCALE_FROM', () => {
+  const gone = { opacity: 0, transform: `scale(${Core.MOTION.SCALE_FROM})` };
+  assert.equal(gone.transform, 'scale(0.96)');
+  assert.deepEqual(Core.fadeKeyframes('out'), [{ opacity: 1, transform: 'none' }, gone]);
+  assert.deepEqual(Core.fadeKeyframes('in'), [gone, { opacity: 1, transform: 'none' }]);
 });

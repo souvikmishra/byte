@@ -393,3 +393,31 @@ test('compareSummary: all three hidden', () => {
   const parts = Core.compareSummary(Core.readSettings({ byte_hide_thumbs: true }));
   assert.equal(parts[0], 'hides Shorts, promos and thumbnails');
 });
+
+test('pageKind covers every kind', () => {
+  const cases = {
+    '/': 'home', '/feed/subscriptions': 'subscriptions', '/watch': 'watch',
+    '/results': 'search', '/@x/videos': 'channel', '/@x': 'channel',
+    '/channel/UCabc123': 'channel', '/c/x': 'channel', '/user/x': 'channel',
+    '/feed/history': 'other', '/shorts/abc': 'other', '/podcasts': 'other', '': 'home',
+  };
+  for (const [p, kind] of Object.entries(cases)) assert.equal(Core.pageKind(p), kind, p);
+});
+
+test('outermost drops elements nested inside another match', () => {
+  const a = { contains: x => x === b || x === a }, b = { contains: x => x === b }, c = { contains: x => x === c };
+  assert.deepEqual(Core.outermost([a, b, c]), [a, c]);
+  assert.deepEqual(Core.outermost([]), []);
+});
+
+test('shouldWriteFeedMemory writes only on change, at most every 10s', () => {
+  const m = (total, counts, at = 0, source = 'home') => ({ source, at, total, counts });
+  const T = Core.FEED_MEMORY_MIN_MS;
+  assert.equal(Core.shouldWriteFeedMemory(null, m(5, { '/@a': 5 }), 1), true);
+  assert.equal(Core.shouldWriteFeedMemory(null, m(0, {}), 1), false);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(6, { '/@a': 6 }), T - 1), false);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(6, { '/@a': 6 }), T), true);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@a': 5 }), T * 9), false);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@b': 5 }), T), true);
+  assert.equal(Core.shouldWriteFeedMemory(m(5, { '/@a': 5 }), m(5, { '/@a': 5 }, 0, 'subscriptions'), T), true);
+});

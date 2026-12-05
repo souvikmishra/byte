@@ -432,15 +432,22 @@
     try { return decodeURIComponent(handle); } catch (_) { return handle; }
   }
 
+  // YouTube keeps earlier pages in the DOM, hidden. Look only at the visible one.
+  function activePage() {
+    return document.querySelector(Core.ACTIVE_PAGE_SELECTOR) || document;
+  }
+
   function collectChannelData() {
     const map = new Map();
-    document.querySelectorAll('ytd-rich-item-renderer').forEach(card => {
+    activePage().querySelectorAll('ytd-rich-item-renderer').forEach(card => {
       if (card.querySelector('ytm-shorts-lockup-view-model')) return;
       if (state.hidePromos && card.closest(PROMO_SELECTORS)) return;
-      const channelLink = card.querySelector('a[href^="/@"]');
-      if (!channelLink) return;
+      const links = [...card.querySelectorAll('a[href^="/@"]')];
+      if (!links.length) return;
+      // The first link may be the avatar, with no text: prefer one that has a
+      // name, and fall back to the handle only when none does.
+      const channelLink = links.find(a => a.textContent.trim()) || links[0];
       const href = channelLink.getAttribute('href').split('?')[0];
-      // Some cards' first channel link is the avatar, with no text: use the handle.
       const name = channelLink.textContent.trim() || channelHandle(href);
       const avatarImg = card.querySelector('yt-avatar-shape img');
       const avatarSrc = avatarImg?.src || '';
@@ -482,7 +489,7 @@
 
   function updateInsightBar() {
     // Only show on pages that have the rich grid (homepage, subscriptions).
-    const contentsEl = document.querySelector('ytd-rich-grid-renderer #contents');
+    const contentsEl = activePage().querySelector('ytd-rich-grid-renderer #contents');
     if (!contentsEl) {
       removeInsightBar();
       return;
@@ -515,6 +522,39 @@
     syncExpanded(bar);
   }
 
+  // ── Feed memory ───────────────────────────────────────
+  // The last feed BYTE measured, for the popup's channel-share face. Local only.
+
+  let feedMemory = null; // what this tab last wrote
+
+  function rememberFeed() {
+    const kind = Core.pageKind(location.pathname);
+    if (kind !== 'home' && kind !== 'subscriptions') return;
+    const now = Date.now();
+    // Cheap early exit so the throttle also skips the DOM walk.
+    if (feedMemory && now - feedMemory.at < Core.FEED_MEMORY_MIN_MS) return;
+    const counts = {};
+    let total = 0;
+    for (const ch of collectChannelData()) { counts[ch.href] = ch.count; total += ch.count; }
+    const next = { source: kind, at: now, total, counts };
+    if (!Core.shouldWriteFeedMemory(feedMemory, next, now)) return;
+    feedMemory = next;
+    chrome.storage.local.set({ [STORAGE.FEED_MEMORY]: next });
+  }
+
+  // What BYTE is hiding on the page now: outermost matches only, computed on demand.
+  function hiddenCounts() {
+    const root = activePage();
+    const count = (on, list) => {
+      if (!on) return 0;
+      try { return Core.outermost(root.querySelectorAll(list.join(','))).length; } catch (_) { return 0; }
+    };
+    return {
+      shorts: count(state.hideShorts, Core.SHORTS_SELECTORS),
+      promos: count(state.hidePromos, Core.PROMO_SELECTORS),
+    };
+  }
+
   // ── Helpers ───────────────────────────────────────────
 
   function debounce(fn, ms) {
@@ -529,6 +569,7 @@
       if (state.channelBar) updateInsightBar();
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
+      rememberFeed();
     }, 120);
     observer = new MutationObserver(tick);
     observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -884,10 +925,10 @@
     readAndApply();
   }
 
-  // byte_count changes on every count, so it must not trigger a re-apply.
+  // byte_count and byte_feed_memory change on their own, so they must not trigger a re-apply.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (Object.keys(changes).some(k => k !== STORAGE.COUNT && k.startsWith('byte_'))) readAndApply();
+    if (Object.keys(changes).some(k => k !== STORAGE.COUNT && k !== STORAGE.FEED_MEMORY && k.startsWith('byte_'))) readAndApply();
   });
 
   // ── YouTube SPA navigation ────────────────────────────
@@ -902,9 +943,11 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === 'GET_STATUS') {
-      const page = location.pathname === '/' ? 'home' : 'other';
-      const channelCounts = page === 'home' ? collectChannelData().map(ch => ch.count) : [];
-      sendResponse({ sessionBlocked, page, channelCounts });
+      const page = Core.pageKind(location.pathname);
+      const feed = page === 'home' || page === 'subscriptions';
+      const channelCounts = feed ? collectChannelData().map(ch => ch.count) : [];
+      const channel = page === 'channel' ? (location.pathname.match(/^\/(?:@[^/]+|(?:channel|c|user)\/[^/]+)/) || [null])[0] : null;
+      sendResponse({ sessionBlocked, page, channelCounts, hidden: hiddenCounts(), channel });
       return;
     }
   });

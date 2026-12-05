@@ -49,7 +49,10 @@ test('install defaults use known storage keys', () => {
 
 test('every setting has an install default', () => {
   const defaults = installDefaults();
-  for (const key of Object.values(Core.STORAGE)) assert.ok(key in defaults, `no install default for ${key}`);
+  for (const key of Object.values(Core.STORAGE)) {
+    if (key === Core.STORAGE.FEED_MEMORY) continue; // not a setting: written by content.js
+    assert.ok(key in defaults, `no install default for ${key}`);
+  }
 });
 
 test('install defaults match what content.js assumes for missing keys', () => {

@@ -93,6 +93,13 @@ test('channel in feed memory shows its share', async ({ page }) => {
   await expect(where(page)).toBeHidden();
 });
 
+test('a channel with a tiny share reads <1%, not 0%', async ({ page }) => {
+  const memory = { source: 'home', at: Date.now(), total: 400, counts: { '/@kurzgesagt': 1, '/@other': 399 } };
+  await open(page, { page: 'channel', channel: '/@kurzgesagt' }, { byte_feed_memory: memory });
+  await expect(headline(page)).toHaveText('1 of 400');
+  await expect(page.locator('#mirror-share-pct')).toHaveText('<1%');
+});
+
 test('channel not in feed memory', async ({ page }) => {
   const memory = { source: 'subscriptions', at: Date.now(), total: 40, counts: { '/@other': 2 } };
   await open(page, { page: 'channel', channel: '/@kurzgesagt' }, { byte_feed_memory: memory });

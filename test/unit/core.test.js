@@ -500,6 +500,15 @@ test('pageCopy: channel share and loop flag', () => {
   assert.equal(copy({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 9 }, 9)).share, 1);
 });
 
+test('sharePercent: a tiny share is "<1%", never "0%"', () => {
+  assert.equal(Core.sharePercent(0.15), '15%');
+  assert.equal(Core.sharePercent(1), '100%');
+  assert.equal(Core.sharePercent(0.005), '1%');
+  assert.equal(Core.sharePercent(0.0049), '<1%');
+  assert.equal(Core.sharePercent(1 / 400), '<1%');
+  assert.equal(Core.sharePercent(0), '0%');
+});
+
 test('pageCopy: corrupt memory counts as absent', () => {
   const st = { page: 'channel', channel: '/@a', hidden: { shorts: 0, promos: 0 } };
   const ok = mem({ '/@a': 3 }, 20);

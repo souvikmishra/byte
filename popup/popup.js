@@ -251,7 +251,7 @@
     if (c.share !== undefined) {
       shareEl.classList.toggle('is-loop', !!c.loop);
       shareEl.style.setProperty('--share', String(c.share));
-      sharePctEl.textContent = `${Math.round(c.share * 100)}%`;
+      sharePctEl.textContent = Core.sharePercent(c.share);
     }
     barsEl.hidden = !c.stat;
     if (c.stat) drawBars(c.stat, status.channelCounts);

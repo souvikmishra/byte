@@ -98,3 +98,9 @@ These are made with sample data (a stubbed Home feed), not a real account.
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
 All 25 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+
+## Design reviews
+
+Each round of design options is one self-contained HTML page in [`reviews/`](reviews/). Open it in a browser: every version runs inside a working copy of YouTube (with theme and accent switches), so choices can be made before anything is built.
+
+- [Round 1, 5 Dec 2026: the channel bar (four ways) and Most relevant on Subscriptions (three ways)](reviews/2026-12-05-round-1-channel-bar-and-subscriptions.html)

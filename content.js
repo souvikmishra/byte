@@ -34,6 +34,7 @@
   let insightKey       = '';    // last HTML written to the channel bar
   let insightExpanded  = false; // channel bar panel open; reset on navigation
   let barBusy          = false; // the channel bar is animating: hold its re-renders
+  let leaving          = false; // Start on Subscriptions redirected: this page is going away
 
   // ── Shorts blocking ───────────────────────────────────
 
@@ -532,6 +533,7 @@
 
   // getChannels is the tick's shared, memoized walk, so a due check costs no extra pass.
   function rememberFeed(getChannels) {
+    if (leaving) return;
     const kind = Core.pageKind(location.pathname);
     if (kind !== 'home' && kind !== 'subscriptions') return;
     const now = Date.now();
@@ -909,6 +911,7 @@
   // `trigger` says where the change came from ('init' | 'storage' | 'compare' |
   // 'navigate' | 'instant'); only 'storage' may animate (Core.motionMode).
   function applyAll(trigger = 'instant') {
+    if (leaving) return; // the redirect is under way (yt-navigate-finish can still fire)
     // A change during phase B (e.g. + + on the stepper): the cards' rects now
     // include the running FLIP, so the next FLIP starts where they are seen.
     let seen = null;
@@ -1235,6 +1238,7 @@
         freshLoad,
       })) {
         location.replace('/feed/subscriptions');
+        leaving = true;
         return true;
       }
     } catch (_) { /* fail safe: stay where we are */ }

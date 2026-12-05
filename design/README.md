@@ -52,7 +52,7 @@ Colour is the frosting, not the cake. Accents appear only where they mean someth
 
 ## Channel bar (on YouTube)
 
-One quiet row: "N channels · M videos", a share meter, the repeat channels as avatars (each with its video count), and a "+N more" pill that unfolds the rest (one-video channels as initials) and folds it back ("Show less"). It never grows past one line. The only accent is the ring on loop avatars and the meter fill; on light YouTube the ring is darkened with `color-mix` so lime stays visible. Everything else uses YouTube's own `--yt-sys-color-baseline--*` variables, with dark fallbacks, so it matches both of YouTube's themes.
+One quiet row: "N channels · M videos", a share meter, the repeat channels as avatars (each with its video count), and a "+N more" pill that unfolds the rest (one-video channels as a stack of small greyscale avatars that wake up on hover; initials only when a channel has no image) and folds it back ("Show less"). It never grows past one line. The only accent is the ring on loop avatars and the meter fill; on light YouTube the ring is darkened with `color-mix` so lime stays visible. Everything else uses YouTube's own `--yt-sys-color-baseline--*` variables, with dark fallbacks, so it matches both of YouTube's themes.
 
 **The loop rule:** only channels with at least 2 videos can be in a loop. If at most 10 of them together fill at least 50% of the feed, those are "the loop"; otherwise the feed is "Varied feed" and nothing gets the accent. The popup chart shows the top 24 bars and "+N more".
 

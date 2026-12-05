@@ -225,6 +225,119 @@ test('loop constants', () => {
   assert.equal(Core.LOOP_MIN_VIDEOS, 2);
   assert.equal(Core.LOOP_MAX_CHANNELS, 10);
 });
+test('every loop channel fits in the channel bar’s top avatars', () => {
+  assert.equal(Core.TOP_AVATARS, 10);
+  assert.ok(Core.LOOP_MAX_CHANNELS <= Core.TOP_AVATARS);
+});
+
+// ── Channel bar markup ──────────────────────────────────
+
+// [{name, href, avatarSrc, count}] largest first, as content.js collects them.
+function feedChannels(counts) {
+  return counts.map((count, i) => ({ name: `Channel ${i}`, href: `/@ch${i}`, avatarSrc: `https://yt3.example/${i}.jpg`, count }));
+}
+function insight(counts) {
+  const channels = feedChannels(counts);
+  return Core.buildInsightHTML(channels, Core.loopStat(counts));
+}
+// Splits the markup into the collapsed row and the expandable panel.
+function parts(html) {
+  const at = html.indexOf('class="byte-ib-rest"');
+  return at < 0 ? { row: html, rest: '' } : { row: html.slice(0, at), rest: html.slice(at) };
+}
+const count = (s, re) => (s.match(re) || []).length;
+const OWNER_FEED = [6, 5, 4, 4, 3, 3, 3, 3, ...Array(39).fill(2), ...Array(99).fill(1)];
+
+test('buildInsightHTML: nothing for an empty feed', () => {
+  assert.equal(Core.buildInsightHTML([], null), '');
+});
+test('buildInsightHTML: the owner’s varied feed is one row of 10 avatars, no rings, a neutral meter', () => {
+  const html = insight(OWNER_FEED);
+  const { row, rest } = parts(html);
+  assert.match(row, /<span class="byte-ib-summary"><strong>146<\/strong> channels · 208 videos<\/span>/);
+  assert.equal(count(row, /class="byte-av[ "]/g), 10, 'top avatars capped at TOP_AVATARS');
+  assert.equal(count(html, /byte-av-loop/g), 0, 'a varied feed has no rings');
+  assert.match(row, /class="byte-ib-meter"/);
+  assert.doesNotMatch(html, /is-loop/);
+  assert.match(row, /aria-label="Top 10 channels fill 16% of the feed"/);
+  assert.match(row, /<span class="when-closed">\+136 more<\/span>/);
+  assert.match(row, /aria-expanded="false" aria-controls="byte-insight-rest"/);
+  assert.match(rest, /id="byte-insight-rest"/);
+  // 37 more repeat channels with badges, then 99 one-video channels in the stack.
+  assert.equal(count(rest, /class="byte-av"/g), 37);
+  assert.equal(count(rest, /class="byte-av byte-av-s"/g), 99);
+});
+test('buildInsightHTML: loop channels get the ring, capped by what is shown', () => {
+  const counts = [10, 9, 6, 5, 5, 5, 4, 2, 2];
+  const html = insight(counts);
+  assert.equal(Core.loopStat(counts).loopCount, 3);
+  assert.equal(count(html, /byte-av-loop/g), 3);
+  assert.match(html, /class="byte-ib-meter is-loop"/);
+  assert.match(html, /aria-label="Top 3 channels fill 52% of the feed"/);
+  // The ring count is min(loopCount, shown) even if a caller passes a bigger loop.
+  const big = { varied: false, loopCount: 12, share: 0.9, total: 100, channels: 12, topCount: 12, topShare: 0.9 };
+  const twelve = feedChannels(Array(12).fill(5));
+  assert.equal(count(Core.buildInsightHTML(twelve, big), /byte-av-loop/g), 10);
+});
+test('buildInsightHTML: one-video channels appear only in the stack', () => {
+  const html = insight([3, 2, 1, 1]);
+  const { row, rest } = parts(html);
+  assert.equal(count(row, /class="byte-av[ "]/g), 2);
+  assert.doesNotMatch(row, /byte-av-s/);
+  assert.equal(count(rest, /class="byte-av byte-av-s"/g), 2);
+  assert.match(rest, /One video each/);
+  assert.doesNotMatch(rest, /class="byte-av"/, 'no repeat channels left over');
+  assert.match(row, /\+2 more/);
+});
+test('buildInsightHTML: no pill or panel when every channel is shown', () => {
+  const html = insight([4, 3, 2]);
+  assert.doesNotMatch(html, /byte-ib-more/);
+  assert.doesNotMatch(html, /byte-ib-rest/);
+  assert.match(html, /<strong>3<\/strong> channels · 9 videos/);
+});
+test('buildInsightHTML: a feed with no repeats has an empty top row and "+N more"', () => {
+  const html = insight([1, 1, 1]);
+  const { row, rest } = parts(html);
+  assert.match(row, /<span class="byte-ib-top"><\/span>/);
+  assert.match(row, /\+3 more/);
+  assert.match(row, /aria-label="No channel has more than one video"/);
+  assert.equal(count(rest, /byte-av-s/g), 3);
+});
+test('buildInsightHTML: singular copy', () => {
+  const html = insight([1]);
+  assert.match(html, /<strong>1<\/strong> channel · 1 video</);
+  assert.match(insight([2]), /aria-label="Top channel fills 100% of the feed"/);
+  assert.match(insight([2]), /aria-label="Channel 0, 2 videos"/);
+});
+test('buildInsightHTML: avatars link to the channel; a missing image gets a letter', () => {
+  const channels = [
+    { name: 'alpha', href: '/@alpha', avatarSrc: '', count: 2 },
+    { name: 'Beta', href: '/@beta', avatarSrc: 'https://yt3.example/b.jpg', count: 2 },
+  ];
+  const html = Core.buildInsightHTML(channels, Core.loopStat([2, 2]));
+  assert.match(html, /<a class="byte-av byte-av-loop" href="\/@alpha"[^>]*><span class="byte-av-img byte-av-ph" aria-hidden="true">A<\/span><b class="byte-av-n">2<\/b><\/a>/);
+  assert.match(html, /<img class="byte-av-img" src="https:\/\/yt3.example\/b.jpg" alt="">/);
+  assert.match(html, /data-byte-tip="Beta · 2 videos"/);
+});
+test('buildInsightHTML: the placeholder letter is a whole character', () => {
+  const html = Core.buildInsightHTML([{ name: '\u{1F3A7} Beats', href: '/@b', avatarSrc: '', count: 1 }], Core.loopStat([1]));
+  assert.match(html, /aria-hidden="true">\u{1F3A7}<\/span>/u);
+});
+test('buildInsightHTML: escapes every value and never uses inline style', () => {
+  const evil = '"><img src=x onerror=alert(1)><b title="x';
+  const channels = [
+    { name: evil, href: `/@a"onmouseover="x`, avatarSrc: `x" onerror="y`, count: 2 },
+    { name: `<i>&`, href: '/@b', avatarSrc: '', count: 1 },
+  ];
+  const html = Core.buildInsightHTML(channels, Core.loopStat([2, 1]));
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.doesNotMatch(html, /"onmouseover="/);
+  assert.doesNotMatch(html, /" onerror="/);
+  assert.doesNotMatch(html, /<i>&/);
+  assert.match(html, /&lt;i&gt;&amp;/);
+  assert.doesNotMatch(html, /style=/i);
+  assert.doesNotMatch(insight(OWNER_FEED), /style=/i);
+});
 
 test('feedCopy: loop, both sources, singular and plural', () => {
   const one = Core.loopStat([30, 2, 1]);

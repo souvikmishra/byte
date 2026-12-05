@@ -14,7 +14,8 @@
   const MARK_PX = 24;
   const WORDMARK_PX = 24; // 2px pixels: caps are 16px of it
   const BACK_TO_MIRROR_MS = 900; // after compare, "With BYTE" shows before the mirror returns
-  const DENSE_BARS = 24;         // more channels than this get thinner gaps
+  const MAX_BARS = 24;           // the chart draws this many channels, then "+N more"
+  const DENSE_BARS = 16;         // more bars than this get thinner gaps
 
   // [headline, sub] for the mirror when there is no stat to show.
   const COPY = {
@@ -212,12 +213,18 @@
     const counts = next.kind === 'page' && next.page === 'home' ? next.counts : [];
     homeStat = Core.loopStat(counts);
     const sorted = counts.filter(n => n > 0).sort((a, b) => b - a);
-    barsEl.replaceChildren(...sorted.map((n, i) => {
-      const bar = el('i', { className: homeStat && i < homeStat.loopCount ? 'top' : '' });
+    const shown = sorted.slice(0, MAX_BARS);
+    const bars = shown.map((n, i) => {
+      const loop = homeStat && !homeStat.varied && i < homeStat.loopCount;
+      const bar = el('i', { className: loop ? 'top' : '' });
       bar.style.height = `${n / sorted[0] * 100}%`;
       return bar;
-    }));
-    barsEl.classList.toggle('dense', sorted.length > DENSE_BARS);
+    });
+    if (sorted.length > shown.length) {
+      bars.push(el('span', { className: 'bars-more', textContent: `+${sorted.length - shown.length} more` }));
+    }
+    barsEl.replaceChildren(...bars);
+    barsEl.classList.toggle('dense', shown.length > DENSE_BARS);
     renderWindow();
   }
 
@@ -226,11 +233,7 @@
     if (status.kind !== 'page') return COPY[status.kind];
     if (status.page !== 'home') return COPY.notHome;
     if (!stat) return COPY.emptyHome;
-    const n = stat.loopCount;
-    return [
-      `${n} channel${n === 1 ? '' : 's'}`,
-      `fill${n === 1 ? 's' : ''} ${Math.round(stat.share * 100)}% of the ${stat.total} videos on your home page`,
-    ];
+    return Core.feedCopy(stat, 'home');
   }
 
   function renderWindow() {

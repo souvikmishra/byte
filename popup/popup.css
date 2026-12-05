@@ -184,12 +184,23 @@ body.paused #pause .icon-play { display: block; }
 .bars.dense { gap: 2px; }
 .bars i {
   flex: 1;
+  min-width: 2px;
   min-height: 3px;
   border-radius: 5px 5px 2px 2px;
   background: var(--bar);
 }
 .bars.dense i { border-radius: 2px 2px 1px 1px; }
 .bars i.top { background: var(--accent); }
+.bars-more {
+  flex: none;
+  align-self: flex-end;
+  margin-left: 4px;
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--ink3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 
 .face-picture {
   display: flex;

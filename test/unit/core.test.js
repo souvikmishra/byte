@@ -248,6 +248,11 @@ test('feedCopy: varied copy floors, loop copy rounds', () => {
   const loop = { varied: false, loopCount: 2, share: 0.504, total: 1000, channels: 50, topCount: 2, topShare: 0.504 };
   assert.equal(Core.feedCopy(loop)[1], 'fill 50% of the 1000 videos on your home page');
 });
+test('feedCopy: varied floor survives float error (29/100 is 29%)', () => {
+  const stat = { varied: true, loopCount: 0, share: 0, total: 100, channels: 40, topCount: 3, topShare: 29 / 100 };
+  assert.ok(Math.floor(stat.topShare * 100) === 28); // the trap
+  assert.equal(Core.feedCopy(stat)[1], '40 channels across 100 videos; your top 3 fill 29%');
+});
 
 test('FEATURES lists the six features in popup order', () => {
   assert.deepEqual(Core.FEATURES.map(f => f.id),

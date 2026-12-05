@@ -11,6 +11,7 @@ const { chromium } = require('@playwright/test');
 const ROOT = path.resolve(__dirname, '..');
 const POPUP = pathToFileURL(path.join(ROOT, 'popup', 'popup.html')).href;
 const OUT = path.join(ROOT, 'design', 'screenshots', 'popup');
+const VARIED_COUNTS = [6, 5, 4, 4, 3, 3, 3, 3, ...Array(39).fill(2), ...Array(99).fill(1)];
 const SAMPLE_COUNTS = [9, 8, 6, 5, 4, 4, 3, 2, 2, 1, 1, 1, 1, 1];
 
 // A stand-in for the extension APIs popup.js uses, injected before it runs.
@@ -49,6 +50,7 @@ const holdCompare = async p => { await p.hover('#compare'); await p.mouse.down()
 // [file name, options, action]. `scheme` is the OS colour scheme.
 const SHOTS = [
   ['rest-light', {}],
+  ['rest-varied', { counts: VARIED_COUNTS }],
   ['rest-dark', { scheme: 'dark' }],
   ['hover-shorts', {}, hover('.row[data-feature=shorts]')],
   ['hover-grid', {}, hover('.row[data-feature=grid]')],

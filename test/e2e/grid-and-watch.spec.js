@@ -23,9 +23,24 @@ test.describe('Watch page', () => {
 });
 
 test.describe('Channel bar', () => {
-  test('channel bar: loop chip in the accent, switch removes it', async ({ page, extension }) => {
+  test('channel bar: one quiet row that unfolds, switch removes it', async ({ page, extension }) => {
     await yt.gotoYouTube(page, yt.CHANNEL_GRID_PAGE);
-    await expect(page.locator('#byte-insight .byte-chip-loop').first()).toBeAttached({ timeout: 30_000 });
+    const bar = page.locator('#byte-insight');
+    await expect(bar.locator('.byte-ib-summary')).toBeVisible({ timeout: 30_000 });
+    // One row, however varied the feed: the bar never grows past one line.
+    expect((await bar.boundingBox()).height).toBeLessThanOrEqual(60);
+
+    // The pill unfolds the rest and folds it again. The podcasts feed always
+    // has more channels than the row shows.
+    const more = bar.locator('.byte-ib-more');
+    const rest = page.locator('#byte-insight-rest');
+    await expect(rest).toBeHidden();
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(rest).toBeVisible();
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect(rest).toBeHidden();
 
     await extension.setStorage({ byte_channel_bar: false });
     await yt.gotoYouTube(page, yt.CHANNEL_GRID_PAGE);

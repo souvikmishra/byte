@@ -7,6 +7,7 @@ const { test, expect } = require('@playwright/test');
 const POPUP = pathToFileURL(path.resolve(__dirname, '..', '..', 'popup', 'popup.html')).href;
 
 // `statuses` (optional): GET_STATUS answers in call order; the last one repeats.
+// An answer's __delay (ms) delays it; __fail answers like a tab that can't reply.
 // window.__getStatusCalls counts the calls; window.__storageChanged fires onChanged.
 function installChrome(arg) {
   const { status, data, statuses } = Array.isArray(arg) ? { status: { page: 'home', channelCounts: arg }, data: {} } : arg;
@@ -26,8 +27,8 @@ function installChrome(arg) {
       query(q, cb) { cb([{ id: 1, url: 'https://www.youtube.com/' }]); },
       connect: port,
       sendMessage(id, msg, cb) {
-        const answer = answers[Math.min(window.__getStatusCalls++, answers.length - 1)];
-        setTimeout(() => cb({ sessionBlocked: 3, page: 'other', channelCounts: [], hidden: { shorts: 0, promos: 0 }, channel: null, ...answer }), 10);
+        const { __delay = 10, __fail, ...answer } = answers[Math.min(window.__getStatusCalls++, answers.length - 1)];
+        setTimeout(() => cb(__fail ? undefined : { sessionBlocked: 3, page: 'other', channelCounts: [], hidden: { shorts: 0, promos: 0 }, channel: null, ...answer }), __delay);
       },
       get(id, cb) { cb({ id, url: 'https://www.youtube.com/' }); },
       onActivated: { addListener() {} },
@@ -160,5 +161,16 @@ test('a setting changed elsewhere refreshes the page status too', async ({ page 
   await page.evaluate(() => window.__storageChanged({ byte_count: { newValue: 99 } }));
   await page.evaluate(() => window.__storageChanged({ byte_grid_columns: { newValue: 5 } }));
   await expect(headline(page)).toHaveText('BYTE hid 7 Shorts here');
+  expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
+});
+
+test('a failed refresh never hides a first answer that is still on its way', async ({ page }) => {
+  await page.addInitScript(installChrome, {
+    data: {},
+    statuses: [{ page: 'search', hidden: { shorts: 4, promos: 0 }, __delay: 1500 }, { __fail: true }],
+  });
+  await page.goto(POPUP);
+  await page.locator('#grid-inc').click(); // refresh after 500ms fails; the first answer lands at 1.5s
+  await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
   expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
 });

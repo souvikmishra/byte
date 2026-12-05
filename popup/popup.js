@@ -356,16 +356,19 @@
 
   let targetSeq = 0;
   let targetTabId = null; // the YouTube tab the window describes, or null
-  let statusReq = 0;      // only the newest GET_STATUS answer is shown
+  let statusReq = 0;      // GET_STATUS requests sent
+  let statusShown = 0;    // the request whose answer is showing: older answers are dropped
   let refreshTimer = 0;
 
-  // Asks the tab what is on its page. A failed refresh keeps the face it has.
+  // Asks the tab what is on its page. A failed refresh keeps the face it has
+  // (and lets an earlier request that is still on its way answer).
   function fetchStatus(tabId, seq, refresh) {
     const req = ++statusReq;
     tabs.sendMessage(tabId, { type: 'GET_STATUS' }, res => {
       const failed = chrome.runtime.lastError || !res;
-      if (seq !== targetSeq || req !== statusReq) return;
+      if (seq !== targetSeq || req <= statusShown) return;
       if (failed && refresh) return;
+      statusShown = req;
       setStatus(failed
         ? { kind: 'unreachable' }
         : {

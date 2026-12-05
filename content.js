@@ -506,6 +506,10 @@
       bar.addEventListener('click', onInsightClick);
       contentsEl.parentNode.insertBefore(bar, contentsEl);
       insightKey = '';
+    } else if (bar.parentNode !== contentsEl.parentNode || bar.nextElementSibling !== contentsEl) {
+      // Each browse page is its own element and earlier ones stay, hidden:
+      // follow the grid of the page being shown. Moved only when misplaced.
+      contentsEl.parentNode.insertBefore(bar, contentsEl);
     }
 
     const stat = Core.loopStat(channels.map(ch => ch.count));

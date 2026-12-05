@@ -88,6 +88,22 @@ const barPlace = page => page.evaluate(() => {
   return { page: bar.closest('ytd-browse')?.getAttribute('page-subtype'), beforeGrid: bar.nextElementSibling?.id === 'contents' };
 });
 
+test('the channel bar moves to the grid of the page being shown', async ({ page }) => {
+  const errors = await open(page, 'https://www.youtube.com/feed/subscriptions');
+  await page.evaluate(() => {
+    document.querySelector('ytd-page-manager').append(window.__page('subscriptions', window.__cards(['a', 'a', 'b'])));
+  });
+  await expect.poll(() => barPlace(page)).toEqual({ page: 'subscriptions', beforeGrid: true });
+  // The logo: Home is a new ytd-browse; the Subscriptions one stays, hidden.
+  await page.evaluate(() => window.__navigate('/', window.__page('home', window.__cards(['c', 'c', 'd']))));
+  await expect.poll(() => barPlace(page)).toEqual({ page: 'home', beforeGrid: true });
+  await expect(page.locator('#byte-insight .byte-ib-summary')).toContainText('2 channels');
+  // And back again.
+  await page.evaluate(() => window.__navigate('/feed/subscriptions', document.querySelector('ytd-browse[page-subtype="subscriptions"]')));
+  await expect.poll(() => barPlace(page)).toEqual({ page: 'subscriptions', beforeGrid: true });
+  expect(errors).toEqual([]);
+});
+
 test('feed memory: the first ticks before the grid renders do not hold back the first write', async ({ page }) => {
   const errors = await open(page);
   // An empty home page first (YouTube renders the grid later): ticks find no cards.

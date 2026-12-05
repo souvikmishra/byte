@@ -500,6 +500,25 @@ test('pageCopy: channel share and loop flag', () => {
   assert.equal(copy({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 9 }, 9)).share, 1);
 });
 
+test('countHiddenShorts: distinct Shorts videos, not shelves', () => {
+  const c = (...containers) => Core.countHiddenShorts(containers);
+  // a shelf of 3 Shorts (one linked twice: thumbnail + title) is 3 Shorts
+  assert.equal(c({ hrefs: ['/shorts/a', '/shorts/a?pp=x', '/shorts/b', '/shorts/c'] }), 3);
+  // the same Short in two containers counts once; absolute links count too
+  assert.equal(c({ hrefs: ['/shorts/a'] }, { hrefs: ['https://www.youtube.com/shorts/a', '/shorts/d#t'] }), 2);
+  // the search Shorts chip and the sidebar entry are navigation, not Shorts
+  assert.equal(c({ nav: true, hrefs: ['/shorts/'] }, { hrefs: ['/shorts/a'] }), 1);
+  assert.equal(c({ nav: true, hrefs: ['/shorts/zz'] }, { hrefs: ['/shorts/a'] }), 1);
+  assert.equal(c({ nav: true, hrefs: [] }), 0);
+  // no links at all (not rendered yet): fall back to the containers, without navigation
+  assert.equal(c({ hrefs: [] }, { hrefs: [null] }, { nav: true, hrefs: [] }), 2);
+  assert.equal(c(), 0);
+  for (const sel of Core.SHORTS_NAV_SELECTORS) {
+    assert.ok(Core.SHORTS_SELECTORS.some(s => s.startsWith(sel)), `${sel} is hidden as a Shorts selector`);
+  }
+  assert.equal(typeof Core.SHORTS_LINK_SELECTOR, 'string');
+});
+
 test('sharePercent: a tiny share is "<1%", never "0%"', () => {
   assert.equal(Core.sharePercent(0.15), '15%');
   assert.equal(Core.sharePercent(1), '100%');

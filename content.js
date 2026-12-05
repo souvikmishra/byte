@@ -569,17 +569,24 @@
     return null;
   }
 
-  // What BYTE is hiding on the page now: outermost matches only, computed on demand.
+  // What BYTE is hiding on the page now, computed on demand: distinct Shorts
+  // videos (Core.countHiddenShorts) and promo shelves (outermost matches).
   function hiddenCounts() {
     const root = activePage();
-    const count = (on, list) => {
-      if (!on) return 0;
-      try { return Core.outermost(root.querySelectorAll(list.join(','))).length; } catch (_) { return 0; }
-    };
-    return {
-      shorts: count(state.hideShorts, Core.SHORTS_SELECTORS),
-      promos: count(state.hidePromos, Core.PROMO_SELECTORS),
-    };
+    let shorts = 0, promos = 0;
+    if (state.hideShorts) {
+      try {
+        const nav = Core.SHORTS_NAV_SELECTORS.join(',');
+        shorts = Core.countHiddenShorts(Core.outermost(root.querySelectorAll(Core.SHORTS_SELECTORS.join(','))).map(el => ({
+          nav: el.matches(nav),
+          hrefs: [...el.querySelectorAll(Core.SHORTS_LINK_SELECTOR)].map(a => a.getAttribute('href')),
+        })));
+      } catch (_) { shorts = 0; }
+    }
+    if (state.hidePromos) {
+      try { promos = Core.outermost(root.querySelectorAll(Core.PROMO_SELECTORS.join(','))).length; } catch (_) { promos = 0; }
+    }
+    return { shorts, promos };
   }
 
   // ── Helpers ───────────────────────────────────────────

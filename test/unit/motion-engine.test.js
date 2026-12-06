@@ -73,7 +73,8 @@ function stubPage({ hideShorts, reduced = false }) {
 
   return {
     log, anims,
-    pending: () => timers.filter(t => !t.done),
+    // Motion timers only: the health check's run (runHealth) is scheduled after every commit.
+    pending: () => timers.filter(t => !t.done && t.fn.name !== 'runHealth'),
     // Runs due timers (in order) until none is left.
     flush() {
       for (let t; (t = timers.find(x => !x.done));) { t.done = true; t.fn(); }

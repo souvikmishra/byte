@@ -61,9 +61,9 @@ test('install defaults match what content.js assumes for missing keys', () => {
   assert.deepEqual(Core.readSettings(installDefaults()), Core.readSettings({}));
 });
 
-test('manifest loads lib/core.js before content.js', () => {
+test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before content.js', () => {
   const [cs] = manifest.content_scripts;
-  assert.deepEqual(cs.js, ['lib/core.js', 'content.js']);
+  assert.deepEqual(cs.js, ['lib/core.js', 'lib/mark.js', 'content.js']);
   assert.equal(cs.run_at, 'document_start');
 });
 

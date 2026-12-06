@@ -1,6 +1,6 @@
 // Offline harness: content.js against a fake YouTube page. https://www.youtube.com/
 // is answered by page.route with a minimal page, `chrome` is stubbed, and
-// lib/core.js + content.js are added as init scripts (document_start, like the
+// lib/core.js + lib/mark.js + content.js are added as init scripts (document_start, like the
 // manifest). SPA navigations are simulated the way YouTube does them (checked
 // live): the URL change, yt-navigate-start, the old page hidden, yt-navigate-finish.
 const fs = require('node:fs');
@@ -21,16 +21,25 @@ const atDocumentStart = src => `(run => {
 function installChrome(stored) {
   window.__stored = { ...stored };
   window.__sets = [];
+  window.__sent = []; // chrome.runtime.sendMessage calls (to background.js)
   window.chrome = {
     runtime: {
       lastError: undefined,
       onMessage: { addListener(fn) { window.__onMessage = fn; } },
       onConnect: { addListener() {} },
+      sendMessage(msg, cb) { window.__sent.push(msg); if (cb) setTimeout(cb, 0); },
+      getManifest: () => ({ version: '1.3.0' }),
     },
     storage: {
       local: {
         get(keys, cb) { cb({ ...window.__stored }); },
-        set(values) { window.__sets.push(values); Object.assign(window.__stored, values); },
+        // Like Chrome: the writer hears its own write through onChanged, later.
+        set(values) {
+          window.__sets.push(values);
+          Object.assign(window.__stored, values);
+          const changes = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { newValue: v }]));
+          setTimeout(() => window.__onChanged?.(changes, 'local'), 0);
+        },
       },
       onChanged: { addListener(fn) { window.__onChanged = fn; } },
     },
@@ -65,14 +74,27 @@ function installChrome(stored) {
   window.__memories = () => window.__sets.filter(v => 'byte_feed_memory' in v).map(v => v.byte_feed_memory);
 }
 
-const PAGE = '<!doctype html><html><head></head><body><ytd-app><ytd-page-manager id="page-manager"></ytd-page-manager></ytd-app></body></html>';
+// Enough of YouTube's grid CSS for the health checks to measure a real
+// layout: cards per row from --ytd-rich-grid-items-per-row (what BYTE's grid
+// CSS sets), full-width sections.
+const YT_CSS = `
+  ytd-app, ytd-page-manager, ytd-browse, ytd-rich-grid-renderer { display: block; }
+  ytd-rich-grid-renderer > #contents { display: flex; flex-wrap: wrap; }
+  ytd-rich-grid-renderer > #contents > * { flex: 0 0 100%; }
+  ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer {
+    display: block; box-sizing: border-box; padding: 0 8px 24px;
+    flex: 0 0 calc(100% / var(--ytd-rich-grid-items-per-row, 4));
+  }
+  ytd-rich-section-renderer { display: block; }
+`;
+const PAGE = `<!doctype html><html><head><style id="yt-emulation">${YT_CSS}</style></head><body><ytd-app><ytd-page-manager id="page-manager"></ytd-page-manager></ytd-app></body></html>`;
 
 // Opens `url` on the fake page with the extension's content scripts. Returns
 // the errors list (page errors and console.error), which tests expect empty.
 async function open(page, url = 'https://www.youtube.com/', stored = {}) {
   await page.route('https://www.youtube.com/**', route => route.fulfill({ contentType: 'text/html', body: PAGE }));
   await page.addInitScript(installChrome, { byte_start_subs: false, ...stored });
-  await page.addInitScript({ content: atDocumentStart(read('lib/core.js') + '\n' + read('content.js')) });
+  await page.addInitScript({ content: atDocumentStart(['lib/core.js', 'lib/mark.js', 'content.js'].map(read).join('\n')) });
   const errors = [];
   page.on('pageerror', e => errors.push(e));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

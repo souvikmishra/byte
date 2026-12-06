@@ -1,0 +1,204 @@
+// Health checks (round 3), offline: the real lib/core.js + lib/mark.js +
+// content.js on the stored Subscriptions page (fragments/subscriptions.html)
+// and small fake pages. Failures come from the debug flag
+// (localStorage 'byte-debug-break') or from a page changed the way YouTube
+// might change it. Harness: ./offline.js.
+const { test, expect } = require('@playwright/test');
+const { open, read, tick } = require('./offline');
+
+const FRAGMENT = read('test/e2e/fragments/subscriptions.html');
+const SUBS = 'https://www.youtube.com/feed/subscriptions';
+const HEADERS_FAILED = [{ feature: 'subHeaders', check: 'header-placed' }];
+
+function addPage(page, html = FRAGMENT) {
+  return page.evaluate(h => {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = h;
+    const browse = tpl.content.querySelector('ytd-browse');
+    document.querySelector('ytd-page-manager').append(browse);
+  }, html);
+}
+
+const breakFeatures = (page, value) => page.evaluate(v => localStorage.setItem('byte-debug-break', v), value);
+const notice = (page, feature = 'subHeaders') => page.locator(`[data-byte-notice="${feature}"]`);
+const status = page => page.evaluate(() => window.__status());
+const lastSent = page => page.evaluate(() => window.__sent.at(-1) || null);
+const headersPlaced = page => page.evaluate(() => document.querySelectorAll('.byte-sub-head').length);
+
+// Opens Subscriptions with the shelf, waits for BYTE's headers, then breaks `feature`.
+async function brokenSubs(page, feature = 'subHeaders', stored = {}) {
+  const errors = await open(page, SUBS, stored);
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await breakFeatures(page, feature);
+  await tick(page); // a tick schedules the next check
+  await expect(notice(page, feature)).toBeVisible();
+  return errors;
+}
+
+test('a failing check: YouTube’s header is back, one notice above the grid, GET_STATUS and the icon hear it', async ({ page }) => {
+  const errors = await brokenSubs(page);
+  // BYTE stepped back: its headers are gone and YouTube's title shows.
+  expect(await headersPlaced(page)).toBe(0);
+  await expect(page.locator('ytd-rich-shelf-renderer[data-byte-headers]')).toHaveCount(0);
+  await expect(page.locator('#rich-shelf-header h2')).toBeVisible();
+  // The notice: round 2 copy, above the channel bar and the grid.
+  const n = notice(page);
+  await expect(n).toHaveCount(1);
+  await expect(n.locator('.byte-note-msg')).toHaveText('BYTE couldn’t place its section headers. YouTube may have changed this page. They’re off here for now.');
+  await expect(n.locator('.byte-note-msg strong')).toHaveText('BYTE couldn’t place its section headers.');
+  await expect(n.getByRole('button', { name: 'Turn off section headers' })).toBeVisible();
+  await expect(n.getByRole('link', { name: 'Report' })).toBeVisible();
+  await expect(n.getByRole('button', { name: 'Dismiss' })).toBeVisible();
+  await expect(n.locator('svg.byte-note-mk path')).toHaveCount(1);
+  expect(await page.evaluate(() => {
+    const wrap = document.querySelector('[data-byte-notice]');
+    return [wrap.nextElementSibling?.id, wrap.nextElementSibling?.nextElementSibling?.id];
+  })).toEqual(['byte-insight', 'contents']);
+  // Only this page: the setting is untouched; the other features stay on.
+  expect(await page.evaluate(() => window.__sets.filter(v => 'byte_sub_headers' in v))).toEqual([]);
+  await expect(page.locator('#byte-grid-style')).toHaveCount(1);
+  await expect(page.locator('#byte-style')).toHaveCount(1);
+  await expect(page.locator('#byte-insight')).toHaveCount(1);
+  // Told: the popup (GET_STATUS) and background.js (the tab's icon).
+  expect((await status(page)).health).toEqual(HEADERS_FAILED);
+  expect(await lastSent(page)).toEqual({ type: 'HEALTH', health: HEADERS_FAILED });
+  // Later ticks neither place the headers again nor show a second notice.
+  await tick(page);
+  await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
+  await tick(page);
+  expect(await headersPlaced(page)).toBe(0);
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('× folds the notice away for this visit; a new visit shows it again, and Esc closes it', async ({ page }) => {
+  const errors = await brokenSubs(page);
+  await notice(page).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  await tick(page);
+  await tick(page);
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect((await status(page)).health).toEqual(HEADERS_FAILED); // dismissed, still paused here
+  // Leave and come back: a new visit tries again (and the icon is told it's fine meanwhile).
+  await page.evaluate(() => {
+    const subs = document.querySelector('ytd-browse[page-subtype="subscriptions"]');
+    window.__navigate('/', window.__page('home', window.__cards(['a', 'b'])));
+    window.__navigate('/feed/subscriptions', subs);
+  });
+  expect(await page.evaluate(() => window.__sent.map(m => m.health.length))).toEqual([1, 0]);
+  await expect.poll(() => headersPlaced(page)).toBe(2); // placed again on the new visit
+  await expect(notice(page)).toBeVisible(); // still broken (the flag): told again
+  expect(await page.evaluate(() => window.__sent.map(m => m.health.length))).toEqual([1, 0, 1]);
+  // Esc, with focus in the notice, closes it.
+  await notice(page).getByRole('link', { name: 'Report' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('“Turn off section headers” writes the setting; the notice says so and the icon is told', async ({ page }) => {
+  const errors = await brokenSubs(page);
+  await notice(page).getByRole('button', { name: 'Turn off section headers' }).click();
+  expect(await page.evaluate(() => window.__sets.filter(v => 'byte_sub_headers' in v))).toEqual([{ byte_sub_headers: false }]);
+  await expect(notice(page).locator('.byte-note-msg')).toHaveText('Section headers are off. Turn them back on any time from BYTE’s toolbar button.');
+  await expect(notice(page).getByRole('button', { name: 'Turn off section headers' })).toBeHidden();
+  await expect(notice(page).getByRole('link', { name: 'Report' })).toBeHidden();
+  await expect(notice(page).getByRole('button', { name: 'Dismiss' })).toBeFocused();
+  // Off everywhere now, so nothing is "paused on this page" any more.
+  expect((await status(page)).health).toEqual([]);
+  expect(await lastSent(page)).toEqual({ type: 'HEALTH', health: [] });
+  expect(errors).toEqual([]);
+});
+
+test('Report links to a prefilled issue with no page data, and sends no referrer', async ({ page }) => {
+  const errors = await brokenSubs(page);
+  const link = notice(page).getByRole('link', { name: 'Report' });
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  const href = await link.getAttribute('href');
+  const u = new URL(href);
+  expect(`${u.origin}${u.pathname}`).toBe('https://github.com/souvikmishra/byte/issues/new');
+  const body = u.searchParams.get('body');
+  for (const part of ['(subHeaders)', 'header-placed', 'Page: subscriptions', '1.3.0', 'Browser: Chrome']) expect(body).toContain(part);
+  expect(decodeURIComponent(href)).not.toMatch(/youtube\.com|northbound|Most relevant|Picked video|@/);
+  expect(errors).toEqual([]);
+});
+
+test('only the broken feature is reported: the others pass their real checks meanwhile', async ({ page }) => {
+  // The channel bar is forced to fail; by the time it is confirmed, the real
+  // grid, Shorts and headers checks have run on the same page, many times.
+  const errors = await brokenSubs(page, 'channelBar');
+  await expect(notice(page, 'channelBar').locator('.byte-note-msg strong')).toHaveText('BYTE couldn’t place its channel bar.');
+  await expect(page.locator('#byte-insight')).toHaveCount(0);
+  expect((await status(page)).health).toEqual([{ feature: 'channelBar', check: 'grid-found' }]);
+  expect(await headersPlaced(page)).toBe(2);
+  await expect(page.locator('#byte-grid-style')).toHaveCount(1);
+  // With no channel bar, the notice sits right before the grid.
+  expect(await page.evaluate(() => document.querySelector('[data-byte-notice]').nextElementSibling.id)).toBe('contents');
+  expect(errors).toEqual([]);
+});
+
+test('a real failure: the shelf moved below the first videos is noticed once it holds', async ({ page }) => {
+  const errors = await open(page, SUBS, { byte_channel_bar: false });
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await page.evaluate(() => {
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    const items = grid.querySelectorAll(':scope > ytd-rich-item-renderer');
+    const section = grid.querySelector(':scope > ytd-rich-section-renderer');
+    for (const item of [...items].slice(0, 4)) grid.insertBefore(item, section);
+  });
+  await expect.poll(() => headersPlaced(page)).toBe(0); // fail safe at once
+  await expect(notice(page)).toBeVisible(); // told once it held
+  expect((await status(page)).health).toEqual(HEADERS_FAILED);
+  expect(errors).toEqual([]);
+});
+
+test('a real failure: YouTube ignores the grid setting, so BYTE drops its grid style (no "Turn off": it has none)', async ({ page }) => {
+  const errors = await open(page, SUBS, { byte_channel_bar: false });
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await expect(page.locator('#byte-grid-style')).toHaveCount(1);
+  // YouTube renames its variable: four per row whatever BYTE sets.
+  await page.evaluate(() => {
+    const css = document.getElementById('yt-emulation');
+    css.textContent = css.textContent.replace('var(--ytd-rich-grid-items-per-row, 4)', 'var(--ytd-rich-grid-columns, 4)');
+  });
+  await tick(page);
+  await expect(notice(page, 'grid')).toBeVisible();
+  await expect(page.locator('#byte-grid-style')).toHaveCount(0);
+  await expect(notice(page, 'grid').locator('.byte-note-msg')).toHaveText('BYTE couldn’t set videos per row. YouTube may have changed this page. This page uses YouTube’s own layout for now.');
+  await expect(notice(page, 'grid').locator('[data-byte-act="off"]')).toBeHidden();
+  expect((await status(page)).health).toEqual([{ feature: 'grid', check: 'row-count' }]);
+  expect(await headersPlaced(page)).toBe(2); // the headers check still passes
+  expect(errors).toEqual([]);
+});
+
+test('Shorts: hidden ones pass; a Shorts link YouTube shows in a new wrapper fails and BYTE steps back', async ({ page }) => {
+  const errors = await open(page, 'https://www.youtube.com/results?search_query=cat');
+  await page.evaluate(() => {
+    const el = document.createElement('ytd-search');
+    el.innerHTML = '<grid-shelf-view-model><ytm-shorts-lockup-view-model><a href="/shorts/s1">s</a></ytm-shorts-lockup-view-model></grid-shelf-view-model>'
+      + '<ytd-video-renderer><a href="/watch?v=w1">w</a></ytd-video-renderer>';
+    document.querySelector('ytd-page-manager').append(el);
+  });
+  // Control: the hidden shelf alone passes, through a whole confirm window of
+  // checks (no other check applies on search to wait on instead).
+  await tick(page);
+  const start = await page.evaluate(() => performance.now());
+  await expect.poll(() => page.evaluate(() => performance.now()), { message: 'a failure would have been confirmed by now' })
+    .toBeGreaterThan(start + 2 * 500 + 1500);
+  expect((await status(page)).health).toEqual([]);
+  await expect(page.locator('#byte-style')).toHaveCount(1);
+  await page.evaluate(() => {
+    document.querySelector('ytd-search').insertAdjacentHTML('beforeend', '<yt-new-shorts-shelf><a href="/shorts/s2">s2</a></yt-new-shorts-shelf>');
+  });
+  await tick(page);
+  await expect(notice(page, 'shorts')).toBeVisible();
+  await expect(page.locator('#byte-style')).toHaveCount(0); // its Shorts CSS is undone on this page
+  expect((await status(page)).health).toEqual([{ feature: 'shorts', check: 'shorts-visible' }]);
+  // No grid on search: the notice goes at the top of the page.
+  expect(await page.evaluate(() => document.querySelector('ytd-search').firstElementChild.getAttribute('data-byte-notice'))).toBe('shorts');
+  expect(errors).toEqual([]);
+});

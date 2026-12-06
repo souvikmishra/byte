@@ -36,6 +36,8 @@
   let onesExpanded     = false; // its one-video names open; reset on navigation
   let barBusy          = false; // the channel bar is animating: hold its re-renders
   let leaving          = false; // Start on Subscriptions redirected: this page is going away
+  let pageHealth       = Core.emptyHealth(); // this page visit's health checks; reset on navigation
+  let shortsCssTicks   = 0;     // observer ticks since the Shorts CSS went in (the shorts check waits for one)
 
   // ── Shorts blocking ───────────────────────────────────
 
@@ -45,6 +47,7 @@
 
   function injectCSS() {
     if (document.getElementById(STYLE_ID)) return;
+    shortsCssTicks = 0;
     const el = document.createElement('style');
     el.id = STYLE_ID;
     el.textContent = CSS_RULE;
@@ -54,6 +57,7 @@
   function removeCSS() {
     const el = document.getElementById(STYLE_ID);
     if (el) el.remove();
+    shortsCssTicks = 0;
   }
 
   function countNewElements() {
@@ -747,6 +751,7 @@
   // Runs on every commit and on observer ticks. Each write happens only when
   // something is out of place, so a placed page costs reads only.
   function updateSubHeaders() {
+    if (navigating) return; // location already names the next page; yt-navigate-finish re-applies
     let p = null;
     if (state.subHeaders && Core.pageKind(location.pathname) === 'subscriptions') {
       try { p = findSubPlacement(); } catch (_) { p = null; } // fail safe: YouTube's page as is
@@ -776,6 +781,401 @@
     for (const el of [subHeads.top, subHeads.lower]) if (el && el.parentNode) el.remove();
     document.querySelectorAll('.byte-sub-head').forEach(el => el.remove());
     document.getElementById(SUB_CSS_ID)?.remove();
+  }
+
+  // ── Health checks ─────────────────────────────────────
+  // After a commit or an observer tick, BYTE checks (reads only) that each
+  // feature landed on this page (Core.HEALTH_CHECKS decide). A failure that
+  // holds for Core.HEALTH.CONFIRM_MS puts that feature back to YouTube's layout
+  // for this page visit only (pageHealth masks the state; the setting is
+  // unchanged), shows a notice once, and tells background.js (outline icon on
+  // this tab) and the popup (GET_STATUS health). Debug: localStorage
+  // 'byte-debug-break' = "subHeaders" (or a comma list) fails those checks.
+
+  const HEALTH_SEL = Core.HEALTH_SELECTORS;
+  let healthTimer = 0;
+  let healthSent = '[]'; // the list background.js last heard
+
+  const isShown = el => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+
+  // Measurements for Core.HEALTH_CHECKS[feature].decide. Reads only; bounded.
+  const HEALTH_MEASURES = {
+    // A picks shelf near the top of the feed, and BYTE's header right above
+    // its title, visible. No shelf (none today, or signed out) says nothing.
+    subHeaders() {
+      const contents = activePage().querySelector(SUB.contents);
+      let shelf = false;
+      if (contents) {
+        let items = 0;
+        for (const el of contents.children) {
+          if (el.matches(SUB.item)) { if (++items > Core.HEALTH.SHELF_MAX_ITEMS) break; continue; }
+          if (el.matches(SUB.section)) { shelf = true; break; }
+        }
+      }
+      if (!shelf) return { shelf, placed: false };
+      const p = findSubPlacement();
+      const { top, lower } = subHeads;
+      const placed = !!(p && top && lower && subShelf === p.shelf && p.shelf.hasAttribute(SUB_ATTR)
+        && top.nextSibling === p.heading && lower.isConnected && top.offsetHeight > 0);
+      return { shelf, placed };
+    },
+    // offsetTop of the laid-out cards, in runs split by full-width rows
+    // (sections, BYTE's "Latest" header, the continuation spinner).
+    grid() {
+      const runs = [];
+      const contents = activePage().querySelector(HEALTH_SEL.grid);
+      if (contents) {
+        let run = [];
+        let read = 0;
+        for (const el of contents.children) {
+          if (++read > Core.HEALTH.GRID_MAX_SCAN) break;
+          if (!el.offsetWidth && !el.offsetHeight) continue; // hidden (by BYTE or YouTube): not in the layout
+          if (el.matches(HEALTH_SEL.card)) { run.push(el.offsetTop); continue; }
+          if (run.length) { runs.push(run); run = []; }
+        }
+        if (run.length) runs.push(run);
+      }
+      return { columns: state.gridColumns, runs };
+    },
+    // Shorts links shown on the page being viewed (never the guide or the
+    // mini player). One is enough.
+    shorts() {
+      const root = activePage();
+      if (root === document) return { cssTicks: 0, visible: 0 }; // can't tell the page apart: no verdict
+      let visible = 0;
+      for (const a of root.querySelectorAll(Core.SHORTS_LINK_SELECTOR)) {
+        if (isShown(a)) { visible++; break; }
+      }
+      return { cssTicks: shortsCssTicks, visible };
+    },
+    channelBar() {
+      const root = activePage();
+      return { cards: !!root.querySelector(HEALTH_SEL.card), grid: !!root.querySelector(HEALTH_SEL.grid) };
+    },
+  };
+
+  function debugBreaks() {
+    try { return Core.debugBreaks(localStorage.getItem('byte-debug-break')); } catch (_) { return new Set(); }
+  }
+
+  // At most one run pending; it runs DELAY_MS after the first request.
+  function scheduleHealth() {
+    if (healthTimer) return;
+    healthTimer = setTimeout(runHealth, Core.HEALTH.DELAY_MS);
+  }
+
+  function runHealth() {
+    healthTimer = 0;
+    if (leaving || navigating) return; // yt-navigate-finish commits again, and that schedules a run
+    if (motion || barBusy) { scheduleHealth(); return; } // mid-animation: look once it's settled
+    const fresh = [];
+    let pending = false;
+    try {
+      const page = Core.pageKind(location.pathname);
+      // No check runs on this kind of page (a watch page ticks all the time): nothing to read.
+      if (!Object.values(Core.HEALTH_CHECKS).some(c => c.pages.includes(page))) { reportHealth(); return; }
+      const forced = debugBreaks();
+      const now = Date.now();
+      for (const feature of Object.keys(Core.HEALTH_CHECKS)) {
+        if (pageHealth.failed[feature]) continue;
+        let verdict = 'skip';
+        try {
+          verdict = Core.healthVerdict(feature, { page, state, forced: forced.has(feature), measure: HEALTH_MEASURES[feature] });
+        } catch (_) { /* a check that throws says nothing */ }
+        pageHealth = Core.healthReduce(pageHealth, { type: 'result', feature, verdict, check: Core.HEALTH_CHECKS[feature].check, now });
+        if (pageHealth.failed[feature]) fresh.push(feature);
+        else if (feature in pageHealth.suspect) pending = true;
+      }
+    } catch (_) { return; }
+    if (fresh.length) {
+      applyAll('instant'); // the failed features go back to YouTube's layout, at once
+      for (const f of fresh) showNotice(f);
+    }
+    if (pending) scheduleHealth(); // confirm (or clear) without waiting for the page to change
+    reportHealth();
+  }
+
+  // What GET_STATUS, the icon and the popup see: failures whose setting is on.
+  function currentHealth() {
+    return Core.healthList(pageHealth, Core.effectiveState(settings));
+  }
+
+  // Tells background.js when the list changes (it draws the tab's icon).
+  function reportHealth() {
+    const list = currentHealth();
+    const key = JSON.stringify(list);
+    if (key === healthSent) return;
+    healthSent = key;
+    try {
+      chrome.runtime.sendMessage({ type: 'HEALTH', health: list }, () => void chrome.runtime.lastError);
+    } catch (_) { /* the extension was reloaded: this page's script is orphaned */ }
+  }
+
+  function resetHealth() {
+    pageHealth = Core.emptyHealth();
+    clearTimeout(healthTimer);
+    healthTimer = 0;
+    removeNotices();
+  }
+
+  // ── The on-page notice (round 2, Notice 1) ──
+  // A quiet bar where the feature was (above the grid, before the channel
+  // bar), once per page visit and feature. "Turn off …" writes the setting,
+  // "Report" opens the prefilled issue, × or Esc folds it away. It appears
+  // without animating (page loads never do); dismissing folds it in FOLD_MS.
+
+  const NOTICE_CSS_ID = 'byte-notice-css';
+  const NOTICE_ATTR = 'data-byte-notice';
+  const notices = new Map(); // feature -> { wrap, mode }
+
+  const NOTICE_CSS = `
+    .byte-note-wrap {
+      --byte-ink: var(--yt-sys-color-baseline--text-primary, #f1f1f1);
+      --byte-ink2: var(--yt-sys-color-baseline--text-secondary, #aaa);
+      --byte-line: var(--yt-sys-color-baseline--outline, rgba(255,255,255,.1));
+      --byte-bg: var(--yt-sys-color-baseline--base-background, #0f0f0f);
+      --byte-raised: var(--yt-sys-color-baseline--additive-background, rgba(255,255,255,.1));
+      --byte-line2: color-mix(in srgb, var(--byte-ink) 20%, transparent);
+      --byte-ring: var(--byte-accent);
+      --byte-ease: cubic-bezier(.2, .8, .2, 1);
+      align-self: stretch;
+      box-sizing: border-box;
+      width: 100%;
+      padding: 16px calc(var(--ytd-rich-grid-gutter-margin, 16px) + var(--ytd-rich-grid-item-margin, 16px) / 2) 0;
+      font: 400 14px/20px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
+    }
+    html:not([dark]) .byte-note-wrap {
+      --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000);
+      --byte-line2: color-mix(in srgb, var(--byte-ink) 10%, transparent);
+    }
+    .byte-note-wrap .byte-note {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 10px 10px 10px 14px;
+      border: 1px solid var(--byte-line);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--byte-ink) 3%, transparent);
+    }
+    .byte-note-wrap .byte-note-mk { flex: none; display: block; width: 16px; height: 16px; color: var(--byte-ring); }
+    .byte-note-wrap .byte-note-msg { flex: 1 1 360px; min-width: 0; color: var(--byte-ink2); }
+    .byte-note-wrap .byte-note-msg strong { color: var(--byte-ink); font-weight: 600; }
+    .byte-note-wrap .byte-note-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    .byte-note-wrap .byte-nbtn {
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+      height: 28px;
+      padding: 0 12px;
+      border: 1px solid var(--byte-line2);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--byte-ink);
+      font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
+      white-space: nowrap;
+      text-decoration: none;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 150ms var(--byte-ease);
+    }
+    .byte-note-wrap .byte-nbtn:hover { background: var(--byte-raised); }
+    .byte-note-wrap .byte-nbtn.byte-quiet { border-color: transparent; color: var(--byte-ink2); }
+    .byte-note-wrap .byte-nbtn.byte-quiet:hover { color: var(--byte-ink); }
+    .byte-note-wrap .byte-nbtn:focus-visible,
+    .byte-note-wrap .byte-nx:focus-visible { box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 3.5px var(--byte-ink); }
+    .byte-note-wrap .byte-nx {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: var(--byte-ink2);
+      cursor: pointer;
+      outline: none;
+      transition: background-color 150ms var(--byte-ease), color 150ms var(--byte-ease);
+    }
+    .byte-note-wrap .byte-nx:hover { background: var(--byte-raised); color: var(--byte-ink); }
+    .byte-note-wrap .byte-nx svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    .byte-note-wrap [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .byte-note-wrap * { transition: none !important; }
+    }
+  `;
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  }
+
+  // BYTE's 16-grid mark (lib/mark.js), one path of pixel runs.
+  function noticeMark() {
+    const Mark = globalThis.ByteMark;
+    if (!Mark) return null;
+    let d = '';
+    Mark.markGrid(16).forEach((row, y) => {
+      for (const m of row.matchAll(/#+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`;
+    });
+    const svg = svgEl('svg', { class: 'byte-note-mk', viewBox: '0 0 16 16', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('path', { fill: 'currentColor', d }));
+    return svg;
+  }
+
+  function extensionVersion() {
+    try { return chrome.runtime.getManifest().version; } catch (_) { return ''; }
+  }
+
+  function reportLink(feature) {
+    return Core.reportURL({
+      feature,
+      check: pageHealth.failed[feature],
+      page: Core.pageKind(location.pathname),
+      version: extensionVersion(),
+      browser: Core.browserFamily(navigator.userAgent),
+    });
+  }
+
+  // Above the active page's grid (before the channel bar), else at the top of the page.
+  function noticePlace() {
+    const root = activePage();
+    if (root === document) return null;
+    const grid = root.querySelector(HEALTH_SEL.grid);
+    if (grid && grid.parentNode) {
+      const bar = document.getElementById(INSIGHT_BAR_ID);
+      return { parent: grid.parentNode, before: bar && bar.nextElementSibling === grid ? bar : grid };
+    }
+    return { parent: root, before: root.firstChild };
+  }
+
+  function buildNotice(feature) {
+    const wrap = document.createElement('div');
+    wrap.className = 'byte-note-wrap';
+    wrap.setAttribute(NOTICE_ATTR, feature);
+    wrap.style.setProperty('--byte-accent', Core.paletteFor(settings.accent).accent);
+    const note = document.createElement('div');
+    note.className = 'byte-note';
+    note.setAttribute('role', 'status');
+    const msg = document.createElement('span');
+    msg.className = 'byte-note-msg';
+    const acts = document.createElement('span');
+    acts.className = 'byte-note-acts';
+    const off = document.createElement('button');
+    off.type = 'button';
+    off.className = 'byte-nbtn';
+    off.setAttribute('data-byte-act', 'off');
+    const report = document.createElement('a');
+    report.className = 'byte-nbtn byte-quiet';
+    report.textContent = 'Report';
+    report.href = reportLink(feature);
+    report.target = '_blank';
+    report.rel = 'noopener noreferrer'; // no YouTube URL goes along as the referrer
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'byte-nx';
+    x.setAttribute('data-byte-act', 'dismiss');
+    x.setAttribute('aria-label', 'Dismiss');
+    const xs = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    xs.appendChild(svgEl('path', { d: 'M6 6l12 12M18 6 6 18' }));
+    x.appendChild(xs);
+    acts.append(off, report, x);
+    const mark = noticeMark();
+    if (mark) note.appendChild(mark);
+    note.append(msg, acts);
+    wrap.appendChild(note);
+    wrap.addEventListener('click', e => {
+      const act = e.target instanceof Element && e.target.closest('[data-byte-act]');
+      if (!act) return;
+      if (act.getAttribute('data-byte-act') === 'dismiss') { dismissNotice(feature); return; }
+      const key = Core.HEALTH_CHECKS[feature].storageKey;
+      if (!key) return;
+      x.focus({ preventScroll: true }); // the button goes; focus stays in the notice (round 2)
+      chrome.storage.local.set({ [key]: false }); // the notice turns to "… are off" on the change
+    });
+    wrap.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      dismissNotice(feature);
+    });
+    return wrap;
+  }
+
+  // 'broken' while the setting is on (paused counts as on), 'off' once it's
+  // switched off. Rewrites only on a change of mode.
+  function noticeMode(feature) {
+    const on = Core.HEALTH_CHECKS[feature].on(Core.effectiveState({ ...settings, paused: false }));
+    return on ? 'broken' : 'off';
+  }
+
+  function syncNotice(feature) {
+    const n = notices.get(feature);
+    if (!n) return;
+    const mode = noticeMode(feature);
+    if (mode === n.mode) return;
+    n.mode = mode;
+    const copy = Core.noticeCopy(feature, mode);
+    const msg = n.wrap.querySelector('.byte-note-msg');
+    const strong = document.createElement('strong');
+    strong.textContent = copy.lead;
+    msg.replaceChildren(strong, document.createTextNode(` ${copy.rest}`));
+    const off = n.wrap.querySelector('[data-byte-act="off"]');
+    off.textContent = copy.turnOff || '';
+    off.hidden = !copy.turnOff;
+    n.wrap.querySelector('.byte-nbtn.byte-quiet').hidden = mode === 'off';
+  }
+
+  function syncNotices() {
+    for (const feature of notices.keys()) {
+      try { syncNotice(feature); } catch (_) {}
+    }
+  }
+
+  function showNotice(feature) {
+    if (pageHealth.noticed[feature]) return;
+    pageHealth = Core.healthReduce(pageHealth, { type: 'noticed', feature });
+    try {
+      const place = noticePlace();
+      if (!place) return;
+      if (!document.getElementById(NOTICE_CSS_ID)) {
+        const css = document.createElement('style');
+        css.id = NOTICE_CSS_ID;
+        css.textContent = NOTICE_CSS;
+        (document.head || document.documentElement).appendChild(css);
+      }
+      const wrap = buildNotice(feature);
+      notices.set(feature, { wrap, mode: null });
+      syncNotice(feature);
+      place.parent.insertBefore(wrap, place.before);
+    } catch (_) { notices.delete(feature); /* fail safe: no notice; the icon and popup still tell */ }
+  }
+
+  // Folds away (Web Animations, ends on a timer), then goes. Not shown again on this visit.
+  function dismissNotice(feature) {
+    const n = notices.get(feature);
+    notices.delete(feature);
+    if (!n) return;
+    const { wrap } = n;
+    if (wrap.contains(document.activeElement)) document.activeElement.blur();
+    let folding = false;
+    try {
+      if (wrap.isConnected && canAnimate()) {
+        wrap.animate(Core.collapseKeyframes(measureBox(wrap)), { id: M.ANIM_ID, duration: M.FOLD_MS, easing: M.EASE, fill: 'forwards' });
+        folding = true;
+      }
+    } catch (_) { folding = false; }
+    if (folding) setTimeout(() => wrap.remove(), M.FOLD_MS);
+    else wrap.remove();
+  }
+
+  function removeNotices() {
+    notices.clear();
+    document.querySelectorAll(`[${NOTICE_ATTR}]`).forEach(el => el.remove());
   }
 
   // ── Feed memory ───────────────────────────────────────
@@ -879,6 +1279,7 @@
     if (observer) return;
     const tick = debounce(() => {
       countNewElements();
+      if (state.hideShorts && document.getElementById(STYLE_ID)) shortsCssTicks++;
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
       if (state.channelBar && !barBusy) updateInsightBar(getChannels);
@@ -886,6 +1287,7 @@
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
       rememberFeed(getChannels);
+      scheduleHealth();
     }, 120);
     observer = new MutationObserver(tick);
     observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -1206,7 +1608,8 @@
       try { seen = cardRects(); } catch (_) { /* start from the layout */ }
     }
     settleMotion();
-    const target = Core.effectiveState(settings, { comparing });
+    // A feature whose health check failed stays on YouTube's layout for this page.
+    const target = Core.applyHealth(Core.effectiveState(settings, { comparing }), pageHealth);
     miniplayerEnabled = target.miniplayer;
     let mode = 'instant';
     if (trigger === 'storage') {
@@ -1217,6 +1620,8 @@
     const changes = Core.diffState(state, target);
     if (mode === 'animate' && changes.length) transition(target, changes, seen);
     else commitState(target);
+    syncNotices();
+    reportHealth();
   }
 
   // ── Motion ────────────────────────────────────────────
@@ -1490,6 +1895,7 @@
       stopObserver();
       syncGhostCards(); // restores skeleton cards
     }
+    scheduleHealth();
   }
 
   function removeInsightBar() {
@@ -1557,6 +1963,7 @@
   // A new page starts with the channel bar folded.
   document.addEventListener('yt-navigate-finish', () => {
     navigating = false;
+    resetHealth(); // a new page visit: every feature is tried again
     onesExpanded = false;
     insightExpanded = false;
     applyAll('navigate');
@@ -1570,7 +1977,7 @@
       const feed = page === 'home' || page === 'subscriptions';
       const channelCounts = feed ? collectChannelData().map(ch => ch.count) : [];
       const channel = page === 'channel' ? channelHandleOnPage() : null;
-      sendResponse({ sessionBlocked, page, channelCounts, hidden: hiddenCounts(), channel });
+      sendResponse({ sessionBlocked, page, channelCounts, hidden: hiddenCounts(), channel, health: currentHealth() });
       return;
     }
   });

@@ -33,6 +33,7 @@
   let observer         = null;
   let insightKey       = '';    // last HTML written to the channel bar
   let insightExpanded  = false; // channel bar panel open; reset on navigation
+  let onesExpanded     = false; // its one-video names open; reset on navigation
   let barBusy          = false; // the channel bar is animating: hold its re-renders
   let leaving          = false; // Start on Subscriptions redirected: this page is going away
 
@@ -187,10 +188,12 @@
 
   // ── Channel insight bar ───────────────────────────────
 
-  // One quiet row: summary, share meter, top repeat channels, "+N more".
-  // Colours come from YouTube's own theme variables (dark fallbacks), so the
-  // bar matches both of YouTube's themes. The accent appears only as a thin
-  // ring on loop avatars and in the meter when the feed is a loop.
+  // One quiet row (counts, share strip, callout, hairline chevron) that is a
+  // single button, and a panel with the ranked list. Colours come from
+  // YouTube's own theme variables (dark fallbacks), so the bar matches both of
+  // YouTube's themes. The accent appears only on loop slices, loop names and
+  // the rings of loop avatars. Port of design/reviews round 3 (toggle 3,
+  // callout 1, one-video option 2) and round 2 (strip, A1 list).
   const INSIGHT_CSS = `
     #byte-insight {
       --byte-ink: var(--yt-sys-color-baseline--text-primary, #f1f1f1);
@@ -198,30 +201,51 @@
       --byte-line: var(--yt-sys-color-baseline--outline, rgba(255,255,255,.1));
       --byte-bg: var(--yt-sys-color-baseline--base-background, #0f0f0f);
       --byte-raised: var(--yt-sys-color-baseline--additive-background, rgba(255,255,255,.1));
+      --byte-ink3: color-mix(in srgb, var(--byte-ink2) 70%, var(--byte-bg));
+      --byte-tint: color-mix(in srgb, var(--byte-ink) 7%, transparent);
+      --byte-tint2: color-mix(in srgb, var(--byte-ink) 12%, transparent);
       --byte-ring: var(--byte-accent);
       --byte-ease: cubic-bezier(.2, .8, .2, 1);
-      /* The tooltips' containing block (it sits outside .byte-ib-top's clip). */
+      /* The tooltip's containing block. */
       position: relative;
       box-sizing: border-box;
       /* Full width even where the grid's parent centres its children. */
       align-self: stretch;
       width: 100%;
-      padding: 9px calc(var(--ytd-rich-grid-gutter-margin, 16px) + var(--ytd-rich-grid-item-margin, 16px) / 2);
+      padding: 12px calc(var(--ytd-rich-grid-gutter-margin, 16px) + var(--ytd-rich-grid-item-margin, 16px) / 2);
       font: 400 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
       color: var(--byte-ink2);
     }
     html:not([dark]) #byte-insight {
       --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000);
+      --byte-tint: color-mix(in srgb, var(--byte-ink) 5%, transparent);
+      --byte-tint2: color-mix(in srgb, var(--byte-ink) 9%, transparent);
     }
     #byte-insight:empty { display: none; }
 
-    #byte-insight .byte-ib-row {
+    /* The row is the button: 22px tall, 8px of air either side; tints on hover. */
+    #byte-insight .byte-ib-toggle {
       display: flex;
       align-items: center;
       gap: 14px;
-      height: 28px;
-      flex-wrap: nowrap;
+      box-sizing: border-box;
+      width: calc(100% + 16px);
+      height: 22px;
+      margin: 0 -8px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 150ms var(--byte-ease), box-shadow 150ms var(--byte-ease);
     }
+    #byte-insight .byte-ib-toggle:hover { background: var(--byte-tint); }
+    #byte-insight .byte-ib-toggle:active { background: var(--byte-tint2); }
+    #byte-insight .byte-ib-toggle:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
     #byte-insight .byte-ib-summary {
       flex: none;
       white-space: nowrap;
@@ -229,53 +253,116 @@
     }
     #byte-insight .byte-ib-summary strong { color: var(--byte-ink); font-weight: 600; }
 
-    #byte-insight .byte-ib-meter {
-      --byte-tip-x: 36px;
-      --byte-tip-y: 4px;
-      flex: 0 0 72px;
+    /* The share strip grows to fill the row, so the callout sits by the chevron. */
+    #byte-insight .byte-ib-strip {
+      --byte-m1: 74%;
+      --byte-m2: 50%;
+      --byte-me: 24%;
+      flex: 1 1 0;
+      min-width: 48px;
       display: flex;
-      height: 4px;
-      border-radius: 2px;
-      background: var(--byte-line);
-    }
-    #byte-insight .byte-ib-meter i {
-      flex: 1;
-      border-radius: inherit;
-      background-color: var(--byte-ink2);
-      opacity: .5;
-      transform: scaleX(var(--byte-share, 0));
-      transform-origin: left;
-      transition: background-color 350ms var(--byte-ease);
-    }
-    #byte-insight .byte-ib-meter.is-loop i { background-color: var(--byte-ring); opacity: 1; }
-
-    #byte-insight .byte-ib-top {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
+      gap: 2px;
+      height: 8px;
       overflow-x: clip;
-      overflow-y: visible;
-      padding-inline: 4px;
-      margin-inline: -4px;
+    }
+    #byte-insight .byte-seg {
+      position: relative;
+      flex: 1 1 0;
+      min-width: 3px;
+      border-radius: 1.5px;
+      background: var(--byte-c);
+      transition: background-color 200ms var(--byte-ease), transform 150ms var(--byte-ease);
+    }
+    #byte-insight .byte-seg::after { content: ""; position: absolute; inset: -7px -1px; }
+    #byte-insight .byte-seg:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+    #byte-insight .byte-seg:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+    #byte-insight .byte-seg:hover { transform: scaleY(1.6); }
+    #byte-insight .byte-c-loop { --byte-c: var(--byte-ring); }
+    #byte-insight .byte-c-g1 { --byte-c: color-mix(in srgb, var(--byte-ink2) var(--byte-m1), var(--byte-bg)); }
+    #byte-insight .byte-c-g2 { --byte-c: color-mix(in srgb, var(--byte-ink2) var(--byte-m2), var(--byte-bg)); }
+    #byte-insight .byte-c-else { --byte-c: color-mix(in srgb, var(--byte-ink2) var(--byte-me), var(--byte-bg)); }
+
+    /* The callout. Counts live in the tooltip. The extra 4px below keeps the
+       loop names' underline inside the clip. */
+    #byte-insight .byte-ib-callout {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 22px;
+      padding-bottom: 4px;
+      margin-bottom: -4px;
+    }
+    #byte-insight .byte-nm,
+    #byte-insight .byte-more { color: var(--byte-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    #byte-insight .byte-nm.is-loop {
+      text-decoration-line: underline;
+      text-decoration-thickness: 2px;
+      text-decoration-color: var(--byte-ring);
+      text-underline-offset: 5px;
+      transition: text-decoration-color 350ms var(--byte-ease);
     }
 
-    /* Avatar: image and badge share one grid cell, so nothing in it is
-       positioned and its tooltip escapes the row's clip. */
-    #byte-insight .byte-av {
-      --byte-av-size: 28px;
-      --byte-tip-x: calc(var(--byte-av-size) / 2);
-      --byte-tip-y: var(--byte-av-size);
+    /* Chevrons: no circle, text colour, text height. */
+    #byte-insight .byte-chv {
       flex: none;
       display: inline-grid;
-      width: var(--byte-av-size);
-      height: var(--byte-av-size);
-      border-radius: 50%;
-      color: inherit;
+      place-items: center;
+      width: 14px;
+      height: 14px;
+      margin-left: auto;
+      color: var(--byte-ink2);
+      transition: color 150ms var(--byte-ease), transform 150ms var(--byte-ease);
+    }
+    #byte-insight .byte-cv {
+      display: block;
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.35;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 200ms var(--byte-ease);
+    }
+    #byte-insight [aria-expanded="true"] > .byte-chv .byte-cv { transform: rotate(180deg); transition-duration: 280ms; }
+    #byte-insight .byte-ib-toggle:hover .byte-chv,
+    #byte-insight .byte-ib-toggle[aria-expanded="true"] .byte-chv,
+    #byte-insight .byte-ib-ones-btn:hover .byte-chv { color: var(--byte-ink); }
+    #byte-insight .byte-ib-toggle:active .byte-chv,
+    #byte-insight .byte-ib-ones-btn:active .byte-chv { transform: translateY(1px); }
+
+    /* The panel follows data-expanded (cleared only when the fold ends); the
+       toggles follow aria-expanded (flipped at once). Its clip box leaves 16px
+       either side, so hover and focus never get cut while it moves. */
+    #byte-insight:not([data-expanded]) .byte-ib-rest { display: none; }
+    #byte-insight .byte-ib-rest { margin: 0 -16px; padding: 14px 16px 6px; }
+
+    /* A1: rank · avatar · name · count, in up to four columns. */
+    #byte-insight .byte-ib-rank { columns: 4 220px; column-gap: 20px; margin: 0 -8px; }
+    #byte-insight .byte-rk {
+      display: grid;
+      grid-template-columns: 20px 22px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      box-sizing: border-box;
+      height: 30px;
+      padding: 0 10px 0 6px;
+      border-radius: 8px;
+      break-inside: avoid;
+      color: var(--byte-ink);
       text-decoration: none;
       outline: none;
     }
-    #byte-insight .byte-av > * { grid-area: 1 / 1; }
+    #byte-insight .byte-rk:hover { background: var(--byte-raised); }
+    #byte-insight .byte-rk:focus-visible { box-shadow: inset 0 0 0 1.5px var(--byte-ink); }
+    #byte-insight .byte-rk-n { font-size: 11.5px; color: var(--byte-ink3); text-align: right; font-variant-numeric: tabular-nums; }
+    #byte-insight .byte-rk-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #byte-insight .byte-rk-c { color: var(--byte-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    #byte-insight .byte-rk.is-loop .byte-rk-c { color: var(--byte-ink); font-weight: 600; }
+
+    #byte-insight .byte-av { display: inline-grid; width: 22px; height: 22px; border-radius: 50%; }
     #byte-insight .byte-av-img {
       display: block;
       box-sizing: border-box;
@@ -286,128 +373,74 @@
       background: var(--byte-raised);
       transition: box-shadow 350ms var(--byte-ease);
     }
-    #byte-insight .byte-av-ph {
+    #byte-insight .byte-av.is-loop .byte-av-img { box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 3.5px var(--byte-ring); }
+    /* No picture: two letters on a soft tint taken from the name. */
+    #byte-insight .byte-av-mono {
       display: grid;
       place-items: center;
-      font-size: 11px;
+      font-size: 8px;
       font-weight: 600;
-      color: var(--byte-ink);
+      letter-spacing: .01em;
+      background: hsl(var(--byte-h) 26% 24%);
+      color: hsl(var(--byte-h) 45% 82%);
     }
-    #byte-insight .byte-av-loop .byte-av-img {
-      box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 3.5px var(--byte-ring);
+    html:not([dark]) #byte-insight .byte-av-mono {
+      background: hsl(var(--byte-h) 55% 92%);
+      color: hsl(var(--byte-h) 38% 32%);
     }
-    #byte-insight .byte-av:focus-visible .byte-av-img {
-      box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 4px var(--byte-ink);
-    }
-    #byte-insight .byte-av-n {
-      place-self: end end;
-      margin: 0 -4px -3px 0;
-      box-sizing: border-box;
-      min-width: 14px;
-      height: 14px;
-      padding: 0 3px;
-      border-radius: 7px;
-      font: 600 9.5px/14px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
-      font-variant-numeric: tabular-nums;
-      text-align: center;
-      /* --byte-raised is translucent: layer it on the page colour. */
-      background: linear-gradient(var(--byte-raised), var(--byte-raised)), var(--byte-bg);
-      color: var(--byte-ink);
-      box-shadow: 0 0 0 1.5px var(--byte-bg);
-    }
+    ${Array.from({ length: Core.MONO_HUES }, (_, i) => `#byte-insight .byte-h${i} { --byte-h: ${Math.round(i * 360 / Core.MONO_HUES)}; }`).join('\n    ')}
 
-    #byte-insight .byte-ib-more {
-      flex: none;
+    /* One-video channels: the count unfolds a names-only list. */
+    #byte-insight .byte-ib-ones { display: flex; align-items: center; min-height: 32px; }
+    #byte-insight .byte-ib-rank + .byte-ib-ones { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--byte-line); }
+    #byte-insight .byte-ib-ones-btn {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      height: 24px;
-      margin: 0;
-      padding: 0 10px 0 11px;
-      border: 1px solid var(--byte-line);
-      border-radius: 12px;
-      background: transparent;
+      gap: 6px;
+      height: 22px;
+      margin: 0 -8px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 6px;
+      background: none;
       color: var(--byte-ink2);
-      font: 500 12px/1 -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
-      font-variant-numeric: tabular-nums;
+      font: inherit;
       white-space: nowrap;
       cursor: pointer;
-      transition: background-color 150ms var(--byte-ease), color 150ms var(--byte-ease);
+      outline: none;
+      transition: background-color 150ms var(--byte-ease), color 150ms var(--byte-ease), box-shadow 150ms var(--byte-ease);
     }
-    #byte-insight .byte-ib-more:hover { background: var(--byte-raised); color: var(--byte-ink); }
-    #byte-insight .byte-ib-more:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 2px; }
-    /* The pill follows aria-expanded (it flips at once); the panel follows
-       data-expanded (cleared only when the fold animation ends). */
-    #byte-insight .byte-ib-more .when-open,
-    #byte-insight .byte-ib-more[aria-expanded="true"] .when-closed { display: none; }
-    #byte-insight .byte-ib-more[aria-expanded="true"] .when-open { display: inline; }
-    #byte-insight .byte-ib-more .chev {
-      width: 5px;
-      height: 5px;
-      border-right: 1.5px solid currentColor;
-      border-bottom: 1.5px solid currentColor;
-      transform: translateY(-1.5px) rotate(45deg);
-      transition: transform 150ms var(--byte-ease);
-    }
-    #byte-insight .byte-ib-more[aria-expanded="true"] .chev { transform: translateY(1.5px) rotate(225deg); }
-
-    #byte-insight:not([data-expanded]) .byte-ib-rest { display: none; }
-    #byte-insight .byte-ib-rest {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding: 14px 0 4px;
-    }
-    #byte-insight .byte-ib-reps {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 8px;
-    }
-    #byte-insight .byte-ib-ones {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-    }
-    #byte-insight .byte-ib-stack-label {
-      flex: none;
-      line-height: 22px;
+    #byte-insight .byte-ib-ones-btn strong { color: var(--byte-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    #byte-insight .byte-ib-ones-btn .byte-chv { margin-left: 0; }
+    #byte-insight .byte-ib-ones-btn:hover { background: var(--byte-tint); color: var(--byte-ink); }
+    #byte-insight .byte-ib-ones-btn:active { background: var(--byte-tint2); }
+    #byte-insight .byte-ib-ones-btn:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
+    #byte-insight:not([data-ones]) .byte-ib-ones-cols { display: none; }
+    #byte-insight .byte-ib-ones-cols { margin: 0 -8px; padding: 8px 8px 2px; }
+    #byte-insight .byte-ib-ones-cols ul { list-style: none; margin: 0; padding: 0; column-width: 168px; column-gap: 28px; }
+    #byte-insight .byte-ib-ones-cols li { font-size: 12.5px; line-height: 24px; break-inside: avoid; }
+    #byte-insight .byte-ib-ones-cols a {
+      display: inline-block;
+      max-width: 100%;
+      vertical-align: top;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 12px;
+      border-radius: 3px;
+      color: var(--byte-ink2);
+      text-decoration: none;
+      outline: none;
     }
-    /* One-video channels: a dense, quiet stack that wakes up on hover. */
-    #byte-insight .byte-ib-stack {
-      display: flex;
-      flex-wrap: wrap;
-      row-gap: 6px;
-      min-width: 0;
-      padding-left: 6px;
-    }
-    #byte-insight .byte-av-s { --byte-av-size: 22px; margin-left: -6px; }
-    #byte-insight .byte-av-s .byte-av-img {
-      box-shadow: 0 0 0 2px var(--byte-bg);
-      filter: grayscale(1);
-      opacity: .75;
-      transition: filter 150ms var(--byte-ease), opacity 150ms var(--byte-ease), transform 150ms var(--byte-ease);
-    }
-    #byte-insight .byte-av-s:hover,
-    #byte-insight .byte-av-s:focus-visible { z-index: 1; }
-    #byte-insight .byte-av-s:hover .byte-av-img,
-    #byte-insight .byte-av-s:focus-visible .byte-av-img {
-      filter: none;
-      opacity: 1;
-      transform: translateY(-2px);
-    }
-    #byte-insight .byte-av-s:focus-visible .byte-av-img {
-      box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 4px var(--byte-ink);
-    }
+    #byte-insight .byte-ib-ones-cols a:hover { color: var(--byte-ink); }
+    #byte-insight .byte-ib-ones-cols a:focus-visible { box-shadow: 0 0 0 1.5px var(--byte-ink); }
 
-    /* Tooltips. No insets: each sits at its static position (the element's
-       top-left corner) and is moved below it, centred. */
-    #byte-insight [data-byte-tip]::after {
-      content: attr(data-byte-tip);
+    /* The one tooltip, placed by content.js inside the bar's width. */
+    #byte-insight .byte-tip {
       position: absolute;
+      left: 0;
+      top: 0;
       z-index: 2100;
-      transform: translate(calc(var(--byte-tip-x, 0px) - 50%), calc(var(--byte-tip-y, 0px) + 8px));
+      pointer-events: none;
       padding: 5px 8px;
       border-radius: 6px;
       background: rgba(28, 28, 28, .94);
@@ -415,12 +448,7 @@
       box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 14px rgba(0, 0, 0, .25);
       font: 500 12px/16px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
       white-space: nowrap;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 120ms var(--byte-ease);
     }
-    #byte-insight [data-byte-tip]:hover::after,
-    #byte-insight [data-byte-tip]:focus-visible::after { opacity: 1; }
 
     @media (prefers-reduced-motion: reduce) {
       #byte-insight *, #byte-insight *::after { transition: none !important; }
@@ -445,6 +473,13 @@
     return document.querySelector(Core.ACTIVE_PAGE_SELECTOR) || document;
   }
 
+  // Every channel picture seen on this page session, by channel href. Fills
+  // in channels whose current card has no picture yet (YouTube loads them
+  // only near the screen). Never shrinks; part of the bar's no-op key via
+  // the HTML, so the bar re-renders when new pictures arrive.
+  const avatarMemory = new Map();
+  const AVATAR_IMG = Core.AVATAR_IMG_SELECTORS.join(',');
+
   function collectChannelData() {
     const map = new Map();
     activePage().querySelectorAll('ytd-rich-item-renderer').forEach(card => {
@@ -457,35 +492,128 @@
       const channelLink = links.find(a => a.textContent.trim()) || links[0];
       const href = channelLink.getAttribute('href').split('?')[0];
       const name = channelLink.textContent.trim() || channelHandle(href);
-      const avatarImg = card.querySelector('yt-avatar-shape img');
-      const avatarSrc = avatarImg?.src || '';
-      if (!map.has(href)) map.set(href, { name, href, avatarSrc, count: 0 });
-      map.get(href).count++;
+      const avatarSrc = card.querySelector(AVATAR_IMG)?.src || '';
+      let ch = map.get(href);
+      if (!ch) map.set(href, ch = { name, href, avatarSrc: '', count: 0 });
+      if (!ch.avatarSrc && /^https?:/i.test(avatarSrc)) ch.avatarSrc = avatarSrc;
+      ch.count++;
     });
-    return [...map.values()].sort((a, b) => b.count - a.count);
+    const channels = [...map.values()].sort((a, b) => b.count - a.count);
+    Core.rememberAvatars(avatarMemory, channels);
+    return Core.mergeAvatars(channels, avatarMemory);
   }
 
   // Sets a custom property on the bar only when it changes. A new accent
-  // re-tints the ring and meter over 350ms instead of re-rendering.
+  // re-tints the strip, names and rings over 350ms instead of re-rendering.
   function setBarProperty(bar, name, value) {
     if (bar.style.getPropertyValue(name) !== value) bar.style.setProperty(name, value);
   }
 
-  // The expanded state lives on the bar, not in its HTML. No-op writes skipped.
-  function syncPill(bar) {
-    const pill = bar.querySelector('.byte-ib-more');
-    const value = String(insightExpanded);
-    if (pill && pill.getAttribute('aria-expanded') !== value) pill.setAttribute('aria-expanded', value);
+  // The bar's two folds: the panel under the row, and the one-video names in it.
+  // Their open state lives on the bar (attr), not in its HTML; the toggles'
+  // aria-expanded flips at once, the attr only when a fold ends.
+  const BAR_PARTS = Object.freeze({
+    rest: Object.freeze({ toggle: '.byte-ib-toggle', panel: '.byte-ib-rest', attr: 'data-expanded' }),
+    ones: Object.freeze({ toggle: '.byte-ib-ones-btn', panel: '.byte-ib-ones-cols', attr: 'data-ones' }),
+  });
+  const isOpen = part => (part === 'ones' ? onesExpanded : insightExpanded);
+  function setOpen(part, open) {
+    if (part === 'ones') onesExpanded = open; else insightExpanded = open;
+  }
+
+  // No-op writes skipped.
+  function syncToggles(bar) {
+    for (const part of Object.keys(BAR_PARTS)) {
+      const toggle = bar.querySelector(BAR_PARTS[part].toggle);
+      const value = String(isOpen(part));
+      if (toggle && toggle.getAttribute('aria-expanded') !== value) toggle.setAttribute('aria-expanded', value);
+    }
   }
 
   function syncExpanded(bar) {
-    if (bar.hasAttribute('data-expanded') !== insightExpanded) bar.toggleAttribute('data-expanded', insightExpanded);
-    syncPill(bar);
+    for (const part of Object.keys(BAR_PARTS)) {
+      const { attr } = BAR_PARTS[part];
+      if (bar.hasAttribute(attr) !== isOpen(part)) bar.toggleAttribute(attr, isOpen(part));
+    }
+    syncToggles(bar);
   }
 
   function onInsightClick(e) {
-    if (!(e.target instanceof Element) || !e.target.closest('.byte-ib-more')) return;
-    if (insightExpanded) foldInsight(e.currentTarget); else unfoldInsight(e.currentTarget);
+    if (!(e.target instanceof Element)) return;
+    const bar = e.currentTarget;
+    for (const part of Object.keys(BAR_PARTS)) {
+      if (!e.target.closest(BAR_PARTS[part].toggle)) continue;
+      if (isOpen(part)) foldInsight(bar, part); else unfoldInsight(bar, part);
+      return;
+    }
+  }
+
+  // ── The bar's one tooltip ──
+  // Appended to the bar while a [data-byte-tip] target is hovered, placed
+  // below it and clamped inside the bar's width, removed on leave. Only the
+  // tooltip's text and transform are written, and only on a new target.
+  let tipTarget = null;
+
+  function showTip(bar, target) {
+    if (target === tipTarget) return;
+    const text = target.getAttribute('data-byte-tip');
+    // Names in the ranked list have a tooltip only when they're cut off.
+    if (!text || (target.hasAttribute('data-byte-tip-clip') && target.scrollWidth <= target.clientWidth)) {
+      hideTip(bar);
+      return;
+    }
+    let tip = bar.querySelector(':scope > .byte-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'byte-tip';
+      tip.setAttribute('aria-hidden', 'true');
+      bar.appendChild(tip);
+    }
+    if (tip.textContent !== text) tip.textContent = text;
+    tipTarget = target;
+    const { x, y } = Core.tipPosition(bar.getBoundingClientRect(), target.getBoundingClientRect(), { width: tip.offsetWidth });
+    tip.style.setProperty('transform', `translate(${x}px, ${y}px)`);
+  }
+
+  function hideTip(bar) {
+    tipTarget = null;
+    const tip = bar.querySelector(':scope > .byte-tip');
+    if (tip) tip.remove();
+  }
+
+  function tipTargetOf(bar, e) {
+    const t = e.target instanceof Element ? e.target.closest('[data-byte-tip]') : null;
+    return t && bar.contains(t) ? t : null;
+  }
+
+  function listenForTips(bar) {
+    bar.addEventListener('pointerover', e => {
+      try {
+        const t = tipTargetOf(bar, e);
+        if (t) showTip(bar, t); else if (tipTarget) hideTip(bar);
+      } catch (_) { /* fail safe: no tooltip */ }
+    });
+    bar.addEventListener('pointerleave', () => hideTip(bar));
+    bar.addEventListener('focusin', e => {
+      try {
+        const t = tipTargetOf(bar, e);
+        if (t && t === e.target && t.matches(':focus-visible')) showTip(bar, t);
+      } catch (_) { /* fail safe: no tooltip */ }
+    });
+    bar.addEventListener('focusout', () => { if (tipTarget) hideTip(bar); });
+  }
+
+  // The bar's toggle that has keyboard focus (:focus-visible), as a selector.
+  function focusedToggle(bar) {
+    const active = document.activeElement;
+    if (!active || !bar.contains(active)) return null;
+    try {
+      if (!active.matches(':focus-visible')) return null;
+    } catch (_) { return null; }
+    for (const part of Object.keys(BAR_PARTS)) {
+      if (active.matches(BAR_PARTS[part].toggle)) return BAR_PARTS[part].toggle;
+    }
+    return null;
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
@@ -504,6 +632,7 @@
       bar = document.createElement('div');
       bar.id = INSIGHT_BAR_ID;
       bar.addEventListener('click', onInsightClick);
+      listenForTips(bar);
       contentsEl.parentNode.insertBefore(bar, contentsEl);
       insightKey = '';
     } else if (bar.parentNode !== contentsEl.parentNode || bar.nextElementSibling !== contentsEl) {
@@ -514,17 +643,18 @@
 
     const stat = Core.loopStat(channels.map(ch => ch.count));
     setBarProperty(bar, '--byte-accent', Core.paletteFor(settings.accent).accent);
-    setBarProperty(bar, '--byte-share', stat ? String(Math.round(stat.topShare * 1000) / 1000) : '0');
 
     // Writing the bar re-triggers our own MutationObserver. Skip no-op writes or
     // it rebuilds every tick and keeps resetting YouTube's hover previews.
     const html = Core.buildInsightHTML(channels, stat);
     if (html !== insightKey) {
-      const active = document.activeElement;
-      const pillFocused = !!active && bar.contains(active) && active.matches('.byte-ib-more');
+      const refocus = focusedToggle(bar);
       insightKey = html;
+      tipTarget = null; // the tooltip goes with the old markup
       bar.innerHTML = html;
-      if (pillFocused) bar.querySelector('.byte-ib-more')?.focus({ preventScroll: true });
+      // Strip slices are sized by videos, through CSSOM (no inline style=).
+      bar.querySelectorAll('[data-byte-grow]').forEach(el => el.style.setProperty('flex-grow', el.getAttribute('data-byte-grow')));
+      if (refocus) bar.querySelector(refocus)?.focus({ preventScroll: true });
     }
     syncExpanded(bar);
   }
@@ -1170,14 +1300,15 @@
     if (state !== target) commitState(target);
   }
 
-  // Channel bar panel: unfold expands it, fold collapses it and then hides it.
-  // The pill flips at once; barBusy holds re-renders while the panel moves.
-  function unfoldInsight(bar) {
+  // Channel bar folds (part: 'rest', the panel; 'ones', the one-video names):
+  // unfold expands one, fold collapses it and then hides it. The toggle flips
+  // at once; barBusy holds re-renders while the fold moves.
+  function unfoldInsight(bar, part = 'rest') {
     settleMotion();
-    insightExpanded = true;
+    setOpen(part, true);
     syncExpanded(bar);
     try {
-      const panel = bar.querySelector('.byte-ib-rest');
+      const panel = bar.querySelector(BAR_PARTS[part].panel);
       if (!panel || !canAnimate()) return;
       const m = startMotion(null);
       m.bar = true;
@@ -1188,16 +1319,16 @@
     }
   }
 
-  function foldInsight(bar) {
-    const panel = bar.querySelector('.byte-ib-rest');
+  function foldInsight(bar, part = 'rest') {
+    const panel = bar.querySelector(BAR_PARTS[part].panel);
     let box = null;
     // Measured before settling: a fold during the unfold starts at the height seen.
     try { if (panel && canAnimate()) box = measureBox(panel); } catch (_) {}
     settleMotion();
-    insightExpanded = false;
+    setOpen(part, false);
     try {
       if (!box) { syncExpanded(bar); return; }
-      syncPill(bar);
+      syncToggles(bar);
       const m = startMotion(() => syncExpanded(bar));
       m.bar = true;
       play(m, panel, Core.collapseKeyframes(box), M.FOLD_MS, 'forwards');
@@ -1242,6 +1373,7 @@
     const bar = document.getElementById(INSIGHT_BAR_ID);
     if (bar) bar.remove();
     insightKey = '';
+    tipTarget = null;
   }
 
   let startChecked = false; // the redirect is decided once, on the page's first read
@@ -1302,6 +1434,7 @@
   // A new page starts with the channel bar folded.
   document.addEventListener('yt-navigate-finish', () => {
     navigating = false;
+    onesExpanded = false;
     insightExpanded = false;
     applyAll('navigate');
   });

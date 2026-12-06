@@ -167,3 +167,109 @@ test('no rich grid: the tick never walks the channels', async ({ page }) => {
   await expect(page.locator('#byte-insight')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// ── Channel bar v2 ──────────────────────────────────────
+
+// A card with an optional channel picture, as YouTube nests it.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+async function openBar(page, cards) {
+  await page.route('https://yt3.ggpht.com/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+  const errors = await open(page);
+  await page.evaluate(html => document.querySelector('ytd-page-manager').append(window.__page('home', html)), cards);
+  await expect(page.locator('#byte-insight .byte-ib-summary')).toBeVisible();
+  return errors;
+}
+const card = (ch, pic = '') => `<ytd-rich-item-renderer><yt-avatar-shape>${pic ? `<img src="https://yt3.ggpht.com/${pic}">` : '<img>'}</yt-avatar-shape><a href="/@${ch}">${ch}</a></ytd-rich-item-renderer>`;
+// Varied: alpha and beta together are under half of the 11 videos.
+const ONES = ['gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta'];
+const FEED = [card('alpha', 'a.png'), card('alpha'), card('alpha'), card('beta'), card('beta'), ...ONES.map(ch => card(ch))].join('');
+
+test('channel bar: the row is one button; it unfolds the ranked list, and the one-video count unfolds the names', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  const toggle = bar.locator('.byte-ib-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAttribute('aria-label', '8 channels, 11 videos. Most from alpha, 3 videos.');
+  expect((await toggle.boundingBox()).height).toBeLessThanOrEqual(30);
+  await expect(bar.locator('.byte-ib-toggle .byte-av')).toHaveCount(0);
+  // Slices are sized by videos through CSSOM: 3, 2, then the six one-video channels.
+  expect(await bar.locator('.byte-seg').evaluateAll(els => els.map(el => getComputedStyle(el).flexGrow))).toEqual(['3', '2', '6']);
+  await expect(page.locator('#byte-insight-rest')).toBeHidden();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#byte-insight-rest')).toBeVisible();
+  await expect(bar.locator('.byte-rk')).toHaveCount(2);
+  await expect(bar.locator('.byte-rk').first().locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/a.png');
+  await expect(bar.locator('.byte-rk').nth(1).locator('.byte-av-mono')).toHaveText('BE');
+
+  const ones = bar.locator('.byte-ib-ones-btn');
+  await expect(ones).toHaveText(/\+6 channels with one video each/);
+  await expect(page.locator('#byte-insight-ones')).toBeHidden();
+  await ones.click();
+  await expect(ones).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#byte-insight-ones')).toBeVisible();
+  await expect(page.locator('#byte-insight-ones a')).toHaveText(ONES);
+  await ones.click();
+  await expect(ones).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#byte-insight-ones')).toBeHidden();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#byte-insight-rest')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: pictures are remembered once seen and fill in new ones as they load', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  await bar.locator('.byte-ib-toggle').click();
+  await expect(bar.locator('.byte-rk').first().locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/a.png');
+  // YouTube re-renders the feed: alpha's card has no picture now, beta's has one.
+  await page.evaluate(html => { document.querySelector('#contents').innerHTML = html; },
+    [card('alpha'), card('alpha'), card('alpha'), card('beta', 'b.png'), card('beta'), ...ONES.map(ch => card(ch))].join(''));
+  await expect(bar.locator('.byte-rk').nth(1).locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/b.png');
+  await expect(bar.locator('.byte-rk').first().locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/a.png');
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: one tooltip, inside the bar, only while hovering', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  const tip = bar.locator(':scope > .byte-tip');
+  await expect(tip).toHaveCount(0);
+  await bar.locator('.byte-seg').first().hover();
+  await expect(tip).toHaveText('alpha · 3 videos');
+  await bar.locator('.byte-nm').hover();
+  await expect(tip).toHaveText('alpha · 3 videos');
+  await expect(tip).toHaveCount(1);
+  // The rightmost slice: the tooltip is clamped to the bar's right edge.
+  await bar.locator('.byte-seg').last().hover();
+  await expect(tip).toHaveText('6 channels · one video each');
+  const [b, t] = [await bar.boundingBox(), await tip.boundingBox()];
+  expect(t.x).toBeGreaterThanOrEqual(b.x);
+  expect(t.x + t.width).toBeLessThanOrEqual(b.x + b.width);
+  await page.mouse.move(2, 400);
+  await expect(tip).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: keyboard focus on the toggle survives a re-render; a mouse click does not pull focus back', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const toggle = page.locator('#byte-insight .byte-ib-toggle');
+  const addCard = ch => page.evaluate(html => document.querySelector('#contents').insertAdjacentHTML('beforeend', html), card(ch));
+  await page.keyboard.press('Tab');
+  await expect(toggle).toBeFocused();
+  await addCard('iota');
+  await expect(page.locator('#byte-insight .byte-ib-summary')).toContainText('9 channels');
+  await expect(toggle).toBeFocused();
+
+  await page.mouse.click(2, 400); // blur
+  await expect(toggle).not.toBeFocused();
+  await toggle.click(); // a mouse click focuses the button, but not :focus-visible
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await addCard('kappa');
+  await expect(page.locator('#byte-insight .byte-ib-summary')).toContainText('10 channels');
+  await expect(toggle).not.toBeFocused();
+  expect(errors).toEqual([]);
+});

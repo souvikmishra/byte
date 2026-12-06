@@ -40,7 +40,7 @@ async function shoot(theme) {
     await page.mouse.move(5, 5);
     await page.waitForTimeout(600);
     await bar.screenshot({ path: path.join(OUT, `bar-${theme}-collapsed.png`) });
-    await bar.locator('.byte-ib-more').click();
+    await bar.locator('.byte-ib-toggle').click();
     await page.locator('#byte-insight-rest').waitFor({ state: 'visible' });
     await page.mouse.move(5, 5);
     await page.waitForTimeout(600); // let the unfold settle

@@ -63,7 +63,7 @@ test.describe('Page motion', () => {
     await yt.gotoYouTube(page, yt.CHANNEL_GRID_PAGE);
     const bar = page.locator('#byte-insight');
     await expect(bar.locator('.byte-ib-summary')).toBeVisible({ timeout: 30_000 });
-    const more = bar.locator('.byte-ib-more');
+    const more = bar.locator('.byte-ib-toggle');
     const rest = page.locator('#byte-insight-rest');
 
     expect(await yt.maxMotionDuring(page, () => more.click()), 'unfold animates').toBeGreaterThan(0);

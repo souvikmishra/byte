@@ -195,3 +195,63 @@ test('channel bar: keyboard focus on the toggle survives a re-render; a mouse cl
   await expect(toggle).not.toBeFocused();
   expect(errors).toEqual([]);
 });
+
+test('channel bar: moving between tooltip targets rewrites only the text (no childList writes)', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  const tip = bar.locator(':scope > .byte-tip');
+  await bar.locator('.byte-seg').first().hover();
+  await expect(tip).toHaveText('alpha · 3 videos');
+  await page.evaluate(() => {
+    window.__tipWrites = 0;
+    new MutationObserver(rs => { window.__tipWrites += rs.length; })
+      .observe(document.getElementById('byte-insight'), { childList: true, subtree: true });
+  });
+  await bar.locator('.byte-seg').nth(1).hover();
+  await expect(tip).toHaveText('beta · 2 videos');
+  await bar.locator('.byte-seg').last().hover();
+  await expect(tip).toHaveText('6 channels · one video each');
+  expect(await page.evaluate(() => window.__tipWrites)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: keyboard focus on a ranked or one-video link survives a re-render', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  const addCard = ch => page.evaluate(html => document.querySelector('#contents').insertAdjacentHTML('beforeend', html), card(ch));
+  await bar.locator('.byte-ib-toggle').click();
+  await bar.locator('.byte-ib-ones-btn').click();
+  await expect(page.locator('#byte-insight-ones')).toBeVisible();
+  await page.keyboard.press('Tab'); // from the one-video toggle to the first name
+  const gamma = bar.locator('#byte-insight-ones a[href="/@gamma"]');
+  await expect(gamma).toBeFocused();
+  await addCard('iota');
+  await expect(bar.locator('.byte-ib-summary')).toContainText('9 channels');
+  await expect(gamma).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab'); // back past the toggle to beta's row
+  const beta = bar.locator('.byte-rk[href="/@beta"]');
+  await expect(beta).toBeFocused();
+  await addCard('kappa');
+  await expect(bar.locator('.byte-ib-summary')).toContainText('10 channels');
+  await expect(beta).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: folding the panel also folds the one-video names', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  const toggle = bar.locator('.byte-ib-toggle');
+  const ones = bar.locator('.byte-ib-ones-btn');
+  await toggle.click();
+  await ones.click();
+  await expect(page.locator('#byte-insight-ones')).toBeVisible();
+  await toggle.click();
+  await expect(page.locator('#byte-insight-rest')).toBeHidden();
+  await toggle.click();
+  await expect(page.locator('#byte-insight-rest')).toBeVisible();
+  await expect(ones).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#byte-insight-ones')).toBeHidden();
+  expect(errors).toEqual([]);
+});

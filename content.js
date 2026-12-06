@@ -567,9 +567,12 @@
       tip = document.createElement('div');
       tip.className = 'byte-tip';
       tip.setAttribute('aria-hidden', 'true');
+      tip.appendChild(document.createTextNode(''));
       bar.appendChild(tip);
     }
-    if (tip.textContent !== text) tip.textContent = text;
+    // Through its one text node: a characterData write, which the observer
+    // (childList only) never sees.
+    if (tip.firstChild.data !== text) tip.firstChild.data = text;
     tipTarget = target;
     const { x, y } = Core.tipPosition(bar.getBoundingClientRect(), target.getBoundingClientRect(), { width: tip.offsetWidth });
     tip.style.setProperty('transform', `translate(${x}px, ${y}px)`);
@@ -603,17 +606,23 @@
     bar.addEventListener('focusout', () => { if (tipTarget) hideTip(bar); });
   }
 
-  // The bar's toggle that has keyboard focus (:focus-visible), as a selector.
-  function focusedToggle(bar) {
+  // Links in the panel that keep keyboard focus across a re-render, by href.
+  const BAR_LINKS = Object.freeze(['.byte-rk', '.byte-ib-ones-cols a']);
+
+  // The bar's toggle or panel link that has keyboard focus (:focus-visible),
+  // as a selector that finds it again in the new markup.
+  function focusedControl(bar) {
     const active = document.activeElement;
     if (!active || !bar.contains(active)) return null;
     try {
       if (!active.matches(':focus-visible')) return null;
+      for (const part of Object.keys(BAR_PARTS)) {
+        if (active.matches(BAR_PARTS[part].toggle)) return BAR_PARTS[part].toggle;
+      }
+      const href = active.getAttribute('href');
+      const link = href && BAR_LINKS.find(sel => active.matches(sel));
+      return link ? `${link}[href="${CSS.escape(href)}"]` : null;
     } catch (_) { return null; }
-    for (const part of Object.keys(BAR_PARTS)) {
-      if (active.matches(BAR_PARTS[part].toggle)) return BAR_PARTS[part].toggle;
-    }
-    return null;
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
@@ -648,7 +657,7 @@
     // it rebuilds every tick and keeps resetting YouTube's hover previews.
     const html = Core.buildInsightHTML(channels, stat);
     if (html !== insightKey) {
-      const refocus = focusedToggle(bar);
+      const refocus = focusedControl(bar);
       insightKey = html;
       tipTarget = null; // the tooltip goes with the old markup
       bar.innerHTML = html;
@@ -1326,6 +1335,7 @@
     try { if (panel && canAnimate()) box = measureBox(panel); } catch (_) {}
     settleMotion();
     setOpen(part, false);
+    if (part === 'rest') setOpen('ones', false); // it opens again folded
     try {
       if (!box) { syncExpanded(bar); return; }
       syncToggles(bar);

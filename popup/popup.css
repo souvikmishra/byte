@@ -469,6 +469,18 @@ label.row { cursor: pointer; }
   font-weight: 500;
 }
 
+/* Popup 2 (round 3): "Paused on this page" under a row whose feature stepped
+   back on this page. The row grows by 8px; nothing else moves. */
+.row.two { padding-top: 6px; padding-bottom: 6px; }
+.label .note {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+.label .note[hidden] { display: none; }
+
 /* Switch: the real checkbox sits invisibly on top of the drawn track, so it
    keeps native focus, keyboard and click behaviour. */
 .switch {

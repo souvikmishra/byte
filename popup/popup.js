@@ -72,8 +72,15 @@
     return node;
   }
 
+  // Popup 2 (round 3): a muted line under a row whose feature stepped back on
+  // this page. The switch keeps the setting; only this page changed. Kept out
+  // of the label's name; while shown, it is the control's description.
+  const rowNotes = {};
+
   function buildRow(f) {
-    const label = el('span', { className: 'label', id: `label-${f.id}`, textContent: f.label });
+    const note = el('span', { className: 'note', id: `note-${f.id}`, textContent: 'Paused on this page', 'aria-hidden': 'true', hidden: true });
+    rowNotes[f.id] = note;
+    const label = el('span', { className: 'label', id: `label-${f.id}` }, [f.label, note]);
     if (f.id === 'grid') {
       gridDec = el('button', { type: 'button', id: 'grid-dec', textContent: '−', 'aria-label': 'Fewer videos per row' });
       gridCount = el('span', { id: 'grid-count', 'aria-live': 'polite' });
@@ -196,6 +203,8 @@
   const summaryEl = $('summary');
   const compareBtn = $('compare');
   const whereEl = $('where');
+  const suggestEl = $('suggest');
+  const suggestLabel = $('suggest-label');
   const wireframe = globalThis.ByteWireframe.create($('wf'));
   const captions = Object.fromEntries(Core.FEATURES.map(f => [f.id, f.caption]));
 
@@ -258,12 +267,47 @@
     if (c.stat) drawBars(c.stat, status.channelCounts);
     whereEl.textContent = c.where;
     whereEl.hidden = !c.where;
+    renderHealth();
 
     compareBtn.disabled = !port || settings.paused;
     if (holding && compareBtn.disabled) endCompare();
     if (settings.paused && hovered) hoverRow(null); // rows are inert while paused
     // A setting changed under the hovered row: show the preview with it.
     if (hovered && !holding && stateKey() !== previewKey) showPreview();
+  }
+
+  // The page's health failures for features still on here (the setting may
+  // have changed since GET_STATUS answered).
+  function failures() {
+    if (status.kind !== 'page' || settings.paused || !Array.isArray(status.health)) return [];
+    const eff = Core.effectiveState(settings);
+    return status.health.filter(h => h && Core.HEALTH_CHECKS[h.feature]?.on(eff));
+  }
+
+  const SUGGEST_URL = suggestEl.getAttribute('href');
+
+  function extensionVersion() {
+    try { return chrome.runtime.getManifest().version; } catch (_) { return ''; }
+  }
+
+  // Popup 2's row line, and popup 3's footer link while anything failed.
+  function renderHealth() {
+    const failed = failures();
+    for (const [id, note] of Object.entries(rowNotes)) {
+      const on = failed.some(h => h.feature === id);
+      const row = note.closest('.row');
+      note.hidden = !on;
+      row.classList.toggle('two', on);
+      // A hidden element named by aria-describedby is still read: only while shown.
+      const control = row.querySelector('[role="switch"], [role="group"]');
+      if (on) control.setAttribute('aria-describedby', note.id);
+      else control.removeAttribute('aria-describedby');
+    }
+    const first = failed[0];
+    suggestLabel.textContent = first ? 'Report a problem on this page' : 'Suggest a feature';
+    suggestEl.href = first
+      ? Core.reportURL({ ...first, page: status.page, version: extensionVersion(), browser: Core.browserFamily(navigator.userAgent) })
+      : SUGGEST_URL;
   }
 
   function showPreview() {
@@ -378,6 +422,7 @@
           channelCounts: Array.isArray(res.channelCounts) ? res.channelCounts : [],
           hidden: res.hidden || {},
           channel: res.channel || null,
+          health: Array.isArray(res.health) ? res.health : [],
         });
     });
   }
@@ -433,6 +478,15 @@
       });
     });
   }
+
+  // The tab reports a health change while the popup is open (content.js
+  // sends it to background.js; extension pages hear it too).
+  chrome?.runtime?.onMessage?.addListener((msg, sender) => {
+    if (!msg || msg.type !== 'HEALTH' || status.kind !== 'page') return;
+    if (!sender || !sender.tab || sender.tab.id !== targetTabId) return;
+    status = { ...status, health: Array.isArray(msg.health) ? msg.health : [] };
+    renderHealth();
+  });
 
   // ── Load ──────────────────────────────────────────────
 

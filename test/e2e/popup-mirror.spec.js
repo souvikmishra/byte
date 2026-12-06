@@ -17,7 +17,11 @@ function installChrome(arg) {
   window.__getStatusCalls = 0;
   window.__storageChanged = changes => changed.forEach(fn => fn(changes, 'local'));
   window.chrome = {
-    runtime: { lastError: undefined },
+    runtime: {
+      lastError: undefined,
+      getManifest: () => ({ version: '1.3.0' }),
+      onMessage: { addListener(fn) { window.__runtimeMessage = fn; } },
+    },
     storage: {
       local: { get(keys, cb) { cb({ ...data }); }, set(values, cb) { if (cb) cb(); } },
       onChanged: { addListener(fn) { changed.push(fn); } },
@@ -173,4 +177,70 @@ test('a failed refresh never hides a first answer that is still on its way', asy
   await page.locator('#grid-inc').click(); // refresh after 500ms fails; the first answer lands at 1.5s
   await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
   expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
+});
+
+// ── Health (round 3): Popup 2's row line and Popup 3's footer link ──
+
+const note = (page, id) => page.locator(`#note-${id}`);
+const suggest = page => page.locator('#suggest');
+const HEADERS_FAILED = [{ feature: 'subHeaders', check: 'header-placed' }];
+
+test('a feature that stepped back: its row says “Paused on this page”, the switch stays on, the footer reports', async ({ page }) => {
+  await open(page, { page: 'subscriptions', channelCounts: LOOP, health: HEADERS_FAILED });
+  await expect(note(page, 'subHeaders')).toBeVisible();
+  await expect(note(page, 'subHeaders')).toHaveText('Paused on this page');
+  await expect(page.locator('.row[data-feature="subHeaders"]')).toHaveClass(/\btwo\b/);
+  await expect(page.locator('#toggle-subHeaders')).toBeChecked();
+  await expect(page.locator('#toggle-subHeaders')).toHaveAttribute('aria-describedby', 'note-subHeaders');
+  // The label's name stays the feature's name; the line is its description.
+  await expect(page.getByRole('switch', { name: 'Subscriptions headers', exact: true })).toBeVisible();
+  for (const id of ['startSubs', 'shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']) await expect(note(page, id)).toBeHidden();
+  await expect(suggest(page)).toHaveText('Report a problem on this page');
+  const href = await suggest(page).getAttribute('href');
+  const u = new URL(href);
+  expect(`${u.origin}${u.pathname}`).toBe('https://github.com/souvikmishra/byte/issues/new');
+  for (const part of ['(subHeaders)', 'header-placed', 'Page: subscriptions', 'BYTE version: 1.3.0']) expect(u.searchParams.get('body')).toContain(part);
+  expect(decodeURIComponent(href)).not.toMatch(/youtube\.com/);
+  await expect(suggest(page)).toHaveAttribute('rel', 'noopener noreferrer');
+  // The mirror stays (popup 2 changes one row, not the window).
+  await expect(headline(page)).toHaveText('4 channels');
+});
+
+test('healthy: no line anywhere, and the footer suggests a feature', async ({ page }) => {
+  await open(page, { page: 'subscriptions', channelCounts: LOOP, health: [] });
+  await expect(headline(page)).toHaveText('4 channels');
+  await expect(page.locator('.note:visible')).toHaveCount(0);
+  await expect(page.locator('.row.two')).toHaveCount(0);
+  await expect(page.locator('#toggle-subHeaders')).not.toHaveAttribute('aria-describedby', /./);
+  await expect(suggest(page)).toHaveText('Suggest a feature');
+  await expect(suggest(page)).toHaveAttribute('href', 'https://github.com/souvikmishra/byte/issues/new');
+});
+
+test('switching the paused feature off clears its line and the footer link', async ({ page }) => {
+  await open(page, { page: 'subscriptions', channelCounts: LOOP, health: HEADERS_FAILED });
+  await expect(note(page, 'subHeaders')).toBeVisible();
+  await page.locator('#toggle-subHeaders').click();
+  await expect(note(page, 'subHeaders')).toBeHidden();
+  await expect(suggest(page)).toHaveText('Suggest a feature');
+});
+
+test('the videos-per-row row (a stepper) gets the line too; paused BYTE shows none', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP, health: [{ feature: 'grid', check: 'row-count' }] });
+  await expect(note(page, 'grid')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Videos per row' })).toHaveAttribute('aria-describedby', 'note-grid');
+  await page.locator('#pause').click();
+  await expect(note(page, 'grid')).toBeHidden();
+  await expect(suggest(page)).toHaveText('Suggest a feature');
+});
+
+test('a health change the tab reports while the popup is open shows at once (that tab only)', async ({ page }) => {
+  await open(page, { page: 'subscriptions', channelCounts: LOOP, health: [] });
+  await expect(headline(page)).toHaveText('4 channels');
+  await page.evaluate(h => window.__runtimeMessage({ type: 'HEALTH', health: h }, { tab: { id: 2 } }), HEADERS_FAILED);
+  await expect(note(page, 'subHeaders')).toBeHidden();
+  await page.evaluate(h => window.__runtimeMessage({ type: 'HEALTH', health: h }, { tab: { id: 1 } }), HEADERS_FAILED);
+  await expect(note(page, 'subHeaders')).toBeVisible();
+  await expect(suggest(page)).toHaveText('Report a problem on this page');
+  await page.evaluate(() => window.__runtimeMessage({ type: 'HEALTH', health: [] }, { tab: { id: 1 } }));
+  await expect(note(page, 'subHeaders')).toBeHidden();
 });

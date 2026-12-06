@@ -32,7 +32,7 @@ A Chrome + Firefox (MV3) extension that cleans up YouTube: it hides Shorts, sets
 - Every DOM feature declares a check in `Core.HEALTH_CHECKS` (page kinds, `decide`, `fallback`, row note). Checks only read the page.
 - They are skipped while navigating, during motion, and in hidden tabs. A failure must hold `Core.HEALTH.CONFIRM_MS` before it counts.
 - A confirmed failure falls back to YouTube's layout for that page visit only (`pageHealth` masks the state through `Core.applyHealth`; the stored setting is untouched). A fallback must never reveal hidden content: Shorts failing keeps hiding. It is then surfaced: the on-page notice, the per-tab outline icon (`background.js` + `lib/mark.js`), the popup row subtitle, and the footer "Report a problem" link. Report URLs carry only feature, check, page kind, version and browser family (`Core.reportURL`): no URLs, ids, names or titles.
-- New DOM feature: add its entry to `HEALTH_CHECKS` (+ `HEALTH_MEASURES` in `content.js`, notice copy in `NOTICE_COPY`), and an offline spec in `health-offline`.
+- New DOM feature: add its entry to `HEALTH_CHECKS` (+ `HEALTH_MEASURES` in `content.js`, notice copy in `Core.NOTICE_COPY`), and an offline spec in `health-offline`.
 - Debug flag for manual checks: on youtube.com run `localStorage.setItem('byte-debug-break', 'subHeaders')` (or a comma list, e.g. `grid,shorts`) and reload; those checks then fail without measuring, so you see the notice, the grey icon on that tab only, "Paused on this page" and the footer link. `localStorage.removeItem('byte-debug-break')` and reload to return to normal.
 
 ## Settings added in round 3

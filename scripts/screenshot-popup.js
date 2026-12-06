@@ -72,6 +72,7 @@ const SHOTS = [
   ['theme-light-on-dark-system', { scheme: 'dark', data: { byte_theme: 'light' } }],
   ['subs-mirror', { status: { page: 'subscriptions', channelCounts: SAMPLE_COUNTS } }],
   ['channel-share', { status: { page: 'channel', channel: '/@kurzgesagt' }, data: { byte_feed_memory: FEED_MEMORY } }],
+  ['broken-subheaders', { url: 'https://www.youtube.com/feed/subscriptions', status: { page: 'subscriptions', channelCounts: SAMPLE_COUNTS, health: [{ feature: 'subHeaders', check: 'header-placed' }] } }],
   ['watch-hint', { status: { page: 'watch' } }],
   ['page-receipt', { status: { page: 'search', hidden: { shorts: 14, promos: 2 } } }],
   ['fallback-outside-youtube', { url: 'https://example.com/' }],

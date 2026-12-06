@@ -221,3 +221,154 @@ test('content.js passes applyAll a string trigger, never an Event', () => {
   const calls = [...src.matchAll(/\bapplyAll\(([^)]*)\)/g)].map(m => m[1]).filter(a => !a.startsWith('trigger ='));
   for (const a of calls) assert.match(a, /^('[a-z]+'|trigger)$/, `applyAll(${a}) must pass a string trigger`);
 });
+
+// Icon 2 (round 3): content.js reports its page health; background.js draws the
+// outline tile on that tab only, and the accent tile again once it's healthy.
+function runBackground({ accent = 'cobalt', session = true, saved = {} } = {}) {
+  const calls = [];
+  const titles = [];
+  const listeners = {};
+  const sessionData = { ...saved };
+  class FakeImageData { constructor(data, w, h) { this.data = data; this.width = w; this.height = h; } }
+  const chrome = {
+    runtime: {
+      onInstalled: { addListener() {} },
+      onStartup: { addListener() {} },
+      onMessage: { addListener: fn => { listeners.message = fn; } },
+    },
+    storage: {
+      local: { get: async () => ({ byte_accent: accent }), set() {} },
+      onChanged: { addListener: fn => { listeners.changed = fn; } },
+      ...(session ? { session: { get: async () => ({ ...sessionData }), set: async v => { Object.assign(sessionData, v); } } } : {}),
+    },
+    action: { setIcon: async arg => { calls.push(arg); }, setTitle: async arg => { titles.push(arg); } },
+    tabs: {
+      onUpdated: { addListener: fn => { listeners.updated = fn; } },
+      onRemoved: { addListener: fn => { listeners.removed = fn; } },
+    },
+  };
+  const ctx = vm.createContext({ chrome, ImageData: FakeImageData, console });
+  ctx.globalThis = ctx;
+  for (const f of ['lib/core.js', 'lib/mark.js', 'background.js']) vm.runInContext(read(f), ctx, { filename: f });
+  const settle = () => new Promise(r => setTimeout(r, 5));
+  return { calls, titles, listeners, settle, session: () => sessionData };
+}
+const firstLit = d => { let i = 0; while (i < d.length && d[i + 3] === 0) i += 4; return [d[i], d[i + 1], d[i + 2]]; };
+const HEALTH_MSG = { type: 'HEALTH', health: [{ feature: 'subHeaders', check: 'header-placed' }] };
+
+test('a HEALTH failure draws the outline tile on that tab only, and names it in the tooltip', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.calls.length = 0;
+  assert.equal(typeof bg.listeners.message, 'function', 'background.js listens for messages');
+  const ret = bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  assert.notEqual(ret, true, 'no async response held open');
+  await bg.settle();
+  assert.equal(bg.calls.length, 1);
+  const { tabId, imageData } = bg.calls[0];
+  assert.equal(tabId, 7);
+  assert.deepEqual(Object.keys(imageData), ['16', '32']);
+  for (const px of [16, 32]) {
+    assert.equal(imageData[px].width, px);
+    assert.deepEqual([...imageData[px].data], [...Mark.markOutlinePixels(px, Mark.OUTLINE_HEX)]);
+  }
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Subscriptions headers paused on this page' });
+});
+
+test('healthy again: the accent tile comes back on that tab', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  assert.equal(bg.calls.length, 1);
+  assert.equal(bg.calls[0].tabId, 7);
+  assert.deepEqual(firstLit(bg.calls[0].imageData[16].data), [61, 90, 254]);
+  assert.deepEqual([...bg.calls[0].imageData[32].data], [...Mark.markPixels(32, '#3D5AFE')]);
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE' });
+});
+
+test('a tab that starts loading gets the accent tile back; other tabs and messages are left alone', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.updated(8, { status: 'loading' });
+  bg.listeners.updated(7, { title: 'x' });
+  bg.listeners.message({ type: 'GET_STATUS' }, { tab: { id: 7 } }, () => {});
+  bg.listeners.message(HEALTH_MSG, {}, () => {}); // not from a tab
+  await bg.settle();
+  assert.equal(bg.calls.length, 0);
+  bg.listeners.updated(7, { status: 'loading' });
+  await bg.settle();
+  assert.equal(bg.calls.length, 1);
+  assert.equal(bg.calls[0].tabId, 7);
+  assert.deepEqual(firstLit(bg.calls[0].imageData[16].data), [61, 90, 254]);
+});
+
+test('a new accent re-tints the tabs BYTE gave their own tile, but not an outline one', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 9 } }, () => {});
+  await bg.settle();
+  bg.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 9 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.changed({ byte_accent: {} }, 'local');
+  await bg.settle();
+  const tabIds = bg.calls.map(c => c.tabId);
+  assert.deepEqual(tabIds.sort(), [9, undefined].sort(), 'the global icon and tab 9 only');
+  // Closed tabs are forgotten.
+  bg.listeners.removed(9);
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.changed({ byte_accent: {} }, 'local');
+  await bg.settle();
+  assert.deepEqual(bg.calls.map(c => c.tabId), [undefined]);
+});
+
+test('the tabs with their own tile survive a worker restart (storage.session)', async () => {
+  const first = runBackground();
+  await first.settle();
+  first.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  first.listeners.message(HEALTH_MSG, { tab: { id: 9 } }, () => {});
+  await first.settle();
+  first.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 9 } }, () => {});
+  await first.settle();
+  const saved = JSON.parse(JSON.stringify(first.session()));
+  assert.deepEqual(saved, { byte_tab_icons: { 7: 'outline', 9: 'accent' } });
+  // A new worker: tab 9 still follows the accent, tab 7 still restores on load.
+  const next = runBackground({ saved });
+  await next.settle();
+  next.calls.length = 0;
+  next.listeners.changed({ byte_accent: {} }, 'local');
+  await next.settle();
+  assert.deepEqual(next.calls.map(c => c.tabId).sort(), [9, undefined].sort());
+  next.calls.length = 0;
+  next.listeners.updated(7, { status: 'loading' });
+  await next.settle();
+  assert.deepEqual(next.calls.map(c => c.tabId), [7]);
+  // Works without storage.session too (older browsers).
+  const bare = runBackground({ session: false });
+  await bare.settle();
+  bare.calls.length = 0;
+  bare.listeners.message(HEALTH_MSG, { tab: { id: 3 } }, () => {});
+  await bare.settle();
+  assert.equal(bare.calls.length, 1);
+});
+
+test('icon work runs in order: a failure right after "healthy" ends on the outline', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.calls.length = 0;
+  // "healthy" needs an extra storage read (the accent); the failure must still land last.
+  bg.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 7 } }, () => {});
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  assert.equal(bg.calls.length, 2);
+  assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
+});

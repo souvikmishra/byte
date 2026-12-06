@@ -72,7 +72,7 @@ One button row that unfolds, and never grows past one line: "N channels · M vid
 
 ## Subscriptions headers
 
-On the Subscriptions feed BYTE marks YouTube's own picks shelf ("Most relevant · picked by YouTube", using whatever title the shelf has) and where your newest videos start ("Latest · newest first"), with plain section headers (`byte_sub_headers`, on by default; the popup row is "Subscriptions headers"). It is additive: the picks shelf gets `data-byte-headers`; BYTE's header sits inside the shelf's own header row, right before YouTube's title (not above the shelf, so YouTube's buttons and "Show more" stay where they are), and "Latest" is a full-width row before the first newer video (`.byte-sub-lower`). YouTube's own shelf title is hidden by CSS only while the attribute is there. Turning the setting off removes BYTE's nodes and the attribute and leaves everything else as it was. Placement (`findSubPlacement`) only trusts the first shelf in the feed with no video before it; if it can't find one it does nothing. If YouTube keeps dropping BYTE's nodes, BYTE stops after 20 re-insertions (`Core.SUB_HEADERS_MAX_REINSERTS`) and leaves YouTube's header alone until the next page visit.
+On the Subscriptions feed BYTE marks YouTube's own picks shelf ("Most relevant · picked by YouTube", using whatever title the shelf has) and where your newest videos start ("Latest · newest first"), with plain section headers (`byte_sub_headers`, on by default; the popup row is "Subscriptions headers"). It is additive: the picks shelf gets `data-byte-headers`; BYTE's header sits inside the shelf's own header row, right before YouTube's title (not above the shelf, so YouTube's buttons and "Show more" stay where they are), and "Latest" is a full-width row before the first newer video (`.byte-sub-lower`). YouTube's own shelf title is hidden by CSS only while the attribute is there. Turning the setting off removes BYTE's nodes and the attribute and leaves everything else as it was. Placement (`findSubPlacement`) only trusts the first shown shelf in the feed with no shown video before it (rows that aren't laid out, such as Short cards BYTE hides, don't count); if it can't find one it does nothing. If YouTube keeps dropping BYTE's nodes, BYTE stops after 20 re-insertions (`Core.SUB_HEADERS_MAX_REINSERTS`) and leaves YouTube's header alone until the next page visit.
 
 ## When YouTube changes
 
@@ -80,7 +80,7 @@ YouTube changes its page without notice, so each DOM feature declares a health c
 
 | Feature | Check | Runs on | Fails when | Falls back to |
 |---|---|---|---|---|
-| Subscriptions headers | `header-placed` | Subscriptions | a picks shelf is first in the feed (no video before it, shown or hidden) but BYTE's header isn't in its header row and visible | headers off for this page |
+| Subscriptions headers | `header-placed` | Subscriptions | a shown picks shelf is at the top of the feed (at most one row of shown videos before it; hidden rows don't count) but BYTE's header isn't in its header row and visible | headers off for this page |
 | Videos per row | `row-count` | Home, Subscriptions | the grid doesn't show the columns asked for | YouTube's own grid |
 | Hide Shorts | `shorts-visible` | Home, Subscriptions, search | Shorts links are still visible after the CSS has been in | **keeps hiding** what it can; never reveals |
 | Channel bar | `grid-found` | Home, Subscriptions | the page has video cards but the bar found no grid | bar off for this page |

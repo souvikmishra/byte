@@ -692,14 +692,21 @@
   let subInserts = 0;
   let subGaveUp = false;
 
+  // A grid row that takes part in the layout. Hidden ones (BYTE's Hide Shorts
+  // hides Short cards; YouTube hides some shelves) and not-yet-rendered ones
+  // are passed over by placement and by the health check alike.
+  const laidOut = el => el.offsetHeight > 0;
+
   // Where the headers go on the active page, or null when the page isn't the
-  // shape BYTE expects: the first picks section among the grid's rows, with
-  // no video before it and one after it, and a titled heading in its header.
+  // shape BYTE expects: the first laid-out picks section among the grid's
+  // rows, with no laid-out video before it and one after it, and a titled
+  // heading in its header.
   function findSubPlacement() {
     const contents = activePage().querySelector(SUB.contents);
     if (!contents) return null;
     let section = null;
     for (const el of contents.children) {
+      if (!laidOut(el)) continue;
       if (el.matches(SUB.item)) return null; // a video before any shelf: not today's layout
       if (el.matches(SUB.section)) { section = el; break; }
     }
@@ -820,17 +827,20 @@
 
   // Measurements for Core.HEALTH_CHECKS[feature].decide. Reads only; bounded.
   const HEALTH_MEASURES = {
-    // A picks shelf at the top of the feed, and BYTE's header right above its
-    // title, visible. No shelf there (none today, signed out, or one after a
-    // card) says nothing: like findSubPlacement, any card before the shelf,
-    // shown or hidden, means BYTE places nothing on purpose.
+    // A picks shelf at the top of the feed (no more than a row of laid-out
+    // cards before it), and BYTE's header right above its title, visible. No
+    // shelf there (none today, signed out, or another shelf further down)
+    // says nothing. Rows that aren't laid out are passed over, as in
+    // findSubPlacement; a shown card before the shelf is a real failure.
     subHeaders() {
       const contents = activePage().querySelector(SUB.contents);
       let shelf = false;
       if (contents) {
+        const row = state.gridColumns || Core.HEALTH.SHELF_MAX_ITEMS;
+        let items = 0;
         for (const el of contents.children) {
-          if (el.matches(SUB.item)) break; // a card first: placement gives up on purpose
-          if (!(el.offsetHeight > 0)) continue; // a section not laid out: hidden, or not rendered yet
+          if (!laidOut(el)) continue; // hidden, or not rendered yet
+          if (el.matches(SUB.item)) { if (++items > row) break; continue; }
           if (el.matches(SUB.section) && looksLikePicks(el)) { shelf = true; break; }
         }
       }

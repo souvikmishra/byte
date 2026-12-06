@@ -200,6 +200,23 @@ test('only the broken feature is reported: the others pass their real checks mea
   expect(errors).toEqual([]);
 });
 
+test('a real failure: the picks shelf pushed down within the first row is noticed once it holds', async ({ page }) => {
+  const errors = await open(page, SUBS, { byte_channel_bar: false });
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await page.evaluate(() => {
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    const items = grid.querySelectorAll(':scope > ytd-rich-item-renderer');
+    const section = grid.querySelector(':scope > ytd-rich-section-renderer');
+    // Two videos before the shelf: still the top of the feed (3 per row), but not where BYTE expects it.
+    for (const item of [...items].slice(0, 2)) grid.insertBefore(item, section);
+  });
+  await expect.poll(() => headersPlaced(page)).toBe(0); // fail safe at once
+  await expect(notice(page)).toBeVisible(); // told once it held
+  expect((await status(page)).health).toEqual(HEADERS_FAILED);
+  expect(errors).toEqual([]);
+});
+
 test('a real failure: the shelf’s heading is no longer an h2, so BYTE can’t place its header; noticed once it holds', async ({ page }) => {
   const errors = await open(page, SUBS, { byte_channel_bar: false });
   await addPage(page);
@@ -318,32 +335,59 @@ test('no picks shelf, a titled shelf further down the feed: no failure', async (
   expect(errors).toEqual([]);
 });
 
-// Placement gives up on purpose when any card comes before the shelf (not
-// today's layout); the check says nothing then, whether that card is shown or not.
-test('a hidden card before the shelf: BYTE places nothing, YouTube’s header is untouched, no failure', async ({ page }) => {
-  const errors = await subsPage(page, () => {
-    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
-    const card = grid.querySelector(':scope > ytd-rich-item-renderer').cloneNode(true);
-    card.style.setProperty('display', 'none');
-    grid.prepend(card);
+// Only what is laid out counts, for placement and the check alike: a card or a
+// shelf that isn't shown (BYTE's own Hide Shorts hides Short cards) is passed over.
+async function subsPageLoaded(page, build) {
+  const errors = await open(page, SUBS, { byte_channel_bar: false });
+  await page.evaluate(build => {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = build.html;
+    const browse = tpl.content.querySelector('ytd-browse');
+    new Function('browse', build.fn)(browse);
+    document.querySelector('ytd-page-manager').append(browse);
+  }, { html: FRAGMENT, fn: `(${build})(browse)` });
+  return errors;
+}
+
+test('a Short card first, hidden by BYTE’s Hide Shorts: the headers are placed, no failure', async ({ page }) => {
+  const errors = await subsPageLoaded(page, browse => {
+    const grid = browse.querySelector('ytd-rich-grid-renderer > #contents');
+    const short = document.createElement('ytd-rich-item-renderer');
+    short.id = 'byte-test-short';
+    short.innerHTML = '<a href="/shorts/s1">A Short</a>';
+    grid.prepend(short);
   });
-  expect(await headersPlaced(page)).toBe(0);
-  await expect(page.locator('ytd-rich-shelf-renderer[data-byte-headers]')).toHaveCount(0);
-  await expect(page.locator('#rich-shelf-header h2')).toBeVisible();
+  await expect(page.locator('#byte-test-short')).toBeHidden(); // BYTE's Shorts CSS, not the test
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await expect(page.locator('ytd-rich-shelf-renderer[data-byte-headers]')).toHaveCount(1);
+  await tick(page);
+  await confirmWindow(page);
+  expect(await headersPlaced(page)).toBe(2);
   await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
   expect((await status(page)).health).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('videos before the shelf within the first row: BYTE places nothing on purpose, so no failure', async ({ page }) => {
-  const errors = await subsPage(page, () => {
-    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
-    const items = grid.querySelectorAll(':scope > ytd-rich-item-renderer');
-    const section = grid.querySelector(':scope > ytd-rich-section-renderer');
-    for (const item of [...items].slice(0, 2)) grid.insertBefore(item, section);
+test('a hidden titled shelf before the shown one: both pass it over; the headers go on the shown shelf, no failure', async ({ page }) => {
+  const errors = await subsPageLoaded(page, browse => {
+    const grid = browse.querySelector('ytd-rich-grid-renderer > #contents');
+    const hidden = grid.querySelector(':scope > ytd-rich-section-renderer').cloneNode(true);
+    hidden.id = 'byte-test-hidden-shelf';
+    hidden.style.setProperty('display', 'none');
+    grid.prepend(hidden);
   });
-  expect(await headersPlaced(page)).toBe(0);
-  await expect(page.locator('#rich-shelf-header h2')).toBeVisible();
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  expect(await page.evaluate(() => {
+    const marked = document.querySelector('ytd-rich-shelf-renderer[data-byte-headers]');
+    const top = document.querySelector('.byte-sub-top');
+    return {
+      markedHidden: !!marked.closest('#byte-test-hidden-shelf'),
+      topHidden: !!top.closest('#byte-test-hidden-shelf'),
+    };
+  })).toEqual({ markedHidden: false, topHidden: false });
+  await expect(page.locator('.byte-sub-top')).toBeVisible();
+  await tick(page);
+  await confirmWindow(page);
   await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
   expect((await status(page)).health).toEqual([]);
   expect(errors).toEqual([]);

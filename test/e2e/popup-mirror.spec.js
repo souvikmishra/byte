@@ -244,3 +244,11 @@ test('a health change the tab reports while the popup is open shows at once (tha
   await page.evaluate(() => window.__runtimeMessage({ type: 'HEALTH', health: [] }, { tab: { id: 1 } }));
   await expect(note(page, 'subHeaders')).toBeHidden();
 });
+
+test('Shorts that got through: its row says so (it isn’t paused), and the footer reports', async ({ page }) => {
+  await open(page, { page: 'search', hidden: { shorts: 4, promos: 0 }, health: [{ feature: 'shorts', check: 'shorts-visible' }] });
+  await expect(note(page, 'shorts')).toBeVisible();
+  await expect(note(page, 'shorts')).toHaveText('Some got through on this page');
+  await expect(page.locator('#toggle-shorts')).toBeChecked();
+  await expect(suggest(page)).toHaveText('Report a problem on this page');
+});

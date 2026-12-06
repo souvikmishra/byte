@@ -197,11 +197,6 @@ test('fail safe: the shelf below the first new videos, or with no title, gets no
   await page.evaluate(() => { document.querySelector('#rich-shelf-header #title').textContent = ' '; });
   await expect.poll(() => placement(page)).toEqual({ top: null, lower: null, marked: false, count: 0 });
   await expect(page.locator('#rich-shelf-header h2')).not.toHaveCSS('display', 'none'); // blank, so no size
-  // A shelf BYTE can't place, for longer than a render step, is a failed health
-  // check (Task 3): a notice says so; once dismissed, the page is YouTube's.
-  await expect(page.locator('[data-byte-notice="subHeaders"]')).toBeVisible();
-  await page.locator('[data-byte-notice="subHeaders"] .byte-nx').click();
-  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
   // (The moves above shifted whitespace between tags; BYTE's own writes leave none.)
   const tags = html => html.replace(/>\s+</g, '><');
   expect(tags(await browseHTML(page))).toBe(tags(before.replace('>Most relevant</span>', '> </span>')));

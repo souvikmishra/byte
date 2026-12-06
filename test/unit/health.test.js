@@ -118,6 +118,12 @@ test('pageHealth: a failure counts only once it holds for CONFIRM_MS; a pass or 
   h = Core.healthReduce(h, { type: 'noticed', feature: 'subHeaders' });
   assert.deepEqual(h.noticed, { subHeaders: true });
   assert.deepEqual(Core.healthReduce(h, { type: 'reset' }), Core.emptyHealth());
+  // calm (the tab went hidden): suspicions start over; failures and notices stay.
+  let c = r(Core.emptyHealth(), 'grid', 'fail', 100);
+  c = Core.healthReduce({ ...c, failed: { subHeaders: 'header-placed' } }, { type: 'calm' });
+  assert.deepEqual(c.suspect, {});
+  assert.deepEqual(c.failed, { subHeaders: 'header-placed' });
+  assert.equal(Core.healthReduce(c, { type: 'calm' }), c, 'nothing suspect: the same object');
   assert.equal(Core.healthReduce(h, { type: 'result', feature: 'nope', verdict: 'fail', now: 1 }), h, 'unknown features change nothing');
 });
 
@@ -131,7 +137,10 @@ test('applyHealth: a failed feature falls back to YouTube’s layout; the rest s
   assert.equal(s.miniplayer, true);
   assert.equal(Core.applyHealth(on, Core.emptyHealth()), on, 'healthy: the same object');
   const all = { ...Core.emptyHealth(), failed: { shorts: 'shorts-visible', channelBar: 'grid-found' } };
-  assert.deepEqual([Core.applyHealth(on, all).hideShorts, Core.applyHealth(on, all).channelBar], [false, false]);
+  assert.equal(Core.applyHealth(on, all).channelBar, false);
+  // A failed Shorts check never reveals Shorts: BYTE keeps hiding what it can.
+  assert.equal(Core.applyHealth(on, all).hideShorts, true);
+  assert.equal(Core.applyHealth(on, { ...Core.emptyHealth(), failed: { shorts: 'shorts-visible' } }).hideShorts, true);
 });
 
 test('healthList: failed features whose setting is still on, in check order', () => {
@@ -203,11 +212,13 @@ test('notice copy: the round 2 wording for headers, adapted per feature', () => 
     rest: 'Turn them back on any time from BYTE’s toolbar button.',
     turnOff: null,
   });
-  for (const f of Object.keys(H)) {
+  for (const f of ['subHeaders', 'grid', 'channelBar']) {
     const c = n(f, 'broken');
     assert.ok(c.lead.startsWith('BYTE couldn’t'), f);
     assert.match(c.rest, /^YouTube may have changed this page\./, f);
   }
+  // Shorts: BYTE keeps hiding what it can, so there's nothing to turn off.
+  assert.deepEqual(n('shorts', 'broken'), { lead: 'Some Shorts got through on this page.', rest: 'YouTube may have changed it.', turnOff: null });
   // Videos per row has no off switch, so no "Turn off" button.
   assert.equal(n('grid', 'broken').turnOff, null);
   assert.equal(n('nope', 'broken'), null);
@@ -216,7 +227,18 @@ test('notice copy: the round 2 wording for headers, adapted per feature', () => 
 test('healthTitle: the toolbar tooltip names what is paused', () => {
   assert.equal(Core.healthTitle([]), 'BYTE');
   assert.equal(Core.healthTitle([{ feature: 'subHeaders', check: 'header-placed' }]), 'BYTE · Subscriptions headers paused on this page');
-  assert.equal(Core.healthTitle([{ feature: 'grid' }, { feature: 'shorts' }]), 'BYTE · Videos per row, Hide Shorts paused on this page');
+  assert.equal(Core.healthTitle([{ feature: 'grid' }, { feature: 'channelBar' }]), 'BYTE · Videos per row, Channel bar paused on this page');
+  // Shorts isn't paused, so the tooltip says what happened instead.
+  assert.equal(Core.healthTitle([{ feature: 'shorts' }]), 'BYTE · Some Shorts got through on this page');
+  assert.equal(Core.healthTitle([{ feature: 'grid' }, { feature: 'shorts' }]), 'BYTE · Videos per row paused on this page · Some Shorts got through on this page');
+  assert.doesNotMatch(Core.healthTitle([{ feature: 'shorts' }]), /paused/i);
+});
+
+test('popup row line: "Paused on this page", except Shorts, which isn’t paused', () => {
+  assert.equal(H.subHeaders.rowNote, 'Paused on this page');
+  assert.equal(H.grid.rowNote, 'Paused on this page');
+  assert.equal(H.channelBar.rowNote, 'Paused on this page');
+  assert.equal(H.shorts.rowNote, 'Some got through on this page');
 });
 
 test('health settings: each check names the setting its "Turn off" writes (none for the grid)', () => {

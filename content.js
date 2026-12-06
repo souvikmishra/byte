@@ -800,16 +800,19 @@
 
   // Measurements for Core.HEALTH_CHECKS[feature].decide. Reads only; bounded.
   const HEALTH_MEASURES = {
-    // A picks shelf near the top of the feed, and BYTE's header right above
-    // its title, visible. No shelf (none today, or signed out) says nothing.
+    // A picks shelf at the top of the feed (within the first row), and
+    // BYTE's header right above its title, visible. No shelf there (none
+    // today, signed out, or another shelf further down) says nothing.
     subHeaders() {
       const contents = activePage().querySelector(SUB.contents);
       let shelf = false;
       if (contents) {
+        const row = state.gridColumns || Core.HEALTH.SHELF_MAX_ITEMS;
         let items = 0;
         for (const el of contents.children) {
-          if (el.matches(SUB.item)) { if (++items > Core.HEALTH.SHELF_MAX_ITEMS) break; continue; }
-          if (el.matches(SUB.section)) { shelf = true; break; }
+          if (!(el.offsetHeight > 0)) continue; // not laid out: hidden, or not rendered yet
+          if (el.matches(SUB.item)) { if (++items > row) break; continue; }
+          if (el.matches(SUB.section) && looksLikePicks(el)) { shelf = true; break; }
         }
       }
       if (!shelf) return { shelf, placed: false };
@@ -854,6 +857,13 @@
     },
   };
 
+  // A rendered picks shelf: a rich shelf with a title and videos in it.
+  function looksLikePicks(section) {
+    const shelf = section.querySelector(SUB.shelf);
+    const title = shelf && shelf.querySelector(SUB.title);
+    return !!(title && title.textContent.trim() && shelf.querySelector(SUB.item));
+  }
+
   function debugBreaks() {
     try { return Core.debugBreaks(localStorage.getItem('byte-debug-break')); } catch (_) { return new Set(); }
   }
@@ -867,6 +877,9 @@
   function runHealth() {
     healthTimer = 0;
     if (leaving || navigating) return; // yt-navigate-finish commits again, and that schedules a run
+    // A hidden tab may not render or lay out as it should: nothing is judged
+    // there. Suspicions start over, and visibilitychange schedules the next run.
+    if (document.hidden) { pageHealth = Core.healthReduce(pageHealth, { type: 'calm' }); return; }
     if (motion || barBusy) { scheduleHealth(); return; } // mid-animation: look once it's settled
     const fresh = [];
     let pending = false;
@@ -910,6 +923,11 @@
       chrome.runtime.sendMessage({ type: 'HEALTH', health: list }, () => void chrome.runtime.lastError);
     } catch (_) { /* the extension was reloaded: this page's script is orphaned */ }
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pageHealth = Core.healthReduce(pageHealth, { type: 'calm' });
+    else scheduleHealth();
+  });
 
   function resetHealth() {
     pageHealth = Core.emptyHealth();
@@ -1097,7 +1115,9 @@
       const key = Core.HEALTH_CHECKS[feature].storageKey;
       if (!key) return;
       x.focus({ preventScroll: true }); // the button goes; focus stays in the notice (round 2)
-      chrome.storage.local.set({ [key]: false }); // the notice turns to "… are off" on the change
+      try {
+        chrome.storage.local.set({ [key]: false }); // the notice turns to "… are off" on the change
+      } catch (_) { /* the extension was updated: this page's script is orphaned until a reload */ }
     });
     wrap.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;

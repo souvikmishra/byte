@@ -24,6 +24,13 @@ const notice = (page, feature = 'subHeaders') => page.locator(`[data-byte-notice
 const status = page => page.evaluate(() => window.__status());
 const lastSent = page => page.evaluate(() => window.__sent.at(-1) || null);
 const headersPlaced = page => page.evaluate(() => document.querySelectorAll('.byte-sub-head').length);
+// Long enough for a failing check to be confirmed (two runs plus CONFIRM_MS):
+// asserting nothing was reported after it means nothing failed.
+async function confirmWindow(page) {
+  const start = await page.evaluate(() => performance.now());
+  await expect.poll(() => page.evaluate(() => performance.now()), { message: 'a failure would have been confirmed by now' })
+    .toBeGreaterThan(start + 2 * 500 + 1500);
+}
 
 // Opens Subscriptions with the shelf, waits for BYTE's headers, then breaks `feature`.
 async function brokenSubs(page, feature = 'subHeaders', stored = {}) {
@@ -139,7 +146,7 @@ test('only the broken feature is reported: the others pass their real checks mea
   expect(errors).toEqual([]);
 });
 
-test('a real failure: the shelf moved below the first videos is noticed once it holds', async ({ page }) => {
+test('a real failure: the picks shelf pushed down within the first row is noticed once it holds', async ({ page }) => {
   const errors = await open(page, SUBS, { byte_channel_bar: false });
   await addPage(page);
   await expect.poll(() => headersPlaced(page)).toBe(2);
@@ -147,7 +154,8 @@ test('a real failure: the shelf moved below the first videos is noticed once it 
     const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
     const items = grid.querySelectorAll(':scope > ytd-rich-item-renderer');
     const section = grid.querySelector(':scope > ytd-rich-section-renderer');
-    for (const item of [...items].slice(0, 4)) grid.insertBefore(item, section);
+    // Two videos before the shelf: still the top of the feed (3 per row), but not where BYTE expects it.
+    for (const item of [...items].slice(0, 2)) grid.insertBefore(item, section);
   });
   await expect.poll(() => headersPlaced(page)).toBe(0); // fail safe at once
   await expect(notice(page)).toBeVisible(); // told once it held
@@ -175,7 +183,7 @@ test('a real failure: YouTube ignores the grid setting, so BYTE drops its grid s
   expect(errors).toEqual([]);
 });
 
-test('Shorts: hidden ones pass; a Shorts link YouTube shows in a new wrapper fails and BYTE steps back', async ({ page }) => {
+test('Shorts: hidden ones pass; a Shorts link in a new wrapper is reported, and BYTE keeps hiding the rest', async ({ page }) => {
   const errors = await open(page, 'https://www.youtube.com/results?search_query=cat');
   await page.evaluate(() => {
     const el = document.createElement('ytd-search');
@@ -189,9 +197,7 @@ test('Shorts: hidden ones pass; a Shorts link YouTube shows in a new wrapper fai
   // Control: the hidden shelf alone passes, through a whole confirm window of
   // checks (no other check applies on search to wait on instead).
   await tick(page);
-  const start = await page.evaluate(() => performance.now());
-  await expect.poll(() => page.evaluate(() => performance.now()), { message: 'a failure would have been confirmed by now' })
-    .toBeGreaterThan(start + 2 * 500 + 1500);
+  await confirmWindow(page);
   expect((await status(page)).health).toEqual([]);
   await expect(page.locator('#byte-style')).toHaveCount(1);
   await page.evaluate(() => {
@@ -199,12 +205,83 @@ test('Shorts: hidden ones pass; a Shorts link YouTube shows in a new wrapper fai
   });
   await tick(page);
   await expect(notice(page, 'shorts')).toBeVisible();
-  await expect(page.locator('#byte-style')).toHaveCount(0); // its Shorts CSS is undone on this page
+  // Never reveals: the Shorts CSS stays, so the shelf BYTE still hides stays hidden.
+  await expect(page.locator('#byte-style')).toHaveCount(1);
+  await expect(page.locator('grid-shelf-view-model')).toBeHidden();
+  await expect(notice(page, 'shorts').locator('.byte-note-msg')).toHaveText('Some Shorts got through on this page. YouTube may have changed it.');
+  await expect(notice(page, 'shorts').locator('[data-byte-act="off"]')).toBeHidden(); // nothing to turn off
+  await expect(notice(page, 'shorts').getByRole('link', { name: 'Report' })).toBeVisible();
+  await expect(notice(page, 'shorts').getByRole('button', { name: 'Dismiss' })).toBeVisible();
   expect((await status(page)).health).toEqual([{ feature: 'shorts', check: 'shorts-visible' }]);
+  expect((await status(page)).hidden.shorts).toBeGreaterThan(0);
   // No grid on search: the notice goes right before the results list, full width.
   expect(await page.evaluate(() => document.querySelector('ytd-search #contents').previousElementSibling.getAttribute('data-byte-notice'))).toBe('shorts');
   const [box, list] = await Promise.all([notice(page, 'shorts').boundingBox(), page.locator('ytd-search #contents').boundingBox()]);
   expect(box.width).toBeCloseTo(list.width, 0);
   expect(box.height).toBeLessThan(120);
+  expect(errors).toEqual([]);
+});
+
+// ── No false failures (fix round 1) ──
+
+async function subsPage(page, build) {
+  const errors = await open(page, SUBS, { byte_channel_bar: false });
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await page.evaluate(build);
+  await tick(page);
+  await confirmWindow(page);
+  return errors;
+}
+
+test('no picks shelf, an unrendered shelf at the top and a hidden one after 4 videos: no failure', async ({ page }) => {
+  const errors = await subsPage(page, () => {
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    const picks = grid.querySelector(':scope > ytd-rich-section-renderer');
+    // A hidden copy of a titled shelf after the 4th video.
+    const hidden = picks.cloneNode(true);
+    hidden.style.setProperty('display', 'none');
+    grid.querySelectorAll(':scope > ytd-rich-item-renderer')[3].after(hidden);
+    // The picks shelf is replaced by an unpopulated one (no title, no videos yet).
+    const empty = document.createElement('ytd-rich-section-renderer');
+    empty.innerHTML = '<div id="content"><ytd-rich-shelf-renderer><div id="rich-shelf-header"><h2><span id="title"></span></h2></div><div id="contents"></div></ytd-rich-shelf-renderer></div>';
+    picks.replaceWith(empty);
+  });
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect((await status(page)).health).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('no picks shelf, a titled shelf further down the feed: no failure', async ({ page }) => {
+  const errors = await subsPage(page, () => {
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    const picks = grid.querySelector(':scope > ytd-rich-section-renderer');
+    grid.querySelectorAll(':scope > ytd-rich-item-renderer')[3].after(picks); // after the first row (3 per row)
+  });
+  expect(await headersPlaced(page)).toBe(0); // BYTE places nothing (Task 2's rule)
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect((await status(page)).health).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a hidden tab judges nothing; once it is shown, the checks run', async ({ page }) => {
+  const errors = await open(page, SUBS);
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await page.evaluate(() => {
+    window.__hidden = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (window.__hidden ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await breakFeatures(page, 'subHeaders');
+  await tick(page);
+  await confirmWindow(page);
+  expect((await status(page)).health).toEqual([]);
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect(await headersPlaced(page)).toBe(2);
+  await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
+  await expect(notice(page)).toBeVisible();
+  expect((await status(page)).health).toEqual(HEADERS_FAILED);
   expect(errors).toEqual([]);
 });

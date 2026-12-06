@@ -297,9 +297,12 @@
       const on = failed.some(h => h.feature === id);
       const row = note.closest('.row');
       note.hidden = !on;
+      // "Paused on this page"; Shorts isn't paused (BYTE keeps hiding what it can).
+      if (on) note.textContent = Core.HEALTH_CHECKS[id].rowNote;
       row.classList.toggle('two', on);
       // A hidden element named by aria-describedby is still read: only while shown.
       const control = row.querySelector('[role="switch"], [role="group"]');
+      if (!control) continue;
       if (on) control.setAttribute('aria-describedby', note.id);
       else control.removeAttribute('aria-describedby');
     }

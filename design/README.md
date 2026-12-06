@@ -35,7 +35,7 @@ There are four accents, in `ByteCore.PALETTES`. **Lime is the default** for ever
 | tangerine | `#FF7A1A` | `#1A1208` |
 | violet | `#8B5CF6` | `#FFFFFF` |
 
-Colour is the frosting, not the cake. Accents appear only where they mean something: the "loop" channels in the popup chart, and on the page only the thin ring on loop avatars and the share meter; switches that are on, the compare summary strip, and the icon.
+Colour is the frosting, not the cake. Accents appear only where they mean something: the "loop" channels in the popup chart; on the page only the share strip's loop slices, the loop names' underline, the thin ring on loop channels' avatars in the unfolded list, and the notice's mark; switches that are on, the compare summary strip, and the icon.
 
 **Neutral tokens** are in `popup/popup.css` `:root`. Each is written once as `light-dark(light, dark)`. The popup follows the OS unless the Theme setting (`byte_theme`: system / light / dark) forces a scheme.
 
@@ -52,12 +52,12 @@ Colour is the frosting, not the cake. Accents appear only where they mean someth
 
 ## Channel bar (on YouTube)
 
-One button row that unfolds, and never grows past one line: "N channels · M videos", a **share strip**, and the callout, then a chevron. The strip is flexible (it takes the width the other two leave) and has one slice per repeat channel, sized by videos (up to 24), plus one quiet slice for everything else. Loop channels' slices wear the accent; the others alternate greys. The only accent on the bar is the strip's loop slices and the loop names' underline; on light YouTube it is darkened with `color-mix` so lime stays visible. Everything else uses YouTube's own `--yt-sys-color-baseline--*` variables, with dark fallbacks, so it matches both themes.
+One button row that unfolds, and never grows past one line: "N channels · M videos", a **share strip**, and the callout, then a chevron. The strip is flexible (it takes the width the other two leave) and has one slice per repeat channel, sized by videos (up to 24), plus one quiet slice for everything else. Loop channels' slices wear the accent; the others alternate greys. The only accent on the bar is the strip's loop slices, the loop names' underline and, unfolded, the ring around loop channels' avatars in the list; on light YouTube it is darkened with `color-mix` so lime stays visible. Everything else uses YouTube's own `--yt-sys-color-baseline--*` variables, with dark fallbacks, so it matches both themes.
 
 **The loop rule:** only channels with at least 2 videos can be in a loop. If at most 10 of them together fill at least 50% of the feed, those are "the loop"; otherwise the feed is "Varied feed" and nothing gets the accent. The popup chart shows the top 24 bars and "+N more".
 
 **The callout** (`Core.calloutParts`) says which it is, in plain words:
-- Loop: one name ("Kurzgesagt fills most of your feed"), two names ("A and B fill ..."), or two names and "N more"; when two names don't fit `CALLOUT_NAME_BUDGET` (24 characters) it is one name and "+N". Names are shortened to 28 characters.
+- Loop: one name ("Kurzgesagt fills half your feed"; "two thirds of" from 2/3, "three quarters of" from 3/4; `shareWords` in `lib/core.js`), two names ("A and B fill ..."), or two names and "N more"; when two names don't fit `CALLOUT_NAME_BUDGET` (24 characters) it is one name and "+N". Names are shortened to 28 characters.
 - Varied: "Most from X". No repeats at all: "One video per channel".
 
 **Counts are on hover**, not on the row: every strip slice, name, "N more" and share phrase carries a `data-byte-tip` read by one shared tooltip, placed below its target and clamped inside the bar (`Core.tipPosition`). The toggle button's accessible name carries the same information, so nothing is hover-only.
@@ -72,15 +72,15 @@ One button row that unfolds, and never grows past one line: "N channels · M vid
 
 ## Subscriptions headers
 
-On the Subscriptions feed BYTE marks YouTube's own picks shelf ("..., picked by YouTube", using the shelf's own title) and where your newest videos start ("Latest, newest first"), with plain section headers (`byte_sub_headers`, on by default; the popup row is "Subscriptions headers"). It is additive: the picks shelf gets `data-byte-headers` and BYTE adds a header above it and one above the newer videos (`.byte-sub-lower`); YouTube's own shelf title is hidden by CSS only while the attribute is there. Turning the setting off removes BYTE's nodes and the attribute and leaves everything else as it was. Placement (`findSubPlacement`) only trusts a picks shelf near the top; if it can't find one it does nothing.
+On the Subscriptions feed BYTE marks YouTube's own picks shelf ("Most relevant · picked by YouTube", using whatever title the shelf has) and where your newest videos start ("Latest · newest first"), with plain section headers (`byte_sub_headers`, on by default; the popup row is "Subscriptions headers"). It is additive: the picks shelf gets `data-byte-headers`; BYTE's header sits inside the shelf's own header row, right before YouTube's title (not above the shelf, so YouTube's buttons and "Show more" stay where they are), and "Latest" is a full-width row before the first newer video (`.byte-sub-lower`). YouTube's own shelf title is hidden by CSS only while the attribute is there. Turning the setting off removes BYTE's nodes and the attribute and leaves everything else as it was. Placement (`findSubPlacement`) only trusts the first shelf in the feed with no video before it; if it can't find one it does nothing. If YouTube keeps dropping BYTE's nodes, BYTE stops after 20 re-insertions (`Core.SUB_HEADERS_MAX_REINSERTS`) and leaves YouTube's header alone until the next page visit.
 
 ## When YouTube changes
 
-YouTube changes its page without notice, so every DOM feature declares a health check in `Core.HEALTH_CHECKS`. A check only reads the page. It does not run while a page is navigating, during motion, or in a hidden tab (suspicions start over when the tab is hidden), and a failure must hold for 1.5s (`HEALTH.CONFIRM_MS`) before it counts, because YouTube renders in steps. A confirmed failure puts that feature back to YouTube's own layout for that page visit only (the setting is not changed), and says so in four places.
+YouTube changes its page without notice, so each DOM feature declares a health check in `Core.HEALTH_CHECKS` (today: Subscriptions headers, videos per row, Hide Shorts, channel bar). A check only reads the page. It does not run while a page is navigating, during motion, or in a hidden tab (suspicions start over when the tab is hidden), and a failure must hold for 1.5s (`HEALTH.CONFIRM_MS`) before it counts, because YouTube renders in steps. A confirmed failure puts that feature back to YouTube's own layout for that page visit only (the setting is not changed), and says so in four places.
 
 | Feature | Check | Runs on | Fails when | Falls back to |
 |---|---|---|---|---|
-| Subscriptions headers | `header-placed` | Subscriptions | a picks shelf is there but BYTE's header isn't right above it and visible | headers off for this page |
+| Subscriptions headers | `header-placed` | Subscriptions | a picks shelf is first in the feed (no video before it, shown or hidden) but BYTE's header isn't in its header row and visible | headers off for this page |
 | Videos per row | `row-count` | Home, Subscriptions | the grid doesn't show the columns asked for | YouTube's own grid |
 | Hide Shorts | `shorts-visible` | Home, Subscriptions, search | Shorts links are still visible after the CSS has been in | **keeps hiding** what it can; never reveals |
 | Channel bar | `grid-found` | Home, Subscriptions | the page has video cards but the bar found no grid | bar off for this page |

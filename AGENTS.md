@@ -4,10 +4,10 @@ A Chrome + Firefox (MV3) extension that cleans up YouTube: it hides Shorts, sets
 
 ## Layout
 - `manifest.json`: MV3 manifest. The `browser_specific_settings.gecko` section is for Firefox; keep both browsers working.
-- `content.js`: everything that runs on the page. One IIFE, injected at `document_start` on `*.youtube.com`, after `lib/core.js`.
+- `content.js`: everything that runs on the page. One IIFE, injected at `document_start` on `*.youtube.com`, after `lib/core.js` and `lib/mark.js`.
 - `lib/core.js`: pure logic (selector lists, settings defaults, CSS builders) shared by `content.js`, the popup, `background.js` and the unit tests.
-- `lib/mark.js`: bite-mark and bitten-E wordmark geometry; shared by the popup, `background.js` and the icon generator. Ships.
-- `background.js`: service worker; sets storage defaults on install and paints the toolbar icon in the chosen accent (`chrome.action.setIcon`). Loads `lib/core.js` + `lib/mark.js` (`importScripts` in Chrome, `background.scripts` in Firefox).
+- `lib/mark.js`: bite-mark and bitten-E wordmark geometry; shared by `content.js` (the notice's mark), the popup, `background.js` and the icon generator. Ships.
+- `background.js`: service worker; sets storage defaults on install, paints the toolbar icon in the chosen accent (`chrome.action.setIcon`), and sets the per-tab outline icon while a health check failed on that tab (`HEALTH` messages from `content.js`). Loads `lib/core.js` + `lib/mark.js` (`importScripts` in Chrome, `background.scripts` in Firefox).
 - `popup/`: the toolbar popup (`popup.html/.css/.js`); `popup/wireframe.js` draws its lo-fi YouTube picture and loads before `popup.js`.
 - `design/`: the design system, dev-only (ignored by web-ext). `design/README.md` indexes it: brand rules, palettes and tokens, `brand/` (mark and wordmark SVGs), `ui-icons/` (the popup's pixel icons; DNA in the root `icons.yaml`, draw-icons skill), `screenshots/popup/` and `screenshots/page/`. Put new design assets here, not elsewhere.
 - `scripts/generate-icons.js`: regenerates `icons/*.png` and `design/brand/*.svg` from `lib/mark.js`; Node stdlib only. `npm test` checks the committed files match.
@@ -29,11 +29,11 @@ A Chrome + Firefox (MV3) extension that cleans up YouTube: it hides Shorts, sets
 - Content scripts run in an isolated world. DOM events are shared with the page, so `.click()` on YouTube's own buttons works, but page JS variables can't be reached.
 
 ## Health checks (when YouTube changes)
-- Every DOM feature declares a check in `Core.HEALTH_CHECKS` (page kinds, `decide`, `fallback`, row note). Checks only read the page.
+- New DOM features declare a check in `Core.HEALTH_CHECKS` (page kinds, `decide`, `fallback`, row note); current checks: `subHeaders`, `grid`, `shorts`, `channelBar`. Checks only read the page.
 - They are skipped while navigating, during motion, and in hidden tabs. A failure must hold `Core.HEALTH.CONFIRM_MS` before it counts.
 - A confirmed failure falls back to YouTube's layout for that page visit only (`pageHealth` masks the state through `Core.applyHealth`; the stored setting is untouched). A fallback must never reveal hidden content: Shorts failing keeps hiding. It is then surfaced: the on-page notice, the per-tab outline icon (`background.js` + `lib/mark.js`), the popup row subtitle, and the footer "Report a problem" link. Report URLs carry only feature, check, page kind, version and browser family (`Core.reportURL`): no URLs, ids, names or titles.
 - New DOM feature: add its entry to `HEALTH_CHECKS` (+ `HEALTH_MEASURES` in `content.js`, notice copy in `Core.NOTICE_COPY`), and an offline spec in `health-offline`.
-- Debug flag for manual checks: on youtube.com run `localStorage.setItem('byte-debug-break', 'subHeaders')` (or a comma list, e.g. `grid,shorts`) and reload; those checks then fail without measuring, so you see the notice, the grey icon on that tab only, "Paused on this page" and the footer link. `localStorage.removeItem('byte-debug-break')` and reload to return to normal.
+- Debug flag for manual checks: on youtube.com run `localStorage.setItem('byte-debug-break', 'subHeaders')` (or a comma list, e.g. `grid,shorts`) and reload; those checks then fail without measuring, so you see the notice, the grey icon on that tab only, "Paused on this page" and the footer link. A forced check still fires only where it would run: on its page kinds, with its setting on (e.g. `subHeaders` only on Subscriptions with Subscriptions headers on). `localStorage.removeItem('byte-debug-break')` and reload to return to normal.
 
 ## Settings added in round 3
 - `byte_sub_headers` (default on): Subscriptions headers. Additive: a `data-byte-headers` attribute on YouTube's picks shelf plus BYTE's own header nodes; off removes all of it. Placement is `findSubPlacement` in `content.js`; selectors are `Core.SUB_SHELF_SELECTORS`. If YouTube keeps dropping BYTE's nodes, `updateSubHeaders` stops after `Core.SUB_HEADERS_MAX_REINSERTS` re-insertions and leaves YouTube's header alone until the next page visit.
@@ -53,8 +53,9 @@ Setup once: `npm install && npx playwright install chromium`. Dev-only; nothing 
 
 - `npm test`: `node --test` unit tests in `test/unit/` (fast, offline). Covers `lib/core.js` (settings defaults, selector lists, grid CSS, escaping) and cross-file checks (install defaults in `background.js` match `readSettings({})`, manifest load order, permissions unchanged).
 - `npm run lint`: `web-ext lint` (manifest/MV3/Firefox checks). Expected: 0 errors, 3 known warnings (`MISSING_DATA_COLLECTION_PERMISSIONS`, `BACKGROUND_SERVICE_WORKER_IGNORED` from the Firefox `background.scripts` fallback, `UNSAFE_VAR_ASSIGNMENT` for the escaped insight bar). Needs Node ≥ 24.15: Node 24.14.x crashes web-ext with SIGBUS (bug in Node's CJS lexer, nodejs/node#62213), and `prelint` stops with a message instead.
-- Offline specs (free to run, no YouTube): `test/e2e/popup-mirror.spec.js` and `popup-storage-order.spec.js` load `popup.html` with a stubbed `chrome`; `test/e2e/content-offline.spec.js` runs `lib/core.js` + `content.js` on a fake `https://www.youtube.com/` page (answered by `page.route`) and simulates SPA navigations the way YouTube orders them.
-- Offline harness: `test/e2e/offline.js` runs `content.js` against a fake YouTube page (`page.route` answers youtube.com, `chrome` is stubbed, SPA navigations are simulated); page fragments are in `test/e2e/fragments/` (e.g. `subscriptions.html`). Specs: `content-offline`, `sub-headers-offline`, `health-offline`. No network, no CAPTCHA risk: prefer these while iterating.
+- Offline specs (no YouTube, no network, no rate limit: run them freely and prefer them while iterating):
+  - Popup: `popup-mirror` and `popup-storage-order` load `popup.html` on `file://` with a stubbed `chrome`.
+  - Page: `content-offline`, `sub-headers-offline` and `health-offline` use the harness in `test/e2e/offline.js`: `lib/core.js` + `lib/mark.js` + `content.js` on a fake `https://www.youtube.com/` page (answered by `page.route`), `chrome` stubbed, SPA navigations simulated the way YouTube orders them. Page fragments are in `test/e2e/fragments/` (e.g. `subscriptions.html`).
 - `npm run e2e`: Playwright loads this folder as an unpacked extension in Playwright's Chromium (branded Chrome ignores `--load-extension`) and runs against **live youtube.com**. `HEADED=1 npm run e2e` to watch. Narrow with `npx playwright test popup` or `-g "<title>"`. `E2E_BROWSER_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run e2e` runs the suite in Brave (fresh profile, Shields on). On failure, `test-results/` has a trace (`npx playwright show-trace …`) and a screenshot.
 
 Pure logic lives in `lib/core.js`: a plain script that `manifest.json` loads before `content.js` (shared content-script world, global `ByteCore`) and that tests `require()`. Put new pure logic there, not in the IIFE.
@@ -68,7 +69,6 @@ Writing e2e tests (`test/e2e/`):
 - **Rate limits:** many runs in a short time make Google serve an "unusual traffic" CAPTCHA to the whole network (the user's own browsing included). `gotoYouTube()` then fails with a clear message. Stop for 30–60 minutes; prefer running single specs (`npx playwright test miniplayer -g "..."`) over repeated full runs.
 - Pair "X is hidden" tests with a control that shows X with the feature off, so a test can't pass because YouTube stopped rendering X.
 - Mini player: current players have **no mini player button**; the feature presses YouTube's `i` shortcut (a script-dispatched keydown works), and turning the mini player on makes YouTube navigate to `/` first. "On" is `ytd-app[miniplayer-is-active]`. `playerVideo()`/`expectStillPlaying()` read the video id and time through the player API on `#movie_player`.
-- Offline popup specs (`popup-mirror`, `popup-storage-order`) load `popup.html` on `file://` with a stubbed `chrome`: no YouTube, no rate limit, run them freely.
 - `motion.spec.js` samples `document.getAnimations()` (id `byte-motion`) per frame; `start-subs.spec.js` fakes being signed in with a `SAPISID` cookie (only its name is checked). Both are live.
 - Channel-bar tests use `CHANNEL_GRID_PAGE` (`/podcasts`, a signed-out multi-channel rich grid); `/@YouTube/videos` cards have no per-card channel links.
 - A popup opened as a tab is itself the active tab; `popup.js` handles that by connecting to the next tab brought to front.

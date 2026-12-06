@@ -40,3 +40,38 @@ test('SVG output is crisp, scriptless, and validates the colour', () => {
   assert.doesNotMatch(bad, /script/i);
   assert.match(ByteMark.wordmarkSVG(24, '#abc'), /fill="#aabbcc"/);
 });
+
+// Icon 2 (round 3): the outline tile for a tab where a feature stepped back.
+const isLit = (rows, x, y) => y >= 0 && y < rows.length && x >= 0 && x < rows.length && rows[y][x] === '#';
+test('outline mark at 16: a lit cell stays only where one of its four neighbours is clear', () => {
+  const out = ByteMark.markOutlineGrid(16);
+  assert.equal(out.length, 16);
+  GOLDEN_16.forEach((row, y) => [...row].forEach((c, x) => {
+    const edge = c === '#' && !(isLit(GOLDEN_16, x - 1, y) && isLit(GOLDEN_16, x + 1, y) && isLit(GOLDEN_16, x, y - 1) && isLit(GOLDEN_16, x, y + 1));
+    assert.equal(out[y][x], edge ? '#' : '.', `cell ${x},${y}`);
+  }));
+  // The tile's middle is hollow.
+  assert.equal(out[13][6], '.');
+});
+test('outline mark at 32: a 2-cell line inside the 32 mark, hollow inside', () => {
+  const full = ByteMark.markGrid(32);
+  const out = ByteMark.markOutlineGrid(32);
+  let lit = 0;
+  out.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') { lit++; assert.equal(full[y][x], '#', `cell ${x},${y} inside the mark`); } }));
+  assert.ok(lit > 0);
+  // The bottom edge is two cells thick; the third row up is clear (inside the tile).
+  assert.deepEqual([out[31][12], out[30][12], out[29][12]], ['#', '#', '.']);
+});
+test('markOutlinePixels: the outline grid in one ink, transparent elsewhere', () => {
+  const px = ByteMark.markOutlinePixels(16, ByteMark.OUTLINE_HEX);
+  const rgb = [1, 3, 5].map(i => parseInt(ByteMark.OUTLINE_HEX.slice(i, i + 2), 16));
+  ByteMark.markOutlineGrid(16).forEach((row, y) => [...row].forEach((c, x) => {
+    const i = (y * 16 + x) * 4;
+    assert.equal(px[i + 3], c === '#' ? 255 : 0);
+    if (c === '#') assert.deepEqual([px[i], px[i + 1], px[i + 2]], rgb);
+  }));
+  assert.equal(ByteMark.markOutlinePixels(32, '#000000').length, 32 * 32 * 4);
+  // Monochrome: a neutral grey, not an accent.
+  const [r, g, b] = rgb;
+  assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 12, 'neutral');
+});

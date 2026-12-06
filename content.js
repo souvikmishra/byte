@@ -1041,14 +1041,16 @@
     });
   }
 
-  // Above the active page's grid (before the channel bar), else at the top of the page.
+  // Above the active page's grid (before the channel bar) or results list,
+  // else at the top of the page.
   function noticePlace() {
     const root = activePage();
     if (root === document) return null;
-    const grid = root.querySelector(HEALTH_SEL.grid);
-    if (grid && grid.parentNode) {
+    for (const sel of HEALTH_SEL.noticeBefore) {
+      const list = root.querySelector(sel);
+      if (!list || !list.parentNode) continue;
       const bar = document.getElementById(INSIGHT_BAR_ID);
-      return { parent: grid.parentNode, before: bar && bar.nextElementSibling === grid ? bar : grid };
+      return { parent: list.parentNode, before: bar && bar.nextElementSibling === list ? bar : list };
     }
     return { parent: root, before: root.firstChild };
   }

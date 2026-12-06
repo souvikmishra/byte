@@ -179,8 +179,11 @@ test('Shorts: hidden ones pass; a Shorts link YouTube shows in a new wrapper fai
   const errors = await open(page, 'https://www.youtube.com/results?search_query=cat');
   await page.evaluate(() => {
     const el = document.createElement('ytd-search');
-    el.innerHTML = '<grid-shelf-view-model><ytm-shorts-lockup-view-model><a href="/shorts/s1">s</a></ytm-shorts-lockup-view-model></grid-shelf-view-model>'
-      + '<ytd-video-renderer><a href="/watch?v=w1">w</a></ytd-video-renderer>';
+    // As live: the page element is a flex row; the results are a section list.
+    el.style.setProperty('display', 'flex');
+    el.innerHTML = '<div id="container"><ytd-section-list-renderer><div id="contents">'
+      + '<grid-shelf-view-model><ytm-shorts-lockup-view-model><a href="/shorts/s1">s</a></ytm-shorts-lockup-view-model></grid-shelf-view-model>'
+      + '<ytd-video-renderer><a href="/watch?v=w1">w</a></ytd-video-renderer></div></ytd-section-list-renderer></div>';
     document.querySelector('ytd-page-manager').append(el);
   });
   // Control: the hidden shelf alone passes, through a whole confirm window of
@@ -192,13 +195,16 @@ test('Shorts: hidden ones pass; a Shorts link YouTube shows in a new wrapper fai
   expect((await status(page)).health).toEqual([]);
   await expect(page.locator('#byte-style')).toHaveCount(1);
   await page.evaluate(() => {
-    document.querySelector('ytd-search').insertAdjacentHTML('beforeend', '<yt-new-shorts-shelf><a href="/shorts/s2">s2</a></yt-new-shorts-shelf>');
+    document.querySelector('ytd-search #contents').insertAdjacentHTML('beforeend', '<yt-new-shorts-shelf><a href="/shorts/s2">s2</a></yt-new-shorts-shelf>');
   });
   await tick(page);
   await expect(notice(page, 'shorts')).toBeVisible();
   await expect(page.locator('#byte-style')).toHaveCount(0); // its Shorts CSS is undone on this page
   expect((await status(page)).health).toEqual([{ feature: 'shorts', check: 'shorts-visible' }]);
-  // No grid on search: the notice goes at the top of the page.
-  expect(await page.evaluate(() => document.querySelector('ytd-search').firstElementChild.getAttribute('data-byte-notice'))).toBe('shorts');
+  // No grid on search: the notice goes right before the results list, full width.
+  expect(await page.evaluate(() => document.querySelector('ytd-search #contents').previousElementSibling.getAttribute('data-byte-notice'))).toBe('shorts');
+  const [box, list] = await Promise.all([notice(page, 'shorts').boundingBox(), page.locator('ytd-search #contents').boundingBox()]);
+  expect(box.width).toBeCloseTo(list.width, 0);
+  expect(box.height).toBeLessThan(120);
   expect(errors).toEqual([]);
 });

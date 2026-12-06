@@ -342,7 +342,7 @@
     clearTimeout(backTimer);
     winEl.classList.remove('returning');
     send({ type: 'COMPARE', on: true });
-    const parts = Core.compareSummary(settings);
+    const parts = Core.compareSummary(settings, { health: failures(), page: status.page });
     summaryEl.textContent = parts.length
       ? 'BYTE changes this page: ' + parts.join(' · ')
       : "BYTE isn't changing anything on this page.";

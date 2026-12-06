@@ -252,3 +252,14 @@ test('Shorts that got through: its row says so (it isn’t paused), and the foot
   await expect(page.locator('#toggle-shorts')).toBeChecked();
   await expect(suggest(page)).toHaveText('Report a problem on this page');
 });
+
+test('hold to compare states only what the page really changes: a paused feature is left out, the headers are in', async ({ page }) => {
+  await open(page, { page: 'subscriptions', channelCounts: LOOP, health: [{ feature: 'grid', check: 'row-count' }] });
+  await expect(note(page, 'grid')).toBeVisible();
+  const compare = page.locator('#compare');
+  await expect(compare).toBeEnabled();
+  await compare.focus();
+  await page.keyboard.down(' ');
+  await expect(page.locator('#summary')).toHaveText('BYTE changes this page: hides Shorts and promos · adds the channel bar · adds the Subscriptions headers');
+  await page.keyboard.up(' ');
+});

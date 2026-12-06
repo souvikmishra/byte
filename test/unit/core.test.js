@@ -503,6 +503,26 @@ test('compareSummary: all three hidden', () => {
   const parts = Core.compareSummary(Core.readSettings({ byte_hide_thumbs: true }));
   assert.equal(parts[0], 'hides Shorts, promos and thumbnails');
 });
+test('compareSummary: the headers, on Subscriptions only', () => {
+  const s = Core.readSettings({});
+  assert.deepEqual(Core.compareSummary(s, { page: 'subscriptions' }),
+    ['hides Shorts and promos', '3 videos per row', 'adds the channel bar', 'adds the Subscriptions headers']);
+  assert.ok(!Core.compareSummary(s, { page: 'home' }).includes('adds the Subscriptions headers'));
+  assert.ok(!Core.compareSummary(Core.readSettings({ byte_sub_headers: false }), { page: 'subscriptions' })
+    .includes('adds the Subscriptions headers'));
+});
+test('compareSummary: what the health mask paused on this page is not claimed', () => {
+  const s = Core.readSettings({});
+  const health = [{ feature: 'grid', check: 'row-count' }, { feature: 'subHeaders', check: 'header-placed' }];
+  assert.deepEqual(Core.compareSummary(s, { page: 'subscriptions', health }), ['hides Shorts and promos', 'adds the channel bar']);
+  assert.deepEqual(Core.compareSummary(s, { page: 'subscriptions', health: [{ feature: 'channelBar', check: 'grid-found' }] }),
+    ['hides Shorts and promos', '3 videos per row', 'adds the Subscriptions headers']);
+  // Shorts failing keeps hiding (its fallback is empty), so the summary still says so.
+  assert.deepEqual(Core.compareSummary(s, { health: [{ feature: 'shorts', check: 'shorts-visible' }] }),
+    ['hides Shorts and promos', '3 videos per row', 'adds the channel bar']);
+  // Junk in the list changes nothing.
+  assert.deepEqual(Core.compareSummary(s, { health: [null, { feature: 'nope' }, 'grid'] }), Core.compareSummary(s));
+});
 
 test('pageKind covers every kind', () => {
   const cases = {

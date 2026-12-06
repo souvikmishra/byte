@@ -86,6 +86,13 @@ const YT_CSS = `
     flex: 0 0 calc(100% / var(--ytd-rich-grid-items-per-row, 4));
   }
   ytd-rich-section-renderer { display: block; }
+  /* A shelf's cards use the same variable; YouTube sets it on the shelf itself. */
+  ytd-rich-shelf-renderer { display: block; }
+  ytd-rich-shelf-renderer #contents { display: flex; flex-wrap: wrap; }
+  ytd-rich-shelf-renderer #contents > ytd-rich-item-renderer {
+    display: block; box-sizing: border-box; padding: 0 8px 24px;
+    flex: 0 0 calc(100% / var(--ytd-rich-grid-items-per-row, 4));
+  }
 `;
 const PAGE = `<!doctype html><html><head><style id="yt-emulation">${YT_CSS}</style></head><body><ytd-app><ytd-page-manager id="page-manager"></ytd-page-manager></ytd-app></body></html>`;
 

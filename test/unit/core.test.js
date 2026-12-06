@@ -179,6 +179,15 @@ test('buildGridCSS skeleton rule targets an incomplete last row', () => {
   assert.ok(css.includes(':nth-child(4n + 5):nth-last-child(-n + 3)'));
 });
 
+test('buildGridCSS gives the Subscriptions picks shelf the grid’s count, hiding extras only while collapsed', () => {
+  const S = Core.GRID_SHELF_SELECTORS;
+  const css = Core.buildGridCSS(4);
+  assert.ok(S.shelf.startsWith('ytd-browse[page-subtype="subscriptions"]'));
+  assert.ok(S.shelf.includes(':not([is-shorts])'));
+  assert.ok(css.includes(`${S.shelf} {\n        --ytd-rich-grid-items-per-row: 4 !important;`));
+  assert.ok(css.includes(`${S.shelf}${S.collapsed} ${S.card}:nth-child(n + 5) {`));
+});
+
 test('buildGridCSS has balanced braces', () => {
   const css = Core.buildGridCSS(5);
   assert.equal((css.match(/{/g) || []).length, (css.match(/}/g) || []).length);

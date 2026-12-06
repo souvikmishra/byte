@@ -105,3 +105,4 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 
 - [Round 1, 5 Dec 2026: the channel bar (four ways) and Most relevant on Subscriptions (three ways)](reviews/2026-12-05-round-1-channel-bar-and-subscriptions.html)
 - [Round 2, 6 Dec 2026: the share strip with A1's list (label and one-video options), and Subscriptions headers that step back when YouTube changes (three ways to tell you)](reviews/2026-12-06-round-2-share-strip-and-headers.html)
+- [Round 3, 6 Dec 2026: the toggle without a circle (three ways), a callout that says loop or varied (three ways), the one-video toggle fixed, and calmer "something broke" signals for the toolbar icon and the popup (three each)](reviews/2026-12-06-round-3-toggle-callout-signals.html)

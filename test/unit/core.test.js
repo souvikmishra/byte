@@ -789,6 +789,7 @@ test('SUB_SHELF_SELECTORS name the shelf by structure, never by its English titl
   assert.equal(S.item, 'ytd-rich-item-renderer');
   assert.ok(!JSON.stringify(S).includes('Most relevant'));
   assert.equal(Core.SUB_HEADERS_ATTR, 'data-byte-headers');
+  assert.ok(Number.isInteger(Core.SUB_HEADERS_MAX_REINSERTS) && Core.SUB_HEADERS_MAX_REINSERTS >= 5, 'a few re-renders are normal; only a fight gives up');
 });
 
 test('subHeaderLabels: the shelf\u2019s own title plus BYTE\u2019s words', () => {

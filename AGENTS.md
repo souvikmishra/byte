@@ -36,7 +36,7 @@ A Chrome + Firefox (MV3) extension that cleans up YouTube: it hides Shorts, sets
 - Debug flag for manual checks: on youtube.com run `localStorage.setItem('byte-debug-break', 'subHeaders')` (or a comma list, e.g. `grid,shorts`) and reload; those checks then fail without measuring, so you see the notice, the grey icon on that tab only, "Paused on this page" and the footer link. `localStorage.removeItem('byte-debug-break')` and reload to return to normal.
 
 ## Settings added in round 3
-- `byte_sub_headers` (default on): Subscriptions headers. Additive: a `data-byte-headers` attribute on YouTube's picks shelf plus BYTE's own header nodes; off removes all of it. Placement is `findSubPlacement` in `content.js`; selectors are `Core.SUB_SHELF_SELECTORS`.
+- `byte_sub_headers` (default on): Subscriptions headers. Additive: a `data-byte-headers` attribute on YouTube's picks shelf plus BYTE's own header nodes; off removes all of it. Placement is `findSubPlacement` in `content.js`; selectors are `Core.SUB_SHELF_SELECTORS`. If YouTube keeps dropping BYTE's nodes, `updateSubHeaders` stops after `Core.SUB_HEADERS_MAX_REINSERTS` re-insertions and leaves YouTube's header alone until the next page visit.
 - Avatar memory: YouTube only loads a channel's picture for cards near the screen, so the channel bar remembers each picture once seen (`Core.rememberAvatars` / `mergeAvatars`, one in-page `Map`, never overwritten) and shows a monogram until one turns up.
 
 ## Design review process

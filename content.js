@@ -686,6 +686,11 @@
   const SUB_CSS_ID = 'byte-sub-headers-css';
   const subHeads = { top: null, lower: null }; // BYTE's two header elements, made once
   let subShelf = null; // the shelf BYTE marked, or null
+  // Placements on this page visit. If YouTube keeps dropping BYTE's nodes,
+  // BYTE stops after Core.SUB_HEADERS_MAX_REINSERTS re-insertions and leaves
+  // YouTube's header alone until the next visit (yt-navigate-finish).
+  let subInserts = 0;
+  let subGaveUp = false;
 
   // Where the headers go on the active page, or null when the page isn't the
   // shape BYTE expects: the first picks section among the grid's rows, with
@@ -756,17 +761,26 @@
     if (state.subHeaders && Core.pageKind(location.pathname) === 'subscriptions') {
       try { p = findSubPlacement(); } catch (_) { p = null; } // fail safe: YouTube's page as is
     }
-    if (!p) {
+    if (!p || subGaveUp) {
+      if (subPlaced()) removeSubHeaders();
+      return;
+    }
+    const top = subHeads.top || (subHeads.top = makeSubHead('top'));
+    const lower = subHeads.lower || (subHeads.lower = makeSubHead('lower'));
+    const moveTop = top.parentNode !== p.heading.parentNode || top.nextSibling !== p.heading;
+    const moveLower = lower.parentNode !== p.contents || lower.nextSibling !== p.firstItem;
+    // The first placement, then at most MAX re-insertions: past that YouTube
+    // is fighting BYTE's nodes, so BYTE gives YouTube's page back for this visit.
+    if ((moveTop || moveLower) && ++subInserts > 1 + Core.SUB_HEADERS_MAX_REINSERTS) {
+      subGaveUp = true;
       if (subPlaced()) removeSubHeaders();
       return;
     }
     injectSubHeadersCSS();
-    const top = subHeads.top || (subHeads.top = makeSubHead('top'));
-    const lower = subHeads.lower || (subHeads.lower = makeSubHead('lower'));
     setSubHeadText(top, p.labels.top);
     setSubHeadText(lower, p.labels.lower);
-    if (top.parentNode !== p.heading.parentNode || top.nextSibling !== p.heading) p.heading.before(top);
-    if (lower.parentNode !== p.contents || lower.nextSibling !== p.firstItem) p.firstItem.before(lower);
+    if (moveTop) p.heading.before(top);
+    if (moveLower) p.firstItem.before(lower);
     if (subShelf && subShelf !== p.shelf) subShelf.removeAttribute(SUB_ATTR);
     subShelf = p.shelf;
     // Last, with BYTE's header already in place: only now is YouTube's title hidden.
@@ -781,6 +795,12 @@
     for (const el of [subHeads.top, subHeads.lower]) if (el && el.parentNode) el.remove();
     document.querySelectorAll('.byte-sub-head').forEach(el => el.remove());
     document.getElementById(SUB_CSS_ID)?.remove();
+  }
+
+  // A new page visit: BYTE tries again.
+  function resetSubHeaderTries() {
+    subInserts = 0;
+    subGaveUp = false;
   }
 
   // ── Health checks ─────────────────────────────────────
@@ -1985,6 +2005,7 @@
   document.addEventListener('yt-navigate-finish', () => {
     navigating = false;
     resetHealth(); // a new page visit: every feature is tried again
+    resetSubHeaderTries();
     onesExpanded = false;
     insightExpanded = false;
     applyAll('navigate');

@@ -202,3 +202,44 @@ test('fail safe: the shelf below the first new videos, or with no title, gets no
   expect(tags(await browseHTML(page))).toBe(tags(before.replace('>Most relevant</span>', '> </span>')));
   expect(errors).toEqual([]);
 });
+
+test('YouTube keeps dropping the “Latest” header: BYTE gives up for this visit, YouTube’s header stays', async ({ page }) => {
+  const errors = await open(page, SUBS, QUIET);
+  // In a hidden tab the health checks judge nothing, so only the cap can stop it.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  // YouTube's grid, as it might misbehave: every "Latest" row BYTE adds is removed again.
+  await page.evaluate(() => {
+    window.__dropped = 0;
+    new MutationObserver(records => {
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          if (n.classList?.contains('byte-sub-lower')) { window.__dropped++; n.remove(); }
+        }
+      }
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+  await addPage(page);
+  // BYTE stops trying: none of its nodes or its attribute are left, YouTube's title shows.
+  await expect.poll(() => page.evaluate(() => window.__dropped), { timeout: 15_000 }).toBeGreaterThan(5);
+  await expect.poll(() => placement(page), { timeout: 15_000 }).toEqual({ top: null, lower: null, marked: false, count: 0 });
+  await expect(page.locator('#rich-shelf-header h2')).toBeVisible();
+  const dropped = await page.evaluate(() => window.__dropped);
+  expect(dropped).toBeLessThanOrEqual(21); // the first placement + at most 20 re-insertions
+  // Later ticks try no more.
+  await tick(page);
+  await tick(page);
+  expect(await page.evaluate(() => window.__dropped)).toBe(dropped);
+  expect(await placement(page)).toEqual({ top: null, lower: null, marked: false, count: 0 });
+  // A new visit tries again.
+  await page.evaluate(() => {
+    const subs = document.querySelector('ytd-browse[page-subtype="subscriptions"]');
+    window.__navigate('/', window.__page('home', window.__cards(['a', 'b'])));
+    window.__navigate('/feed/subscriptions', subs);
+  });
+  await expect.poll(() => page.evaluate(() => window.__dropped)).toBeGreaterThan(dropped);
+  expect(errors).toEqual([]);
+});

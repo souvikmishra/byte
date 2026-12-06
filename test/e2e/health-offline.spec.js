@@ -104,6 +104,60 @@ test('× folds the notice away for this visit; a new visit shows it again, and E
   expect(errors).toEqual([]);
 });
 
+test('the notice is announced: its status region goes in empty and gets its words after', async ({ page }) => {
+  const errors = await open(page, SUBS);
+  await page.evaluate(() => {
+    window.__noticeAtInsert = [];
+    // Observer callbacks run after the inserting task: text set in that same
+    // task would already be here, so empty means it came in a later one.
+    new MutationObserver(records => {
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          if (n.nodeType === 1 && n.hasAttribute('data-byte-notice')) {
+            const status = n.querySelector('[role="status"]');
+            window.__noticeAtInsert.push({ status: !!status, text: status ? status.querySelector('.byte-note-msg').textContent : null });
+          }
+        }
+      }
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+  await addPage(page);
+  await expect.poll(() => headersPlaced(page)).toBe(2);
+  await breakFeatures(page, 'subHeaders');
+  await tick(page);
+  await expect(notice(page).locator('.byte-note-msg')).toHaveText('BYTE couldn’t place its section headers. YouTube may have changed this page. They’re off here for now.');
+  expect(await page.evaluate(() => window.__noticeAtInsert)).toEqual([{ status: true, text: '' }]);
+  // The buttons are there from the start.
+  await expect(notice(page).getByRole('button', { name: 'Turn off section headers' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('dismissing from the keyboard moves focus to what comes next on the page, not to nowhere', async ({ page }) => {
+  const errors = await brokenSubs(page);
+  await notice(page).getByRole('button', { name: 'Dismiss' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  // The channel bar follows the notice: its first control has focus.
+  expect(await page.evaluate(() => {
+    const a = document.activeElement;
+    return { inBar: !!a?.closest('#byte-insight'), body: a === document.body };
+  })).toEqual({ inBar: true, body: false });
+  expect(errors).toEqual([]);
+});
+
+test('Esc with the channel bar paused: focus goes to the first video after the notice', async ({ page }) => {
+  const errors = await brokenSubs(page, 'channelBar');
+  await notice(page, 'channelBar').getByRole('link', { name: 'Report' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect(await page.evaluate(() => {
+    const a = document.activeElement;
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    return { inGrid: !!(a && grid.contains(a)), body: a === document.body };
+  })).toEqual({ inGrid: true, body: false });
+  expect(errors).toEqual([]);
+});
+
 test('“Turn off section headers” writes the setting; the notice says so and the icon is told', async ({ page }) => {
   const errors = await brokenSubs(page);
   await notice(page).getByRole('button', { name: 'Turn off section headers' }).click();

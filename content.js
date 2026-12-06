@@ -963,7 +963,13 @@
 
   const NOTICE_CSS_ID = 'byte-notice-css';
   const NOTICE_ATTR = 'data-byte-notice';
-  const notices = new Map(); // feature -> { wrap, mode }
+  // The status region goes in empty and gets its words this long after, so
+  // screen readers hear them as a change (a region inserted full is often silent).
+  const NOTICE_ANNOUNCE_MS = 100;
+  // What can take focus when the notice goes (focus moves to the next one).
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
+  const FOCUS_MAX_SCAN = 2000;
+  const notices = new Map(); // feature -> { wrap, mode, quiet }
 
   const NOTICE_CSS = `
     .byte-note-wrap {
@@ -1161,14 +1167,18 @@
     if (mode === n.mode) return;
     n.mode = mode;
     const copy = Core.noticeCopy(feature, mode);
-    const msg = n.wrap.querySelector('.byte-note-msg');
-    const strong = document.createElement('strong');
-    strong.textContent = copy.lead;
-    msg.replaceChildren(strong, document.createTextNode(` ${copy.rest}`));
+    if (!n.quiet) writeNoticeText(n.wrap, copy); // the first words wait for showNotice's timer
     const off = n.wrap.querySelector('[data-byte-act="off"]');
     off.textContent = copy.turnOff || '';
     off.hidden = !copy.turnOff;
     n.wrap.querySelector('.byte-nbtn.byte-quiet').hidden = mode === 'off';
+  }
+
+  function writeNoticeText(wrap, copy) {
+    const msg = wrap.querySelector('.byte-note-msg');
+    const strong = document.createElement('strong');
+    strong.textContent = copy.lead;
+    msg.replaceChildren(strong, document.createTextNode(` ${copy.rest}`));
   }
 
   function syncNotices() {
@@ -1190,10 +1200,30 @@
         (document.head || document.documentElement).appendChild(css);
       }
       const wrap = buildNotice(feature);
-      notices.set(feature, { wrap, mode: null });
-      syncNotice(feature);
+      const n = { wrap, mode: null, quiet: true };
+      notices.set(feature, n);
+      syncNotice(feature); // the buttons; the message stays empty for now
       place.parent.insertBefore(wrap, place.before);
+      setTimeout(() => {
+        if (notices.get(feature) !== n) return; // dismissed, or a new page visit
+        n.quiet = false;
+        try { writeNoticeText(wrap, Core.noticeCopy(feature, n.mode)); } catch (_) { /* fail safe */ }
+      }, NOTICE_ANNOUNCE_MS);
     } catch (_) { notices.delete(feature); /* fail safe: no notice; the icon and popup still tell */ }
+  }
+
+  // The first element after `el` (outside it) that keyboard focus can land on,
+  // or null. Bounded walk in document order.
+  function focusableAfter(el) {
+    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT);
+    walker.currentNode = el;
+    let node = walker.nextSibling();
+    while (!node && walker.parentNode()) node = walker.nextSibling();
+    for (let read = 0; node && read < FOCUS_MAX_SCAN; read++, node = walker.nextNode()) {
+      if (node.matches(FOCUSABLE) && node.tabIndex >= 0 && !node.closest('[inert], [aria-hidden="true"]')
+        && (node.checkVisibility ? node.checkVisibility({ visibilityProperty: true }) : node.getClientRects().length > 0)) return node;
+    }
+    return null;
   }
 
   // Folds away (Web Animations, ends on a timer), then goes. Not shown again on this visit.
@@ -1202,7 +1232,13 @@
     notices.delete(feature);
     if (!n) return;
     const { wrap } = n;
-    if (wrap.contains(document.activeElement)) document.activeElement.blur();
+    if (wrap.contains(document.activeElement)) {
+      // Focus goes on to what follows the notice; nowhere (the page) only if nothing does.
+      let next = null;
+      try { next = focusableAfter(wrap); } catch (_) { next = null; }
+      if (next) next.focus({ preventScroll: true });
+      if (wrap.contains(document.activeElement)) document.activeElement.blur();
+    }
     let folding = false;
     try {
       if (wrap.isConnected && canAnimate()) {

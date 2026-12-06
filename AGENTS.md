@@ -60,7 +60,7 @@ Setup once: `npm install && npx playwright install chromium`. Dev-only; nothing 
 Pure logic lives in `lib/core.js`: a plain script that `manifest.json` loads before `content.js` (shared content-script world, global `ByteCore`) and that tests `require()`. Put new pure logic there, not in the IIFE.
 
 Writing e2e tests (`test/e2e/`):
-- Use the fixtures in `fixtures.js`: each test gets a fresh profile with the extension, and **fails if the extension throws or logs `console.error` in the YouTube tab** (collected via CDP, since content-script errors are invisible to `pageerror`).
+- Use the fixtures in `fixtures.js`: each test gets a fresh profile with the extension, and **fails if the extension throws or logs `console.error` in the YouTube tab** (collected via CDP, since content-script errors are invisible to `pageerror`). After a passing test it also **fails if a health check failed on the YouTube tab** (a `[data-byte-notice]` on the page, or `GET_STATUS` `health` not `[]`): on live YouTube that is a false positive. A spec that forces a failure on purpose opts out with `test.use({ healthGuard: false })`; the debug flag opts out by itself.
 - Put YouTube selectors and flows in `youtube.js`. Wait on conditions (`expect(...)`, `expect.poll`), never `waitForTimeout`.
 - `extension.setStorage()`/`getStorage()` open a tab, which changes the active tab. Use them before navigating. During a popup flow, use `extension.storageIn(popup)`. `popup.js` messages the *active* tab, so `extension.openPopup(page)` brings `page` back to the front.
 - Signed-out fresh profiles get an **empty home feed**; test grid/thumbnail features on a channel's `/videos` tab and Shorts on search (`cat`).

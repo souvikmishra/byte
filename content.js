@@ -800,18 +800,17 @@
 
   // Measurements for Core.HEALTH_CHECKS[feature].decide. Reads only; bounded.
   const HEALTH_MEASURES = {
-    // A picks shelf at the top of the feed (within the first row), and
-    // BYTE's header right above its title, visible. No shelf there (none
-    // today, signed out, or another shelf further down) says nothing.
+    // A picks shelf at the top of the feed, and BYTE's header right above its
+    // title, visible. No shelf there (none today, signed out, or one after a
+    // card) says nothing: like findSubPlacement, any card before the shelf,
+    // shown or hidden, means BYTE places nothing on purpose.
     subHeaders() {
       const contents = activePage().querySelector(SUB.contents);
       let shelf = false;
       if (contents) {
-        const row = state.gridColumns || Core.HEALTH.SHELF_MAX_ITEMS;
-        let items = 0;
         for (const el of contents.children) {
-          if (!(el.offsetHeight > 0)) continue; // not laid out: hidden, or not rendered yet
-          if (el.matches(SUB.item)) { if (++items > row) break; continue; }
+          if (el.matches(SUB.item)) break; // a card first: placement gives up on purpose
+          if (!(el.offsetHeight > 0)) continue; // a section not laid out: hidden, or not rendered yet
           if (el.matches(SUB.section) && looksLikePicks(el)) { shelf = true; break; }
         }
       }

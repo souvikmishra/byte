@@ -146,16 +146,16 @@ test('only the broken feature is reported: the others pass their real checks mea
   expect(errors).toEqual([]);
 });
 
-test('a real failure: the picks shelf pushed down within the first row is noticed once it holds', async ({ page }) => {
+test('a real failure: the shelf’s heading is no longer an h2, so BYTE can’t place its header; noticed once it holds', async ({ page }) => {
   const errors = await open(page, SUBS, { byte_channel_bar: false });
   await addPage(page);
   await expect.poll(() => headersPlaced(page)).toBe(2);
   await page.evaluate(() => {
-    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
-    const items = grid.querySelectorAll(':scope > ytd-rich-item-renderer');
-    const section = grid.querySelector(':scope > ytd-rich-section-renderer');
-    // Two videos before the shelf: still the top of the feed (3 per row), but not where BYTE expects it.
-    for (const item of [...items].slice(0, 2)) grid.insertBefore(item, section);
+    // YouTube swaps its heading element: the same title, in a div.
+    const h2 = document.querySelector('#rich-shelf-header h2');
+    const div = document.createElement('div');
+    div.append(...h2.childNodes);
+    h2.replaceWith(div);
   });
   await expect.poll(() => headersPlaced(page)).toBe(0); // fail safe at once
   await expect(notice(page)).toBeVisible(); // told once it held
@@ -259,6 +259,37 @@ test('no picks shelf, a titled shelf further down the feed: no failure', async (
     grid.querySelectorAll(':scope > ytd-rich-item-renderer')[3].after(picks); // after the first row (3 per row)
   });
   expect(await headersPlaced(page)).toBe(0); // BYTE places nothing (Task 2's rule)
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect((await status(page)).health).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// Placement gives up on purpose when any card comes before the shelf (not
+// today's layout); the check says nothing then, whether that card is shown or not.
+test('a hidden card before the shelf: BYTE places nothing, YouTube’s header is untouched, no failure', async ({ page }) => {
+  const errors = await subsPage(page, () => {
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    const card = grid.querySelector(':scope > ytd-rich-item-renderer').cloneNode(true);
+    card.style.setProperty('display', 'none');
+    grid.prepend(card);
+  });
+  expect(await headersPlaced(page)).toBe(0);
+  await expect(page.locator('ytd-rich-shelf-renderer[data-byte-headers]')).toHaveCount(0);
+  await expect(page.locator('#rich-shelf-header h2')).toBeVisible();
+  await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
+  expect((await status(page)).health).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('videos before the shelf within the first row: BYTE places nothing on purpose, so no failure', async ({ page }) => {
+  const errors = await subsPage(page, () => {
+    const grid = document.querySelector('ytd-rich-grid-renderer > #contents');
+    const items = grid.querySelectorAll(':scope > ytd-rich-item-renderer');
+    const section = grid.querySelector(':scope > ytd-rich-section-renderer');
+    for (const item of [...items].slice(0, 2)) grid.insertBefore(item, section);
+  });
+  expect(await headersPlaced(page)).toBe(0);
+  await expect(page.locator('#rich-shelf-header h2')).toBeVisible();
   await expect(page.locator('[data-byte-notice]')).toHaveCount(0);
   expect((await status(page)).health).toEqual([]);
   expect(errors).toEqual([]);

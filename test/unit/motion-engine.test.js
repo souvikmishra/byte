@@ -61,6 +61,7 @@ function stubPage({ hideShorts, reduced = false }) {
   class MutationObserver { observe() {} disconnect() {} }
   const ctx = vm.createContext({
     document, chrome, MutationObserver,
+    location: { pathname: '/', search: '', hash: '', hostname: 'www.youtube.com' },
     matchMedia: () => ({ matches: reduced }),
     getComputedStyle: () => ({}),
     innerHeight: 900,

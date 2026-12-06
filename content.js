@@ -668,6 +668,116 @@
     syncExpanded(bar);
   }
 
+  // ── Subscriptions headers (B3) ────────────────────────
+  // On the active Subscriptions page: BYTE's header in the picks shelf's own
+  // header row ("<shelf title> · picked by YouTube"), and "Latest · newest
+  // first" as a full-width row before the first chronological video. YouTube's
+  // title is hidden only by CSS on [data-byte-headers], set once BYTE's header
+  // is in place; removing BYTE's nodes and the attribute gives YouTube's page
+  // back exactly. Anything unexpected places nothing. Port of design/reviews
+  // round 2, B3.
+
+  const SUB = Core.SUB_SHELF_SELECTORS;
+  const SUB_ATTR = Core.SUB_HEADERS_ATTR;
+  const SUB_CSS_ID = 'byte-sub-headers-css';
+  const subHeads = { top: null, lower: null }; // BYTE's two header elements, made once
+  let subShelf = null; // the shelf BYTE marked, or null
+
+  // Where the headers go on the active page, or null when the page isn't the
+  // shape BYTE expects: the first picks section among the grid's rows, with
+  // no video before it and one after it, and a titled heading in its header.
+  function findSubPlacement() {
+    const contents = activePage().querySelector(SUB.contents);
+    if (!contents) return null;
+    let section = null;
+    for (const el of contents.children) {
+      if (el.matches(SUB.item)) return null; // a video before any shelf: not today's layout
+      if (el.matches(SUB.section)) { section = el; break; }
+    }
+    if (!section) return null;
+    let firstItem = section.nextElementSibling;
+    while (firstItem && !firstItem.matches(SUB.item)) firstItem = firstItem.nextElementSibling;
+    const shelf = section.querySelector(SUB.shelf);
+    const header = shelf && shelf.querySelector(SUB.header);
+    const title = shelf && shelf.querySelector(SUB.title);
+    const heading = title && title.closest(SUB.heading);
+    const labels = title && Core.subHeaderLabels(title.textContent);
+    if (!firstItem || !header || !heading || !header.contains(heading) || !labels) return null;
+    return { contents, section, shelf, heading, firstItem, labels };
+  }
+
+  function makeSubHead(kind) {
+    const el = document.createElement('div');
+    el.className = `byte-sub-head byte-sub-${kind}`;
+    el.setAttribute('role', 'heading');
+    el.setAttribute('aria-level', '2');
+    const t = document.createElement('span');
+    t.className = 'byte-sh-t';
+    const lead = document.createElement('span');
+    lead.className = 'byte-sh-lead';
+    lead.appendChild(document.createTextNode(''));
+    const sep = document.createElement('span');
+    sep.className = 'byte-sh-s';
+    sep.setAttribute('aria-hidden', 'true');
+    sep.textContent = '·';
+    t.append(lead, sep, document.createTextNode(''));
+    el.appendChild(t);
+    return el;
+  }
+
+  // Text through the existing text nodes: a changed title is a characterData
+  // write, not a childList one. No-op writes skipped.
+  function setSubHeadText(el, { lead, note, label }) {
+    const t = el.firstChild;
+    if (t.firstChild.firstChild.data !== lead) t.firstChild.firstChild.data = lead;
+    if (t.lastChild.data !== note) t.lastChild.data = note;
+    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
+  }
+
+  function injectSubHeadersCSS() {
+    if (document.getElementById(SUB_CSS_ID)) return;
+    const el = document.createElement('style');
+    el.id = SUB_CSS_ID;
+    el.textContent = Core.buildSubHeadersCSS();
+    (document.head || document.documentElement).appendChild(el);
+  }
+
+  const subPlaced = () => !!(subShelf || subHeads.top?.parentNode || subHeads.lower?.parentNode);
+
+  // Runs on every commit and on observer ticks. Each write happens only when
+  // something is out of place, so a placed page costs reads only.
+  function updateSubHeaders() {
+    let p = null;
+    if (state.subHeaders && Core.pageKind(location.pathname) === 'subscriptions') {
+      try { p = findSubPlacement(); } catch (_) { p = null; } // fail safe: YouTube's page as is
+    }
+    if (!p) {
+      if (subPlaced()) removeSubHeaders();
+      return;
+    }
+    injectSubHeadersCSS();
+    const top = subHeads.top || (subHeads.top = makeSubHead('top'));
+    const lower = subHeads.lower || (subHeads.lower = makeSubHead('lower'));
+    setSubHeadText(top, p.labels.top);
+    setSubHeadText(lower, p.labels.lower);
+    if (top.parentNode !== p.heading.parentNode || top.nextSibling !== p.heading) p.heading.before(top);
+    if (lower.parentNode !== p.contents || lower.nextSibling !== p.firstItem) p.firstItem.before(lower);
+    if (subShelf && subShelf !== p.shelf) subShelf.removeAttribute(SUB_ATTR);
+    subShelf = p.shelf;
+    // Last, with BYTE's header already in place: only now is YouTube's title hidden.
+    if (!subShelf.hasAttribute(SUB_ATTR)) subShelf.setAttribute(SUB_ATTR, '');
+  }
+
+  // YouTube's page as it was: the attribute first (its title shows again),
+  // then BYTE's nodes, then the stylesheet.
+  function removeSubHeaders() {
+    subShelf = null;
+    document.querySelectorAll(`[${SUB_ATTR}]`).forEach(el => el.removeAttribute(SUB_ATTR));
+    for (const el of [subHeads.top, subHeads.lower]) if (el && el.parentNode) el.remove();
+    document.querySelectorAll('.byte-sub-head').forEach(el => el.remove());
+    document.getElementById(SUB_CSS_ID)?.remove();
+  }
+
   // ── Feed memory ───────────────────────────────────────
   // The last feed BYTE measured, for the popup's channel-share face. Local only.
 
@@ -772,6 +882,7 @@
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
       if (state.channelBar && !barBusy) updateInsightBar(getChannels);
+      if (state.subHeaders || subPlaced()) updateSubHeaders();
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
       rememberFeed(getChannels);
@@ -1367,8 +1478,10 @@
       removeInsightBar();
     }
 
+    if (state.subHeaders) updateSubHeaders(); else removeSubHeaders();
+
     const visualOn = state.hideShorts || state.hidePromos || state.hideThumbs
-      || state.channelBar || state.gridColumns !== null;
+      || state.channelBar || state.subHeaders || state.gridColumns !== null;
     if (visualOn) {
       startObserver();
       countNewElements();

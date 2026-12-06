@@ -29,6 +29,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
     byte_hide_promos: true,
     byte_miniplayer: true,
     byte_start_subs: true,
+    byte_sub_headers: true,
   });
 });
 

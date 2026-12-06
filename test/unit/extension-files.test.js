@@ -181,7 +181,8 @@ function runContent({ matchMedia = () => ({ matches: false }), data = {} } = {})
     runtime: { onMessage: { addListener: () => {} }, onConnect: { addListener: () => {} } },
   };
   class MutationObserver { observe() {} disconnect() {} }
-  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia });
+  const location = { pathname: '/', search: '', hash: '', hostname: 'www.youtube.com' };
+  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia, location });
   ctx.globalThis = ctx;
   for (const f of manifest.content_scripts[0].js) vm.runInContext(read(f), ctx, { filename: f });
   return {

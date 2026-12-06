@@ -6,7 +6,7 @@ const Core = require('../../lib/core.js');
 
 test('readSettings defaults', () => {
   assert.deepEqual(Core.readSettings({}), { hideShorts: true, paused: false, channelBar: true, accent: 'lime', theme: 'system',
-    gridColumns: 3, hideThumbs: false, hidePromos: true, miniplayer: true, startSubs: true });
+    gridColumns: 3, hideThumbs: false, hidePromos: true, miniplayer: true, startSubs: true, subHeaders: true });
   assert.deepEqual(Core.readSettings(undefined), Core.readSettings({}));
 });
 
@@ -22,9 +22,10 @@ test('readSettings: stored values win over defaults', () => {
     [Core.STORAGE.HIDE_PROMOS]: false,
     [Core.STORAGE.MINIPLAYER]: false,
     [Core.STORAGE.START_SUBS]: false,
+    [Core.STORAGE.SUB_HEADERS]: false,
   });
   assert.deepEqual(s, { hideShorts: false, paused: true, channelBar: false, accent: 'violet', theme: 'dark',
-    gridColumns: 6, hideThumbs: true, hidePromos: false, miniplayer: false, startSubs: false });
+    gridColumns: 6, hideThumbs: true, hidePromos: false, miniplayer: false, startSubs: false, subHeaders: false });
 });
 
 test('readSettings ignores corrupt values', () => {
@@ -62,7 +63,21 @@ test('PALETTES holds the four accents', () => {
 
 test('effectiveState: paused turns everything off, including the mini player', () => {
   const e = Core.effectiveState(Core.readSettings({ byte_paused: true }));
-  assert.deepEqual(e, { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null, miniplayer: false, startSubs: false });
+  assert.deepEqual(e, { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null, miniplayer: false, startSubs: false, subHeaders: false });
+});
+
+test('readSettings: only an explicit false turns Subscriptions headers off', () => {
+  for (const v of [undefined, null, 0, '', 'false', true]) {
+    assert.equal(Core.readSettings({ [Core.STORAGE.SUB_HEADERS]: v }).subHeaders, true, JSON.stringify(v));
+  }
+  assert.equal(Core.STORAGE.SUB_HEADERS, 'byte_sub_headers');
+});
+
+test('effectiveState: Subscriptions headers follow the setting; pause and compare turn them off', () => {
+  assert.equal(Core.effectiveState(Core.readSettings({})).subHeaders, true);
+  assert.equal(Core.effectiveState(Core.readSettings({ byte_sub_headers: false })).subHeaders, false);
+  assert.equal(Core.effectiveState(Core.readSettings({ byte_paused: true })).subHeaders, false);
+  assert.equal(Core.effectiveState(Core.readSettings({}), { comparing: true }).subHeaders, false);
 });
 
 test('effectiveState: comparing turns visuals off but keeps the mini player', () => {
@@ -459,9 +474,12 @@ test('feedCopy: varied floor survives float error (29/100 is 29%)', () => {
   assert.equal(Core.feedCopy(stat)[1], '40 channels across 100 videos; your top 3 fill 29%');
 });
 
-test('FEATURES lists the seven features in popup order', () => {
+test('FEATURES lists the eight features in popup order', () => {
   assert.deepEqual(Core.FEATURES.map(f => f.id),
-    ['startSubs', 'shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']);
+    ['startSubs', 'subHeaders', 'shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']);
+  const sub = Core.FEATURES.find(f => f.id === 'subHeaders');
+  assert.equal(sub.label, 'Subscriptions headers');
+  assert.equal(sub.caption, 'Mark YouTube\u2019s picks and where your newest videos start.');
   assert.ok(Core.FEATURES.every(f => f.label && f.caption));
 });
 
@@ -735,4 +753,44 @@ test('hasAuthCookie: a readable Google auth cookie by exact name', () => {
   assert.equal(Core.hasAuthCookie('SOCS=CAI; PREF=SAPISID=1; XSAPISID=2'), false);
   assert.equal(Core.hasAuthCookie(''), false);
   assert.equal(Core.hasAuthCookie(undefined), false);
+});
+
+// ── Subscriptions headers ───────────────────────────────
+
+test('SUB_SHELF_SELECTORS name the shelf by structure, never by its English title', () => {
+  const S = Core.SUB_SHELF_SELECTORS;
+  assert.ok(Object.isFrozen(S));
+  assert.equal(S.contents, 'ytd-rich-grid-renderer #contents');
+  assert.ok(S.section.startsWith('ytd-rich-section-renderer:has(ytd-rich-shelf-renderer)'));
+  assert.ok(S.section.includes(':not(:has(ytm-shorts-lockup-view-model'), 'a Shorts shelf is never the picks shelf');
+  assert.equal(S.shelf, 'ytd-rich-shelf-renderer');
+  assert.equal(S.header, '#rich-shelf-header');
+  assert.equal(S.title, '#rich-shelf-header #title');
+  assert.equal(S.item, 'ytd-rich-item-renderer');
+  assert.ok(!JSON.stringify(S).includes('Most relevant'));
+  assert.equal(Core.SUB_HEADERS_ATTR, 'data-byte-headers');
+});
+
+test('subHeaderLabels: the shelf\u2019s own title plus BYTE\u2019s words', () => {
+  const l = Core.subHeaderLabels('Most relevant');
+  assert.deepEqual(l.top, { lead: 'Most relevant', note: 'picked by YouTube', label: 'Most relevant, picked by YouTube' });
+  assert.deepEqual(l.lower, { lead: 'Latest', note: 'newest first', label: 'Latest, newest first' });
+  // Any locale: whatever YouTube calls the shelf.
+  assert.equal(Core.subHeaderLabels('  Les plus\n pertinentes ').top.lead, 'Les plus pertinentes');
+  for (const t of ['', '   ', null, undefined]) assert.equal(Core.subHeaderLabels(t), null, JSON.stringify(t));
+});
+
+test('buildSubHeadersCSS hides YouTube\u2019s shelf title only on a shelf BYTE marked, never its controls', () => {
+  const css = Core.buildSubHeadersCSS();
+  const hides = css.split('}').filter(rule => /display:\s*none/.test(rule));
+  assert.equal(hides.length, 1);
+  assert.match(hides[0], /ytd-rich-shelf-renderer\[data-byte-headers\] #rich-shelf-header h2\s*\{/);
+  assert.ok(!css.includes('#menu-container'), 'YouTube\u2019s buttons are left alone');
+  assert.ok(!/show-more/i.test(css));
+  assert.match(css, /\.byte-sub-lower[^{]*\{[^}]*flex-basis:\s*100%/);
+});
+
+test('HIGHLIGHT_SELECTORS.subHeaders outlines the marked shelf and the divider', () => {
+  assert.deepEqual(Core.HIGHLIGHT_SELECTORS.subHeaders, ['ytd-rich-shelf-renderer[data-byte-headers]', '.byte-sub-lower']);
+  assert.ok(!Core.buildHighlightCSS('subHeaders', '#C6F135').includes('display'));
 });

@@ -52,13 +52,50 @@ Colour is the frosting, not the cake. Accents appear only where they mean someth
 
 ## Channel bar (on YouTube)
 
-One quiet row: "N channels · M videos", a share meter, the repeat channels as avatars (each with its video count), and a "+N more" pill that unfolds the rest (one-video channels as a stack of small greyscale avatars that wake up on hover; initials only when a channel has no image) and folds it back ("Show less"). It never grows past one line. The only accent is the ring on loop avatars and the meter fill; on light YouTube the ring is darkened with `color-mix` so lime stays visible. Everything else uses YouTube's own `--yt-sys-color-baseline--*` variables, with dark fallbacks, so it matches both of YouTube's themes.
+One button row that unfolds, and never grows past one line: "N channels · M videos", a **share strip**, and the callout, then a chevron. The strip is flexible (it takes the width the other two leave) and has one slice per repeat channel, sized by videos (up to 24), plus one quiet slice for everything else. Loop channels' slices wear the accent; the others alternate greys. The only accent on the bar is the strip's loop slices and the loop names' underline; on light YouTube it is darkened with `color-mix` so lime stays visible. Everything else uses YouTube's own `--yt-sys-color-baseline--*` variables, with dark fallbacks, so it matches both themes.
 
 **The loop rule:** only channels with at least 2 videos can be in a loop. If at most 10 of them together fill at least 50% of the feed, those are "the loop"; otherwise the feed is "Varied feed" and nothing gets the accent. The popup chart shows the top 24 bars and "+N more".
+
+**The callout** (`Core.calloutParts`) says which it is, in plain words:
+- Loop: one name ("Kurzgesagt fills most of your feed"), two names ("A and B fill ..."), or two names and "N more"; when two names don't fit `CALLOUT_NAME_BUDGET` (24 characters) it is one name and "+N". Names are shortened to 28 characters.
+- Varied: "Most from X". No repeats at all: "One video per channel".
+
+**Counts are on hover**, not on the row: every strip slice, name, "N more" and share phrase carries a `data-byte-tip` read by one shared tooltip, placed below its target and clamped inside the bar (`Core.tipPosition`). The toggle button's accessible name carries the same information, so nothing is hover-only.
+
+**Unfolded**, the bar shows a ranked list of the repeat channels (rank, avatar, name, count), then one line "+N channels with one video each" with its own chevron: a second toggle that unfolds those names as a names-only list. It folds back on navigation.
+
+**Avatars:** YouTube only fills a channel's picture for cards near the screen, so BYTE remembers each picture the first time it sees it (`Core.rememberAvatars`, one map per page session, never overwritten) and fills it in for channels whose card has none (`Core.mergeAvatars`). A channel with no picture yet gets a monogram: its initials on a colour from a name hash (`Core.monogram`). Photos replace monograms as they turn up.
 
 | Light, collapsed | Light, expanded | Dark, collapsed | Dark, expanded |
 |---|---|---|---|
 | ![](screenshots/page/bar-light-collapsed.png) | ![](screenshots/page/bar-light-expanded.png) | ![](screenshots/page/bar-dark-collapsed.png) | ![](screenshots/page/bar-dark-expanded.png) |
+
+## Subscriptions headers
+
+On the Subscriptions feed BYTE marks YouTube's own picks shelf ("..., picked by YouTube", using the shelf's own title) and where your newest videos start ("Latest, newest first"), with plain section headers (`byte_sub_headers`, on by default; the popup row is "Subscriptions headers"). It is additive: the picks shelf gets `data-byte-headers` and BYTE adds a header above it and one above the newer videos (`.byte-sub-lower`); YouTube's own shelf title is hidden by CSS only while the attribute is there. Turning the setting off removes BYTE's nodes and the attribute and leaves everything else as it was. Placement (`findSubPlacement`) only trusts a picks shelf near the top; if it can't find one it does nothing.
+
+## When YouTube changes
+
+YouTube changes its page without notice, so every DOM feature declares a health check in `Core.HEALTH_CHECKS`. A check only reads the page. It does not run while a page is navigating, during motion, or in a hidden tab (suspicions start over when the tab is hidden), and a failure must hold for 1.5s (`HEALTH.CONFIRM_MS`) before it counts, because YouTube renders in steps. A confirmed failure puts that feature back to YouTube's own layout for that page visit only (the setting is not changed), and says so in four places.
+
+| Feature | Check | Runs on | Fails when | Falls back to |
+|---|---|---|---|---|
+| Subscriptions headers | `header-placed` | Subscriptions | a picks shelf is there but BYTE's header isn't right above it and visible | headers off for this page |
+| Videos per row | `row-count` | Home, Subscriptions | the grid doesn't show the columns asked for | YouTube's own grid |
+| Hide Shorts | `shorts-visible` | Home, Subscriptions, search | Shorts links are still visible after the CSS has been in | **keeps hiding** what it can; never reveals |
+| Channel bar | `grid-found` | Home, Subscriptions | the page has video cards but the bar found no grid | bar off for this page |
+
+A fallback never reveals content BYTE hid: Shorts failing means "some got through", not "Shorts are back".
+
+How it is surfaced:
+- **Notice:** one calm line on the page, once per feature per page, naming what stepped back, with a "Turn off ..." action where there is something to turn off and a "Report" link.
+- **Toolbar icon:** the outline tile (the mark drawn as an outline, `ByteMark.markOutlinePixels`), on that tab only, with the tooltip naming the feature. A page load or a healthy page brings the accent tile back.
+- **Popup:** the feature's row gets a second line ("Paused on this page"; for Shorts, "Some got through on this page").
+- **Footer:** while anything failed, "Suggest a feature" becomes "Report a problem on this page", a prefilled GitHub issue. It holds five fields only: feature, failed check, page kind, BYTE version, browser family. Never a URL, video id, channel name or title, and each field is checked against what it can be.
+
+| Popup, a feature paused |
+|---|
+| ![](screenshots/popup/broken-subheaders.png) |
 
 ## Type, spacing, motion
 
@@ -97,7 +134,7 @@ These are made with sample data (a stubbed Home feed), not a real account.
 |---|---|---|---|---|
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
-All 25 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+All 26 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
 
 ## Design reviews
 

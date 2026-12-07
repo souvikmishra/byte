@@ -43,9 +43,10 @@ test.describe('Popup window', () => {
   test('fallback on a YouTube page that isn’t Home', async ({ page, extension }) => {
     await yt.gotoYouTube(page, GRID_PAGE);
     const popup = await openConnected(extension, page);
-    await expect(popup.locator('#mirror-headline')).toHaveText('Nothing to measure here');
-    await expect(popup.locator('#mirror-sub'))
-      .toHaveText('Open your YouTube home page to see which channels fill your feed.');
+    // A fresh profile has no feed memory, so a channel page shows the receipt.
+    await expect(popup.locator('#mirror-headline')).toHaveText(/^(BYTE hid .* here|Nothing to hide here)$/);
+    await expect(popup.locator('#mirror-bars')).toBeHidden();
+    await expect(popup.locator('#where')).toBeHidden();
   });
 
   test('hold to compare shows Shorts and the summary; release hides them', async ({ page, extension }) => {

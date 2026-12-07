@@ -14,14 +14,14 @@
   const MARK_PX = 24;
   const WORDMARK_PX = 24; // 2px pixels: caps are 16px of it
   const BACK_TO_MIRROR_MS = 900; // after compare, "With BYTE" shows before the mirror returns
-  const DENSE_BARS = 24;         // more channels than this get thinner gaps
+  const MAX_BARS = 24;           // the chart draws this many channels, then "+N more"
+  const DENSE_BARS = 16;         // more bars than this get thinner gaps
+  const STATUS_REFRESH_MS = 500; // after a settings change, re-read the page once its motion has committed
 
-  // [headline, sub] for the mirror when there is no stat to show.
+  // [headline, sub] when the window is not about a YouTube page. Pages: Core.pageCopy.
   const COPY = {
     paused:      ['BYTE is paused', 'Your YouTube is back to normal.'],
     outside:     ['Nothing to measure here', 'Open YouTube to see what your feed is made of.'],
-    notHome:     ['Nothing to measure here', 'Open your YouTube home page to see which channels fill your feed.'],
-    emptyHome:   ['Nothing to measure here', 'BYTE found no videos on this page yet.'],
     unreachable: ['Nothing to measure here', 'Reload this YouTube tab so BYTE can see it.'],
     loading:     ['', ''],
   };
@@ -70,8 +70,15 @@
     return node;
   }
 
+  // Popup 2 (round 3): a muted line under a row whose feature stepped back on
+  // this page. The switch keeps the setting; only this page changed. Kept out
+  // of the label's name; while shown, it is the control's description.
+  const rowNotes = {};
+
   function buildRow(f) {
-    const label = el('span', { className: 'label', id: `label-${f.id}`, textContent: f.label });
+    const note = el('span', { className: 'note', id: `note-${f.id}`, textContent: 'Paused on this page', 'aria-hidden': 'true', hidden: true });
+    rowNotes[f.id] = note;
+    const label = el('span', { className: 'label', id: `label-${f.id}` }, [f.label, note]);
     if (f.id === 'grid') {
       gridDec = el('button', { type: 'button', id: 'grid-dec', textContent: '−', 'aria-label': 'Fewer videos per row' });
       gridCount = el('span', { id: 'grid-count', 'aria-live': 'polite' });
@@ -166,6 +173,7 @@
     Object.assign(written, changes);
     if (!loaded) Object.keys(changes).forEach(k => savedBeforeLoad.add(k));
     if (store) store.set(changes);
+    refreshStatus();
   }
 
   // ── Controls ──────────────────────────────────────────
@@ -187,18 +195,23 @@
   const headlineEl = $('mirror-headline');
   const subEl = $('mirror-sub');
   const barsEl = $('mirror-bars');
+  const shareEl = $('mirror-share');
+  const sharePctEl = $('mirror-share-pct');
   const captionEl = $('wf-caption');
   const summaryEl = $('summary');
   const compareBtn = $('compare');
   const whereEl = $('where');
+  const suggestEl = $('suggest');
+  const suggestLabel = $('suggest-label');
   const wireframe = globalThis.ByteWireframe.create($('wf'));
   const captions = Object.fromEntries(Core.FEATURES.map(f => [f.id, f.caption]));
 
   let port = null;                    // to the active YouTube tab's content script
-  let status = { kind: 'loading' };   // loading | outside | unreachable | page
-  let homeStat = null;                // Core.loopStat of the Home feed, or null
+  let status = { kind: 'loading' };   // loading | outside | unreachable | page (+ GET_STATUS fields)
   let hovered = null;                 // feature id of the row under the pointer
   let holding = false;
+  let compareGen = 0;                 // holds started: a status answer sampled across one is dropped
+  let refreshAfterCompare = false;    // a status refresh waits for the hold to end
   let previewKey = '';                // effective state the running preview was built from
   let backTimer = 0;
 
@@ -209,44 +222,95 @@
 
   function setStatus(next) {
     status = next;
-    const counts = next.kind === 'page' && next.page === 'home' ? next.counts : [];
-    homeStat = Core.loopStat(counts);
-    const sorted = counts.filter(n => n > 0).sort((a, b) => b - a);
-    barsEl.replaceChildren(...sorted.map((n, i) => {
-      const bar = el('i', { className: homeStat && i < homeStat.loopCount ? 'top' : '' });
-      bar.style.height = `${n / sorted[0] * 100}%`;
-      return bar;
-    }));
-    barsEl.classList.toggle('dense', sorted.length > DENSE_BARS);
     renderWindow();
   }
 
-  function mirrorCopy(stat) {
-    if (settings.paused) return COPY.paused;
-    if (status.kind !== 'page') return COPY[status.kind];
-    if (status.page !== 'home') return COPY.notHome;
-    if (!stat) return COPY.emptyHome;
-    const n = stat.loopCount;
-    return [
-      `${n} channel${n === 1 ? '' : 's'}`,
-      `fill${n === 1 ? 's' : ''} ${Math.round(stat.share * 100)}% of the ${stat.total} videos on your home page`,
-    ];
+  function drawBars(stat, counts) {
+    const sorted = counts.filter(n => n > 0).sort((a, b) => b - a);
+    const shown = sorted.slice(0, MAX_BARS);
+    const bars = shown.map((n, i) => {
+      const loop = !stat.varied && i < stat.loopCount;
+      const bar = el('i', { className: loop ? 'top' : '' });
+      bar.style.height = `${n / sorted[0] * 100}%`;
+      return bar;
+    });
+    if (sorted.length > shown.length) {
+      bars.push(el('span', { className: 'bars-more', textContent: `+${sorted.length - shown.length} more` }));
+    }
+    barsEl.replaceChildren(...bars);
+    barsEl.classList.toggle('dense', shown.length > DENSE_BARS);
+  }
+
+  // What the window says: { headline, sub, where, stat } (stat only for the mirror).
+  function windowCopy() {
+    if (settings.paused) return { headline: COPY.paused[0], sub: COPY.paused[1], where: '' };
+    if (status.kind !== 'page') {
+      const [headline, sub] = COPY[status.kind];
+      return { headline, sub, where: '' };
+    }
+    return Core.pageCopy(status, settings, data[S.FEED_MEMORY], Date.now());
   }
 
   function renderWindow() {
-    const stat = settings.paused ? null : homeStat;
-    const [headline, sub] = mirrorCopy(stat);
-    headlineEl.textContent = headline;
-    subEl.textContent = sub;
-    winEl.classList.toggle('fallback', !stat);
-    barsEl.hidden = !stat;
-    whereEl.hidden = !stat; // "your home feed" only when that is what's measured
+    const c = windowCopy();
+    headlineEl.textContent = c.headline;
+    subEl.textContent = c.sub;
+    winEl.classList.toggle('fallback', !c.stat);
+    winEl.classList.toggle('big', !!c.big);
+    shareEl.hidden = c.share === undefined;
+    if (c.share !== undefined) {
+      shareEl.classList.toggle('is-loop', !!c.loop);
+      shareEl.style.setProperty('--share', String(c.share));
+      sharePctEl.textContent = Core.sharePercent(c.share);
+    }
+    barsEl.hidden = !c.stat;
+    if (c.stat) drawBars(c.stat, status.channelCounts);
+    whereEl.textContent = c.where;
+    whereEl.hidden = !c.where;
+    renderHealth();
 
     compareBtn.disabled = !port || settings.paused;
     if (holding && compareBtn.disabled) endCompare();
     if (settings.paused && hovered) hoverRow(null); // rows are inert while paused
     // A setting changed under the hovered row: show the preview with it.
     if (hovered && !holding && stateKey() !== previewKey) showPreview();
+  }
+
+  // The page's health failures for features still on here (the setting may
+  // have changed since GET_STATUS answered).
+  function failures() {
+    if (status.kind !== 'page' || settings.paused || !Array.isArray(status.health)) return [];
+    const eff = Core.effectiveState(settings);
+    return status.health.filter(h => h && Core.HEALTH_CHECKS[h.feature]?.on(eff));
+  }
+
+  const SUGGEST_URL = suggestEl.getAttribute('href');
+
+  function extensionVersion() {
+    try { return chrome.runtime.getManifest().version; } catch (_) { return ''; }
+  }
+
+  // Popup 2's row line, and popup 3's footer link while anything failed.
+  function renderHealth() {
+    const failed = failures();
+    for (const [id, note] of Object.entries(rowNotes)) {
+      const on = failed.some(h => h.feature === id);
+      const row = note.closest('.row');
+      note.hidden = !on;
+      // "Paused on this page"; Shorts isn't paused (BYTE keeps hiding what it can).
+      if (on) note.textContent = Core.HEALTH_CHECKS[id].rowNote;
+      row.classList.toggle('two', on);
+      // A hidden element named by aria-describedby is still read: only while shown.
+      const control = row.querySelector('[role="switch"], [role="group"]');
+      if (!control) continue;
+      if (on) control.setAttribute('aria-describedby', note.id);
+      else control.removeAttribute('aria-describedby');
+    }
+    const first = failed[0];
+    suggestLabel.textContent = first ? 'Report a problem on this page' : 'Suggest a feature';
+    suggestEl.href = first
+      ? Core.reportURL({ ...first, page: status.healthPage || status.page, version: extensionVersion(), browser: Core.browserFamily(navigator.userAgent) })
+      : SUGGEST_URL;
   }
 
   function showPreview() {
@@ -275,10 +339,11 @@
   function startCompare() {
     if (holding || compareBtn.disabled) return;
     holding = true;
+    compareGen++;
     clearTimeout(backTimer);
     winEl.classList.remove('returning');
     send({ type: 'COMPARE', on: true });
-    const parts = Core.compareSummary(settings);
+    const parts = Core.compareSummary(settings, { health: failures(), page: status.page });
     summaryEl.textContent = parts.length
       ? 'BYTE changes this page: ' + parts.join(' · ')
       : "BYTE isn't changing anything on this page.";
@@ -292,6 +357,10 @@
     holding = false;
     send({ type: 'COMPARE', on: false });
     winEl.classList.remove('holding');
+    if (refreshAfterCompare) {
+      refreshAfterCompare = false;
+      refreshStatus(); // the page hides things again: count them again
+    }
     if (hovered) {
       showPreview();
       return;
@@ -339,8 +408,57 @@
   }
 
   let targetSeq = 0;
+  let targetTabId = null; // the YouTube tab the window describes, or null
+  let statusReq = 0;      // GET_STATUS requests sent
+  let statusShown = 0;    // the request whose answer is showing: older answers are dropped
+  let refreshTimer = 0;
+
+  // Asks the tab what is on its page. A failed refresh keeps the face it has
+  // (and lets an earlier request that is still on its way answer).
+  function fetchStatus(tabId, seq, refresh) {
+    const req = ++statusReq;
+    const gen = compareGen, sentHolding = holding;
+    tabs.sendMessage(tabId, { type: 'GET_STATUS' }, res => {
+      const failed = chrome.runtime.lastError || !res;
+      if (seq !== targetSeq || req <= statusShown) return;
+      // Compare shows YouTube's own page (nothing hidden): an answer sampled
+      // during a hold is dropped and asked again once it ends.
+      if (sentHolding || holding || gen !== compareGen) {
+        if (holding) refreshAfterCompare = true; else refreshStatus();
+        return;
+      }
+      if (failed && refresh) return;
+      statusShown = req;
+      setStatus(failed
+        ? { kind: 'unreachable' }
+        : {
+          kind: 'page',
+          page: res.page,
+          channelCounts: Array.isArray(res.channelCounts) ? res.channelCounts : [],
+          hidden: res.hidden || {},
+          channel: res.channel || null,
+          health: Array.isArray(res.health) ? res.health : [],
+        });
+    });
+  }
+
+  // A settings change alters what the page hides: re-read it once it settles (debounced).
+  function refreshStatus() {
+    clearTimeout(refreshTimer);
+    if (!tabs || targetTabId === null) return;
+    const seq = targetSeq, tabId = targetTabId;
+    refreshTimer = setTimeout(() => {
+      if (seq !== targetSeq) return;
+      if (holding) { refreshAfterCompare = true; return; }
+      fetchStatus(tabId, seq, true);
+    }, STATUS_REFRESH_MS);
+  }
+
   function setTarget(tab) {
     const seq = ++targetSeq;
+    clearTimeout(refreshTimer);
+    targetTabId = null;
+    refreshAfterCompare = false;
     endCompare();
     if (port) port.disconnect();
     port = null;
@@ -348,6 +466,7 @@
       setStatus({ kind: 'outside' });
       return;
     }
+    targetTabId = tab.id;
     const p = tabs.connect(tab.id, { name: 'byte-popup' });
     port = p;
     p.onDisconnect.addListener(() => {
@@ -358,13 +477,7 @@
     });
     if (hovered) send({ type: 'HIGHLIGHT', feature: hovered });
     setStatus({ kind: 'loading' });
-    tabs.sendMessage(tab.id, { type: 'GET_STATUS' }, res => {
-      const failed = chrome.runtime.lastError || !res;
-      if (seq !== targetSeq) return;
-      setStatus(failed
-        ? { kind: 'unreachable' }
-        : { kind: 'page', page: res.page, counts: Array.isArray(res.channelCounts) ? res.channelCounts : [] });
-    });
+    fetchStatus(tab.id, seq, false);
   }
 
   // As a real popup, the active tab can't change while it's open. Opened as a
@@ -383,6 +496,17 @@
       });
     });
   }
+
+  // The tab reports a health change while the popup is open (content.js
+  // sends it to background.js; extension pages hear it too).
+  chrome?.runtime?.onMessage?.addListener((msg, sender) => {
+    if (!msg || msg.type !== 'HEALTH' || status.kind !== 'page') return;
+    if (!sender || !sender.tab || sender.tab.id !== targetTabId) return;
+    // The page that produced the report: the tab may have moved on since GET_STATUS.
+    const healthPage = typeof msg.page === 'string' ? msg.page : status.page;
+    status = { ...status, health: Array.isArray(msg.health) ? msg.health : [], healthPage };
+    renderHealth();
+  });
 
   // ── Load ──────────────────────────────────────────────
 
@@ -417,6 +541,9 @@
       }
       values[k] = newValue;
     }
-    if (Object.keys(values).length) update(values);
+    if (!Object.keys(values).length) return;
+    update(values);
+    // The count and the feed memory change on their own; they don't change the page.
+    if (Object.keys(values).some(k => k !== S.COUNT && k !== S.FEED_MEMORY)) refreshStatus();
   });
 })();

@@ -1,0 +1,218 @@
+<!-- A Subscriptions page (signed in) as YouTube renders it, trimmed: the
+     "Most relevant" shelf (ytd-rich-shelf-renderer inside a
+     ytd-rich-section-renderer; header markup as pasted by the owner from the
+     live page) followed by the chronological feed. Used by the offline spec
+     test/e2e/health-offline.spec.js. -->
+<ytd-browse class="style-scope ytd-page-manager" page-subtype="subscriptions" role="main">
+  <ytd-two-column-browse-results-renderer class="style-scope ytd-browse grid grid-4-columns">
+    <div id="primary" class="style-scope ytd-two-column-browse-results-renderer">
+      <ytd-rich-grid-renderer class="style-scope ytd-two-column-browse-results-renderer">
+        <div id="contents" class="style-scope ytd-rich-grid-renderer">
+          <ytd-rich-section-renderer class="style-scope ytd-rich-grid-renderer">
+            <div id="content" class="style-scope ytd-rich-section-renderer">
+              <ytd-rich-shelf-renderer class="style-scope ytd-rich-section-renderer" is-show-more-hidden="">
+                <div id="dismissible" class="style-scope ytd-rich-shelf-renderer">
+                  <div id="rich-shelf-header" class="style-scope ytd-rich-shelf-renderer">
+                    <h2 class="style-scope ytd-rich-shelf-renderer">
+                      <div id="title-container" class="style-scope ytd-rich-shelf-renderer">
+                        <div id="title-text" class="style-scope ytd-rich-shelf-renderer">
+                          <span id="title" class="style-scope ytd-rich-shelf-renderer">Most relevant</span>
+                        </div>
+                        <div id="subtitle-text" class="style-scope ytd-rich-shelf-renderer"></div>
+                      </div>
+                    </h2>
+                    <div id="menu-container" class="style-scope ytd-rich-shelf-renderer">
+                      <button id="byte-test-menu" type="button" aria-label="Action menu">&#8942;</button>
+                    </div>
+                  </div>
+                  <div id="contents" class="style-scope ytd-rich-shelf-renderer">
+                  <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+                    <div id="content" class="style-scope ytd-rich-item-renderer">
+                      <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                        <a class="ytLockupViewModelContentImage" href="/watch?v=sub000"><span class="ytBadgeShapeText">10:00</span></a>
+                        <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                        <h3><a href="/watch?v=sub000">Picked video 1</a></h3>
+                        <div class="ytContentMetadataViewModelMetadataRow"><a href="/@northbound">northbound</a></div>
+                        <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">2K views</span></div>
+                      </yt-lockup-view-model>
+                    </div>
+                  </ytd-rich-item-renderer>
+                  <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+                    <div id="content" class="style-scope ytd-rich-item-renderer">
+                      <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                        <a class="ytLockupViewModelContentImage" href="/watch?v=sub001"><span class="ytBadgeShapeText">11:01</span></a>
+                        <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                        <h3><a href="/watch?v=sub001">Picked video 2</a></h3>
+                        <div class="ytContentMetadataViewModelMetadataRow"><a href="/@longtake">longtake</a></div>
+                        <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">3K views</span></div>
+                      </yt-lockup-view-model>
+                    </div>
+                  </ytd-rich-item-renderer>
+                  <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+                    <div id="content" class="style-scope ytd-rich-item-renderer">
+                      <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                        <a class="ytLockupViewModelContentImage" href="/watch?v=sub002"><span class="ytBadgeShapeText">12:02</span></a>
+                        <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                        <h3><a href="/watch?v=sub002">Picked video 3</a></h3>
+                        <div class="ytContentMetadataViewModelMetadataRow"><a href="/@fieldnotes">fieldnotes</a></div>
+                        <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">4K views</span></div>
+                      </yt-lockup-view-model>
+                    </div>
+                  </ytd-rich-item-renderer>
+                  <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+                    <div id="content" class="style-scope ytd-rich-item-renderer">
+                      <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                        <a class="ytLockupViewModelContentImage" href="/watch?v=sub003"><span class="ytBadgeShapeText">13:03</span></a>
+                        <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                        <h3><a href="/watch?v=sub003">Picked video 4</a></h3>
+                        <div class="ytContentMetadataViewModelMetadataRow"><a href="/@northbound">northbound</a></div>
+                        <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">5K views</span></div>
+                      </yt-lockup-view-model>
+                    </div>
+                  </ytd-rich-item-renderer>
+                  </div>
+                  <div id="show-more-button" class="style-scope ytd-rich-shelf-renderer">
+                    <button id="byte-test-show-more" type="button" aria-label="Show more">Show more</button>
+                  </div>
+                </div>
+              </ytd-rich-shelf-renderer>
+            </div>
+          </ytd-rich-section-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub100"><span class="ytBadgeShapeText">14:00</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub100">New video 1</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@fieldnotes">fieldnotes</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">102K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub101"><span class="ytBadgeShapeText">15:01</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub101">New video 2</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@northbound">northbound</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">103K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub102"><span class="ytBadgeShapeText">10:02</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub102">New video 3</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@quietlab">quietlab</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">104K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub103"><span class="ytBadgeShapeText">11:03</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub103">New video 4</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@longtake">longtake</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">105K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub104"><span class="ytBadgeShapeText">12:04</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub104">New video 5</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@orbit">orbit</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">106K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub105"><span class="ytBadgeShapeText">13:05</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub105">New video 6</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@northbound">northbound</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">107K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub106"><span class="ytBadgeShapeText">14:06</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub106">New video 7</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@saltwater">saltwater</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">108K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub107"><span class="ytBadgeShapeText">15:07</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub107">New video 8</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@quietlab">quietlab</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">109K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub108"><span class="ytBadgeShapeText">10:08</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub108">New video 9</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@paperplane">paperplane</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">110K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub109"><span class="ytBadgeShapeText">11:09</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub109">New video 10</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@fieldnotes">fieldnotes</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">111K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub110"><span class="ytBadgeShapeText">12:00</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub110">New video 11</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@orbit">orbit</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">112K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-rich-item-renderer class="style-scope ytd-rich-grid-renderer" items-per-row="4">
+            <div id="content" class="style-scope ytd-rich-item-renderer">
+              <yt-lockup-view-model class="ytd-rich-item-renderer lockup">
+                <a class="ytLockupViewModelContentImage" href="/watch?v=sub111"><span class="ytBadgeShapeText">13:01</span></a>
+                <yt-avatar-shape><img alt=""></yt-avatar-shape>
+                <h3><a href="/watch?v=sub111">New video 12</a></h3>
+                <div class="ytContentMetadataViewModelMetadataRow"><a href="/@tinker">tinker</a></div>
+                <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">113K views</span></div>
+              </yt-lockup-view-model>
+            </div>
+          </ytd-rich-item-renderer>
+          <ytd-continuation-item-renderer class="style-scope ytd-rich-grid-renderer"></ytd-continuation-item-renderer>
+        </div>
+      </ytd-rich-grid-renderer>
+    </div>
+  </ytd-two-column-browse-results-renderer>
+</ytd-browse>

@@ -49,7 +49,10 @@ test('install defaults use known storage keys', () => {
 
 test('every setting has an install default', () => {
   const defaults = installDefaults();
-  for (const key of Object.values(Core.STORAGE)) assert.ok(key in defaults, `no install default for ${key}`);
+  for (const key of Object.values(Core.STORAGE)) {
+    if (key === Core.STORAGE.FEED_MEMORY) continue; // not a setting: written by content.js
+    assert.ok(key in defaults, `no install default for ${key}`);
+  }
 });
 
 test('install defaults match what content.js assumes for missing keys', () => {
@@ -58,9 +61,9 @@ test('install defaults match what content.js assumes for missing keys', () => {
   assert.deepEqual(Core.readSettings(installDefaults()), Core.readSettings({}));
 });
 
-test('manifest loads lib/core.js before content.js', () => {
+test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before content.js', () => {
   const [cs] = manifest.content_scripts;
-  assert.deepEqual(cs.js, ['lib/core.js', 'content.js']);
+  assert.deepEqual(cs.js, ['lib/core.js', 'lib/mark.js', 'content.js']);
   assert.equal(cs.run_at, 'document_start');
 });
 
@@ -153,28 +156,55 @@ test('lib/core.js exposes ByteCore as a plain script (no module system)', () => 
   assert.deepEqual([...ctx.ByteCore.SHORTS_SELECTORS], [...Core.SHORTS_SELECTORS]);
 });
 
-test('content.js starts with lib/core.js loaded and reads settings from storage', () => {
+// Runs the content scripts in a vm with a stubbed page and chrome.
+function runContent({ matchMedia = () => ({ matches: false }), data = {} } = {}) {
   const appended = [];
+  const removed = [];
   let getKeys;
+  let onChanged = null;
+  const styles = new Map();
   const document = {
-    head: { appendChild: el => appended.push(el.id) },
+    head: { appendChild: el => { appended.push(el.id); styles.set(el.id, el); } },
     documentElement: {},
-    getElementById: () => null,
-    createElement: () => ({ remove() {} }),
+    hidden: false,
+    getElementById: id => styles.get(id) || null,
+    createElement: () => { const el = { remove() { removed.push(el.id); styles.delete(el.id); } }; return el; },
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {},
   };
   const chrome = {
-    storage: { local: { get: (keys, cb) => { getKeys = keys; cb({}); }, set: () => {} }, onChanged: { addListener: () => {} } },
+    storage: {
+      local: { get: (keys, cb) => { getKeys = keys; cb(data.current || {}); }, set: () => {} },
+      onChanged: { addListener: fn => { onChanged = fn; } },
+    },
     runtime: { onMessage: { addListener: () => {} }, onConnect: { addListener: () => {} } },
   };
   class MutationObserver { observe() {} disconnect() {} }
-  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout });
+  const location = { pathname: '/', search: '', hash: '', hostname: 'www.youtube.com' };
+  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia, location });
   ctx.globalThis = ctx;
   for (const f of manifest.content_scripts[0].js) vm.runInContext(read(f), ctx, { filename: f });
-  assert.equal(getKeys, null, 'reads all keys so applyAll sees every setting');
-  assert.ok(appended.includes('byte-style'), 'Shorts CSS injected with default settings');
+  return {
+    appended, removed, getKeys: () => getKeys,
+    change(next) { data.current = next; onChanged({ byte_hide_shorts: { newValue: next.byte_hide_shorts } }, 'local'); },
+  };
+}
+
+test('content.js starts with lib/core.js loaded and reads settings from storage', () => {
+  const page = runContent();
+  assert.equal(page.getKeys(), null, 'reads all keys so applyAll sees every setting');
+  assert.ok(page.appended.includes('byte-style'), 'Shorts CSS injected with default settings');
+});
+
+test('applyAll reads reduced motion only for storage changes, and a failing matchMedia means instant', () => {
+  let calls = 0;
+  const page = runContent({ matchMedia: () => { calls++; throw new Error('no matchMedia'); } });
+  assert.equal(calls, 0, 'init never asks about motion');
+  assert.ok(page.appended.includes('byte-style'));
+  page.change({ byte_hide_shorts: false });
+  assert.equal(calls, 1, 'a storage change asks once');
+  assert.ok(page.removed.includes('byte-style'), 'committed instantly');
 });
 
 test('content.js reacts to storage changes, not popup SET_* messages', () => {
@@ -182,4 +212,178 @@ test('content.js reacts to storage changes, not popup SET_* messages', () => {
   assert.match(src, /storage\.onChanged\.addListener/);
   assert.doesNotMatch(src, /SET_[A-Z]+/);
   assert.doesNotMatch(read('popup/popup.js'), /SET_[A-Z]+/);
+});
+
+test('content.js passes applyAll a string trigger, never an Event', () => {
+  const src = read('content.js');
+  assert.doesNotMatch(src, /addEventListener\(\s*'yt-navigate-finish',\s*applyAll\s*\)/);
+  assert.match(src, /addEventListener\('yt-navigate-finish', \(\) => \{[^}]*\binsightExpanded = false;\s*applyAll\('navigate'\);/);
+  const calls = [...src.matchAll(/\bapplyAll\(([^)]*)\)/g)].map(m => m[1]).filter(a => !a.startsWith('trigger ='));
+  for (const a of calls) assert.match(a, /^('[a-z]+'|trigger)$/, `applyAll(${a}) must pass a string trigger`);
+});
+
+// Icon 2 (round 3): content.js reports its page health; background.js draws the
+// outline tile on that tab only, and the accent tile again once it's healthy.
+function runBackground({ accent = 'cobalt', session = true, saved = {} } = {}) {
+  const calls = [];
+  const titles = [];
+  const listeners = {};
+  const sessionData = { ...saved };
+  class FakeImageData { constructor(data, w, h) { this.data = data; this.width = w; this.height = h; } }
+  const chrome = {
+    runtime: {
+      onInstalled: { addListener() {} },
+      onStartup: { addListener() {} },
+      onMessage: { addListener: fn => { listeners.message = fn; } },
+    },
+    storage: {
+      local: { get: async () => ({ byte_accent: accent }), set() {} },
+      onChanged: { addListener: fn => { listeners.changed = fn; } },
+      ...(session ? { session: { get: async () => ({ ...sessionData }), set: async v => { Object.assign(sessionData, v); } } } : {}),
+    },
+    action: { setIcon: async arg => { calls.push(arg); }, setTitle: async arg => { titles.push(arg); } },
+    tabs: {
+      onUpdated: { addListener: fn => { listeners.updated = fn; } },
+      onRemoved: { addListener: fn => { listeners.removed = fn; } },
+    },
+  };
+  const ctx = vm.createContext({ chrome, ImageData: FakeImageData, console });
+  ctx.globalThis = ctx;
+  for (const f of ['lib/core.js', 'lib/mark.js', 'background.js']) vm.runInContext(read(f), ctx, { filename: f });
+  const settle = () => new Promise(r => setTimeout(r, 5));
+  return { calls, titles, listeners, settle, session: () => sessionData };
+}
+const firstLit = d => { let i = 0; while (i < d.length && d[i + 3] === 0) i += 4; return [d[i], d[i + 1], d[i + 2]]; };
+const HEALTH_MSG = { type: 'HEALTH', health: [{ feature: 'channelBar', check: 'grid-found' }] };
+
+test('a HEALTH failure draws the outline tile on that tab only, and names it in the tooltip', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.calls.length = 0;
+  assert.equal(typeof bg.listeners.message, 'function', 'background.js listens for messages');
+  const ret = bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  assert.notEqual(ret, true, 'no async response held open');
+  await bg.settle();
+  assert.equal(bg.calls.length, 1);
+  const { tabId, imageData } = bg.calls[0];
+  assert.equal(tabId, 7);
+  assert.deepEqual(Object.keys(imageData), ['16', '32']);
+  for (const px of [16, 32]) {
+    assert.equal(imageData[px].width, px);
+    assert.deepEqual([...imageData[px].data], [...Mark.markOutlinePixels(px, Mark.OUTLINE_HEX)]);
+  }
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
+});
+
+test('healthy again: the accent tile comes back on that tab', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  assert.equal(bg.calls.length, 1);
+  assert.equal(bg.calls[0].tabId, 7);
+  assert.deepEqual(firstLit(bg.calls[0].imageData[16].data), [61, 90, 254]);
+  assert.deepEqual([...bg.calls[0].imageData[32].data], [...Mark.markPixels(32, '#3D5AFE')]);
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE' });
+});
+
+test('a tab that starts loading gets the accent tile back; other tabs and messages are left alone', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.updated(8, { status: 'loading' });
+  bg.listeners.updated(7, { title: 'x' });
+  bg.listeners.message({ type: 'GET_STATUS' }, { tab: { id: 7 } }, () => {});
+  bg.listeners.message(HEALTH_MSG, {}, () => {}); // not from a tab
+  await bg.settle();
+  assert.equal(bg.calls.length, 0);
+  bg.listeners.updated(7, { status: 'loading' });
+  await bg.settle();
+  assert.equal(bg.calls.length, 1);
+  assert.equal(bg.calls[0].tabId, 7);
+  assert.deepEqual(firstLit(bg.calls[0].imageData[16].data), [61, 90, 254]);
+});
+
+test('a new accent re-tints the tabs BYTE gave their own tile, but not an outline one', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 9 } }, () => {});
+  await bg.settle();
+  bg.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 9 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.changed({ byte_accent: {} }, 'local');
+  await bg.settle();
+  const tabIds = bg.calls.map(c => c.tabId);
+  assert.deepEqual(tabIds.sort(), [9, undefined].sort(), 'the global icon and tab 9 only');
+  // Closed tabs are forgotten.
+  bg.listeners.removed(9);
+  await bg.settle();
+  bg.calls.length = 0;
+  bg.listeners.changed({ byte_accent: {} }, 'local');
+  await bg.settle();
+  assert.deepEqual(bg.calls.map(c => c.tabId), [undefined]);
+});
+
+test('the tabs with their own tile survive a worker restart (storage.session)', async () => {
+  const first = runBackground();
+  await first.settle();
+  first.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  first.listeners.message(HEALTH_MSG, { tab: { id: 9 } }, () => {});
+  await first.settle();
+  first.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 9 } }, () => {});
+  await first.settle();
+  const saved = JSON.parse(JSON.stringify(first.session()));
+  assert.deepEqual(saved, { byte_tab_icons: { 7: 'outline', 9: 'accent' } });
+  // A new worker: tab 9 still follows the accent, tab 7 still restores on load.
+  const next = runBackground({ saved });
+  await next.settle();
+  next.calls.length = 0;
+  next.listeners.changed({ byte_accent: {} }, 'local');
+  await next.settle();
+  assert.deepEqual(next.calls.map(c => c.tabId).sort(), [9, undefined].sort());
+  next.calls.length = 0;
+  next.listeners.updated(7, { status: 'loading' });
+  await next.settle();
+  assert.deepEqual(next.calls.map(c => c.tabId), [7]);
+  // Works without storage.session too (older browsers).
+  const bare = runBackground({ session: false });
+  await bare.settle();
+  bare.calls.length = 0;
+  bare.listeners.message(HEALTH_MSG, { tab: { id: 3 } }, () => {});
+  await bare.settle();
+  assert.equal(bare.calls.length, 1);
+});
+
+test('icon work runs in order: a failure right after "healthy" ends on the outline', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.calls.length = 0;
+  // "healthy" needs an extra storage read (the accent); the failure must still land last.
+  bg.listeners.message({ type: 'HEALTH', health: [] }, { tab: { id: 7 } }, () => {});
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  assert.equal(bg.calls.length, 2);
+  assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
+});
+
+test('a page-load reset never lands after a failure the new page reported meanwhile', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  // The reset is queued first; the new page's failure right behind it must win.
+  bg.listeners.updated(7, { status: 'loading' });
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  assert.equal(bg.calls.length, 2);
+  assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
 });

@@ -11,10 +11,13 @@ const { chromium } = require('@playwright/test');
 const ROOT = path.resolve(__dirname, '..');
 const POPUP = pathToFileURL(path.join(ROOT, 'popup', 'popup.html')).href;
 const OUT = path.join(ROOT, 'design', 'screenshots', 'popup');
+const VARIED_COUNTS = [6, 5, 4, 4, 3, 3, 3, 3, ...Array(39).fill(2), ...Array(99).fill(1)];
 const SAMPLE_COUNTS = [9, 8, 6, 5, 4, 4, 3, 2, 2, 1, 1, 1, 1, 1];
 
+const FEED_MEMORY = { source: 'home', at: Date.now() - 2 * 3600000, total: 48, counts: { '/@kurzgesagt': 7, '/@other': 3 } };
+
 // A stand-in for the extension APIs popup.js uses, injected before it runs.
-function installChromeStub({ data, url, page, counts }) {
+function installChromeStub({ data, url, status }) {
   const mem = { ...data };
   const listeners = [];
   const port = () => ({ postMessage() {}, disconnect() {}, onMessage: { addListener() {} }, onDisconnect: { addListener() {} } });
@@ -36,7 +39,7 @@ function installChromeStub({ data, url, page, counts }) {
       getCurrent(cb) { cb(undefined); },
       query(q, cb) { cb(url ? [{ id: 1, url }] : []); },
       connect: port,
-      sendMessage(id, msg, cb) { setTimeout(() => cb({ sessionBlocked: 3, page, channelCounts: counts }), 10); },
+      sendMessage(id, msg, cb) { setTimeout(() => cb({ sessionBlocked: 3, hidden: { shorts: 0, promos: 0 }, channel: null, channelCounts: [], ...status }), 10); },
       get(id, cb) { cb({ id, url }); },
       onActivated: { addListener() {} },
     },
@@ -49,6 +52,7 @@ const holdCompare = async p => { await p.hover('#compare'); await p.mouse.down()
 // [file name, options, action]. `scheme` is the OS colour scheme.
 const SHOTS = [
   ['rest-light', {}],
+  ['rest-varied', { counts: VARIED_COUNTS }],
   ['rest-dark', { scheme: 'dark' }],
   ['hover-shorts', {}, hover('.row[data-feature=shorts]')],
   ['hover-grid', {}, hover('.row[data-feature=grid]')],
@@ -65,8 +69,13 @@ const SHOTS = [
   ['accent-violet', { data: { byte_accent: 'violet' } }],
   ['theme-dark-on-light-system', { data: { byte_theme: 'dark' } }],
   ['theme-light-on-dark-system', { scheme: 'dark', data: { byte_theme: 'light' } }],
+  ['subs-mirror', { status: { page: 'subscriptions', channelCounts: SAMPLE_COUNTS } }],
+  ['channel-share', { status: { page: 'channel', channel: '/@kurzgesagt' }, data: { byte_feed_memory: FEED_MEMORY } }],
+  ['broken-channel-bar', { status: { page: 'home', channelCounts: SAMPLE_COUNTS, health: [{ feature: 'channelBar', check: 'grid-found' }] } }],
+  ['watch-hint', { status: { page: 'watch' } }],
+  ['page-receipt', { status: { page: 'search', hidden: { shorts: 14, promos: 2 } } }],
   ['fallback-outside-youtube', { url: 'https://example.com/' }],
-  ['fallback-youtube-not-home', { page: 'other', counts: [] }],
+  ['fallback-youtube-not-home', { status: { page: 'other' } }],
 ];
 
 (async () => {
@@ -82,8 +91,7 @@ const SHOTS = [
     await page.addInitScript(installChromeStub, {
       data: { byte_count: 1234, ...opts.data },
       url: opts.url === undefined ? 'https://www.youtube.com/' : opts.url,
-      page: opts.page || 'home',
-      counts: opts.counts || SAMPLE_COUNTS,
+      status: opts.status || { page: 'home', channelCounts: opts.counts || SAMPLE_COUNTS },
     });
     await page.goto(POPUP);
     await page.waitForTimeout(500);

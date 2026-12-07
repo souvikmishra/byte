@@ -5,7 +5,12 @@
 //   extensionId  id of the loaded extension
 //   extension    helpers: getStorage/setStorage, openPopup(targetPage)
 //   page         first tab; collects errors thrown by the extension's content
-//                scripts and fails the test if there are any
+//                scripts and fails the test if there are any. Afterwards, on a
+//                YouTube tab, also fails if a health check failed there (an
+//                on-page notice, or GET_STATUS health not []): on live YouTube
+//                that is a false positive. Opt out with
+//                test.use({ healthGuard: false }) in a spec that forces a
+//                failure; the debug flag ('byte-debug-break') opts out by itself.
 //
 // HEADED=1 npm run e2e  shows the browser.
 // E2E_BROWSER_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run e2e  runs in Brave.
@@ -24,7 +29,47 @@ const CONSENT_COOKIES = ['.youtube.com', '.google.com'].map(domain => ({
   name: 'SOCS', value: 'CAI', domain, path: '/', secure: true, sameSite: 'Lax',
 }));
 
+// After a test: no health check failed on the YouTube tab. Skips quietly when
+// the tab isn't YouTube, the debug flag forces failures, or the content script
+// doesn't answer.
+async function expectHealthy(context, extensionId, page) {
+  if (page.isClosed()) return;
+  let host = '';
+  try { host = new URL(page.url()).hostname; } catch { return; }
+  if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) return;
+  let forced = null;
+  try {
+    forced = await page.evaluate(() => localStorage.getItem('byte-debug-break'));
+  } catch { return; } // the page is navigating or gone
+  if (forced) return;
+  expect(await page.locator('[data-byte-notice]').count(),
+    'BYTE’s health notice on the YouTube page: a check failed on live YouTube').toBe(0);
+  const ext = await context.newPage();
+  let answer;
+  try {
+    await ext.goto(`chrome-extension://${extensionId}/popup/popup.html`);
+    answer = await ext.evaluate(url => new Promise(resolve => {
+      const timer = setTimeout(() => resolve(null), 5000);
+      chrome.tabs.query({}, tabs => {
+        const tab = tabs.find(t => t.url === url);
+        if (!tab) { clearTimeout(timer); resolve(null); return; }
+        chrome.tabs.sendMessage(tab.id, { type: 'GET_STATUS' }, res => {
+          clearTimeout(timer);
+          resolve(chrome.runtime.lastError || !res ? null : { health: res.health });
+        });
+      });
+    }), page.url());
+  } finally {
+    await ext.close();
+  }
+  if (!answer) return;
+  expect(answer.health, 'GET_STATUS health on the YouTube tab: a check failed on live YouTube').toEqual([]);
+}
+
 const test = base.extend({
+  // Specs that force a health failure on purpose: test.use({ healthGuard: false }).
+  healthGuard: [true, { option: true }],
+
   // eslint-disable-next-line no-empty-pattern
   context: async ({}, use, testInfo) => {
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'byte-e2e-'));
@@ -115,7 +160,7 @@ const test = base.extend({
     await use(helpers);
   },
 
-  page: async ({ context, extensionId }, use, testInfo) => {
+  page: async ({ context, extensionId, healthGuard }, use, testInfo) => {
     const page = context.pages()[0] || await context.newPage();
 
     // Content scripts run in an isolated world, so page.on('pageerror') can't
@@ -145,6 +190,7 @@ const test = base.extend({
       } catch { /* page may already be gone */ }
     }
     expect(extensionErrors, 'errors thrown by the extension in the YouTube tab').toEqual([]);
+    if (healthGuard && testInfo.status === testInfo.expectedStatus) await expectHealthy(context, extensionId, page);
   },
 });
 

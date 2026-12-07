@@ -94,9 +94,9 @@ test('no rich grid: the tick never walks the channels', async ({ page }) => {
 
 // A card with an optional channel picture, as YouTube nests it.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
-async function openBar(page, cards) {
+async function openBar(page, cards, options) {
   await page.route('https://yt3.ggpht.com/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }));
-  const errors = await open(page);
+  const errors = await open(page, undefined, undefined, options);
   await page.evaluate(html => document.querySelector('ytd-page-manager').append(window.__page('home', html)), cards);
   await expect(page.locator('#byte-insight .byte-ib-summary')).toBeVisible();
   return errors;
@@ -152,6 +152,53 @@ test('channel bar: pictures are remembered once seen and fill in new ones as the
     [card('alpha'), card('alpha'), card('alpha'), card('beta', 'b.png'), card('beta'), ...ONES.map(ch => card(ch))].join(''));
   await expect(bar.locator('.byte-rk').nth(1).locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/b.png');
   await expect(bar.locator('.byte-rk').first().locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/a.png');
+  expect(errors).toEqual([]);
+});
+
+// YouTube's embedded first batch of feed data, as a full page load serves it:
+// a lockup per channel whose avatar names its picture and its @handle.
+const initialDataScript = pictures => {
+  const lockup = ([handle, pic]) => ({ richItemRenderer: { content: { lockupViewModel: { metadata: { lockupMetadataViewModel: { image: { decoratedAvatarViewModel: {
+    avatar: { avatarViewModel: { image: { sources: [{ url: `https://yt3.ggpht.com/${pic}`, width: 68, height: 68 }] } } },
+    rendererContext: { commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: 'UC0', canonicalBaseUrl: handle } } } } },
+  } } } } } } } });
+  const data = { contents: { twoColumnBrowseResultsRenderer: { tabs: [{ tabRenderer: { content: { richGridRenderer: { contents: Object.entries(pictures).map(lockup) } } } }] } } };
+  return `<script>var ytInitialData = ${JSON.stringify(data)};</script>`;
+};
+
+test('channel bar: pictures named in the page\'s ytInitialData show before the cards load theirs', async ({ page }) => {
+  // No card has a picture; the page data names alpha's (handle in another case).
+  const cards = [card('alpha'), card('alpha'), card('alpha'), card('beta'), card('beta'), ...ONES.map(ch => card(ch))].join('');
+  const errors = await openBar(page, cards, { body: initialDataScript({ '/@Alpha': 'seed-a.png' }) });
+  const bar = page.locator('#byte-insight');
+  await bar.locator('.byte-ib-toggle').click();
+  await expect(bar.locator('.byte-rk').first().locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/seed-a.png');
+  // Control: a channel the page data doesn't name keeps its monogram.
+  await expect(bar.locator('.byte-rk').nth(1).locator('.byte-av-mono')).toHaveText('BE');
+  // Cards that load a picture later still show it: their own picture first.
+  await page.evaluate(html => { document.querySelector('#contents').innerHTML = html; },
+    [card('alpha', 'dom-a.png'), card('alpha'), card('alpha'), card('beta', 'b.png'), card('beta'), ...ONES.map(ch => card(ch))].join(''));
+  await expect(bar.locator('.byte-rk').nth(1).locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/b.png');
+  await expect(bar.locator('.byte-rk').first().locator('img')).toHaveAttribute('src', 'https://yt3.ggpht.com/dom-a.png');
+  // Read once per document: after an in-app navigation, a changed script is not re-read.
+  await page.evaluate(html => {
+    document.querySelector('body > script').textContent = html.replace(/^<script>|<\/script>$/g, '');
+    window.__navigate('/feed/subscriptions', window.__page('subscriptions', window.__cards(['mu', 'mu', 'mu', 'nu', 'nu', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6'])));
+  }, initialDataScript({ '/@mu': 'seed-mu.png' }));
+  await expect(bar.locator('.byte-ib-summary')).toContainText('8 channels');
+  const toggle = bar.locator('.byte-ib-toggle');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  await expect(bar.locator('.byte-rk').first().locator('.byte-av-mono')).toHaveText('MU');
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: a page whose ytInitialData is broken still shows the bar with monograms', async ({ page }) => {
+  // Valid script, not JSON (unquoted key): the parser gives up quietly.
+  const cards = [card('alpha'), card('alpha'), card('alpha'), card('beta'), card('beta'), ...ONES.map(ch => card(ch))].join('');
+  const errors = await openBar(page, cards, { body: '<script>var ytInitialData = {contents: [1, 2]};</script>' });
+  const bar = page.locator('#byte-insight');
+  await bar.locator('.byte-ib-toggle').click();
+  await expect(bar.locator('.byte-rk').first().locator('.byte-av-mono')).toHaveText('AL');
   expect(errors).toEqual([]);
 });
 

@@ -87,12 +87,13 @@ const YT_CSS = `
   }
   ytd-rich-section-renderer { display: block; }
 `;
-const PAGE = `<!doctype html><html><head><style id="yt-emulation">${YT_CSS}</style></head><body><ytd-app><ytd-page-manager id="page-manager"></ytd-page-manager></ytd-app></body></html>`;
+// `body`: extra markup after ytd-app (e.g. YouTube's ytInitialData <script>).
+const PAGE = (body = '') => `<!doctype html><html><head><style id="yt-emulation">${YT_CSS}</style></head><body><ytd-app><ytd-page-manager id="page-manager"></ytd-page-manager></ytd-app>${body}</body></html>`;
 
 // Opens `url` on the fake page with the extension's content scripts. Returns
 // the errors list (page errors and console.error), which tests expect empty.
-async function open(page, url = 'https://www.youtube.com/', stored = {}) {
-  await page.route('https://www.youtube.com/**', route => route.fulfill({ contentType: 'text/html', body: PAGE }));
+async function open(page, url = 'https://www.youtube.com/', stored = {}, { body = '' } = {}) {
+  await page.route('https://www.youtube.com/**', route => route.fulfill({ contentType: 'text/html', body: PAGE(body) }));
   await page.addInitScript(installChrome, stored);
   await page.addInitScript({ content: atDocumentStart(['lib/core.js', 'lib/mark.js', 'content.js'].map(read).join('\n')) });
   const errors = [];

@@ -472,12 +472,30 @@
     return document.querySelector(Core.ACTIVE_PAGE_SELECTOR) || document;
   }
 
-  // Every channel picture seen on this page session, by channel href. Fills
+  // Every channel picture seen on this page session, by handle. Fills
   // in channels whose current card has no picture yet (YouTube loads them
   // only near the screen). Never shrinks; part of the bar's no-op key via
   // the HTML, so the bar re-renders when new pictures arrive.
   const avatarMemory = new Map();
   const AVATAR_IMG = Core.AVATAR_IMG_SELECTORS.join(',');
+
+  // The full page load's embedded feed data (<script>var ytInitialData =
+  // {…}</script>) names the pictures of cards YouTube hasn't filled in yet.
+  // Read once per document, on the first bar render that has cards; later
+  // SPA pages leave that script stale, so it is never read again. Returns
+  // whether it added any picture.
+  let initialDataRead = false;
+  function seedAvatarsFromInitialData() {
+    initialDataRead = true;
+    try {
+      for (const script of document.scripts) {
+        const text = script.text;
+        if (!text.includes('ytInitialData')) continue;
+        if (Core.seedAvatars(avatarMemory, Core.avatarsFromInitialData(text))) return true;
+      }
+    } catch (_) { /* fail safe: monograms until cards load their pictures */ }
+    return false;
+  }
 
   function collectChannelData() {
     const map = new Map();
@@ -633,7 +651,11 @@
       removeInsightBar();
       return;
     }
-    const channels = getChannels();
+    let channels = getChannels();
+    // After the walk, so pictures already on the cards were remembered first.
+    if (!initialDataRead && channels.length && seedAvatarsFromInitialData()) {
+      channels = Core.mergeAvatars(channels, avatarMemory);
+    }
 
     let bar = document.getElementById(INSIGHT_BAR_ID);
     if (!bar) {

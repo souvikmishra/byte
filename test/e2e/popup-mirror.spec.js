@@ -194,7 +194,7 @@ test('a feature that stepped back: its row says “Paused on this page”, the s
   await expect(page.locator('#toggle-subHeaders')).toHaveAttribute('aria-describedby', 'note-subHeaders');
   // The label's name stays the feature's name; the line is its description.
   await expect(page.getByRole('switch', { name: 'Subscriptions headers', exact: true })).toBeVisible();
-  for (const id of ['startSubs', 'shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']) await expect(note(page, id)).toBeHidden();
+  for (const id of ['shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']) await expect(note(page, id)).toBeHidden();
   await expect(suggest(page)).toHaveText('Report a problem on this page');
   const href = await suggest(page).getAttribute('href');
   const u = new URL(href);

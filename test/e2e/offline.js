@@ -93,7 +93,7 @@ const PAGE = `<!doctype html><html><head><style id="yt-emulation">${YT_CSS}</sty
 // the errors list (page errors and console.error), which tests expect empty.
 async function open(page, url = 'https://www.youtube.com/', stored = {}) {
   await page.route('https://www.youtube.com/**', route => route.fulfill({ contentType: 'text/html', body: PAGE }));
-  await page.addInitScript(installChrome, { byte_start_subs: false, ...stored });
+  await page.addInitScript(installChrome, stored);
   await page.addInitScript({ content: atDocumentStart(['lib/core.js', 'lib/mark.js', 'content.js'].map(read).join('\n')) });
   const errors = [];
   page.on('pageerror', e => errors.push(e));

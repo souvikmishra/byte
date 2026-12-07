@@ -7,7 +7,7 @@ const path = require('node:path');
 const Core = require('../../lib/core.js');
 
 const base = { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: 3,
-  miniplayer: true, startSubs: true };
+  miniplayer: true };
 const withState = (o) => Object.assign({}, base, o);
 
 test('MOTION is frozen, durations are 100-400ms, EASE matches popup.css --ease', () => {
@@ -51,8 +51,8 @@ test('diffState: grid 3 to 4 and 3 to null (and back)', () => {
   assert.deepEqual(Core.diffState(withState({ gridColumns: null }), base), [{ feature: 'grid', dir: 'move', from: null, to: 3 }]);
 });
 
-test('diffState ignores miniplayer and startSubs', () => {
-  assert.deepEqual(Core.diffState(base, withState({ miniplayer: false, startSubs: false })), []);
+test('diffState ignores miniplayer', () => {
+  assert.deepEqual(Core.diffState(base, withState({ miniplayer: false })), []);
 });
 
 test('diffState: Subscriptions headers commit instantly (no fade of the shelf they mark)', () => {
@@ -62,7 +62,7 @@ test('diffState: Subscriptions headers commit instantly (no fade of the shelf th
 test('diffState: pause reports every change, in fixed order', () => {
   const on = withState({ hideShorts: true, hidePromos: true, hideThumbs: true, channelBar: true, gridColumns: 5 });
   const off = withState({ hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null,
-    miniplayer: false, startSubs: false });
+    miniplayer: false });
   assert.deepEqual(Core.diffState(on, off), [
     { feature: 'channelBar', dir: 'hide' },
     { feature: 'shorts', dir: 'show' },

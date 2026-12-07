@@ -4,10 +4,6 @@
   // Shared pure logic from lib/core.js (listed before this file in manifest.json).
   const Core = globalThis.ByteCore;
 
-  // Injected at document_start into a page that is still loading. Firefox also
-  // injects into tabs already open on install/update: those are not fresh.
-  const freshLoad = document.readyState === 'loading';
-
   // ── Constants ─────────────────────────────────────────
 
   const STYLE_ID        = 'byte-style';
@@ -35,7 +31,6 @@
   let insightExpanded  = false; // channel bar panel open; reset on navigation
   let onesExpanded     = false; // its one-video names open; reset on navigation
   let barBusy          = false; // the channel bar is animating: hold its re-renders
-  let leaving          = false; // Start on Subscriptions redirected: this page is going away
   let pageHealth       = Core.emptyHealth(); // this page visit's health checks; reset on navigation
   let shortsCssTicks   = 0;     // observer ticks since the Shorts CSS went in (the shorts check waits for one)
 
@@ -905,7 +900,7 @@
 
   function runHealth() {
     healthTimer = 0;
-    if (leaving || navigating) return; // yt-navigate-finish commits again, and that schedules a run
+    if (navigating) return; // yt-navigate-finish commits again, and that schedules a run
     // A hidden tab may not render or lay out as it should: nothing is judged
     // there. Suspicions start over, and visibilitychange schedules the next run.
     if (document.hidden) { pageHealth = Core.healthReduce(pageHealth, { type: 'calm' }); return; }
@@ -1293,7 +1288,7 @@
 
   // getChannels is the tick's shared, memoized walk, so a due check costs no extra pass.
   function rememberFeed(getChannels) {
-    if (leaving || navigating) return;
+    if (navigating) return;
     const kind = Core.pageKind(location.pathname);
     if (kind !== 'home' && kind !== 'subscriptions') { feedPage = null; return; }
     feedPage = activePage();
@@ -1315,7 +1310,7 @@
   function rememberFeedOnLeave() {
     const page = feedPage;
     feedPage = null;
-    if (leaving || !page || activePage() !== page) return;
+    if (!page || activePage() !== page) return;
     writeFeed(measureFeed(feedKind, collectChannelData(), Date.now()), false);
   }
 
@@ -1687,7 +1682,6 @@
   // `trigger` says where the change came from ('init' | 'storage' | 'compare' |
   // 'navigate' | 'instant'); only 'storage' may animate (Core.motionMode).
   function applyAll(trigger = 'instant') {
-    if (leaving) return; // the redirect is under way (yt-navigate-finish can still fire)
     // A change during phase B (e.g. + + on the stepper): the cards' rects now
     // include the running FLIP, so the next FLIP starts where they are seen.
     let seen = null;
@@ -1992,42 +1986,11 @@
     tipTarget = null;
   }
 
-  let startChecked = false; // the redirect is decided once, on the page's first read
-
   function readAndApply(trigger) {
     chrome.storage.local.get(null, data => {
       settings = Core.readSettings(data);
-      if (!startChecked) {
-        startChecked = true;
-        if (startOnSubscriptions()) return; // leaving this page: apply nothing to it
-      }
       applyAll(trigger);
     });
-  }
-
-  // A fresh visit to the bare home page opens Subscriptions instead. Decided
-  // once per page load (the navigation entry's type never changes during SPA
-  // navigation); a failure anywhere means no redirect. Returns true when it redirected.
-  function startOnSubscriptions() {
-    try {
-      if (!Core.effectiveState(settings).startSubs) return false;
-      const nav = performance.getEntriesByType('navigation')[0];
-      if (Core.shouldStartOnSubs({
-        startSubs: true,
-        hostname: location.hostname,
-        pathname: location.pathname,
-        search: location.search,
-        hash: location.hash,
-        navType: nav && nav.type,
-        signedIn: Core.hasAuthCookie(document.cookie),
-        freshLoad,
-      })) {
-        location.replace('/feed/subscriptions');
-        leaving = true;
-        return true;
-      }
-    } catch (_) { /* fail safe: stay where we are */ }
-    return false;
   }
 
   function init() {

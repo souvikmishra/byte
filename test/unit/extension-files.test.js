@@ -387,3 +387,15 @@ test('a page-load reset never lands after a failure the new page reported meanwh
   assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
   assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
 });
+
+// PRIVACY.md promises that nothing leaves the browser. Shipped code must not
+// gain a network call or a remote script; the only links out are ones the
+// user clicks (the GitHub report link, opened in a new tab).
+test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
+  const shipped = [
+    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js',
+    ...fs.readdirSync(path.join(ROOT, 'popup')).map(f => `popup/${f}`),
+  ];
+  const banned = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|\bWebSocket\b|\bEventSource\b|importScripts\s*\(\s*['"]https?:|<script[^>]+src=["']https?:|<link[^>]+href=["']https?:|@import\s+(url\()?["']?https?:/;
+  for (const f of shipped) assert.doesNotMatch(read(f), banned, f);
+});

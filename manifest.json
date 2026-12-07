@@ -31,7 +31,7 @@
       "all_frames": false
     }
   ],
-  "permissions": ["storage", "tabs"],
+  "permissions": ["storage"],
   "host_permissions": ["*://*.youtube.com/*"],
   "browser_specific_settings": {
     "gecko": {

@@ -139,8 +139,8 @@ test('every file the manifest references exists', () => {
   for (const f of files) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
-test('manifest permissions are unchanged (adding one needs sign-off)', () => {
-  assert.deepEqual(manifest.permissions, ['storage', 'tabs']);
+test('manifest permissions are unchanged (adding one needs sign-off; no tabs: it adds the "browsing history" install warning)', () => {
+  assert.deepEqual(manifest.permissions, ['storage']);
   assert.deepEqual(manifest.host_permissions, ['*://*.youtube.com/*']);
 });
 

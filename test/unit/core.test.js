@@ -421,6 +421,118 @@ test('avatar memory: remembers http(s) pictures once and fills channels without 
   assert.deepEqual(Core.AVATAR_IMG_SELECTORS.length > 0, true);
 });
 
+test('avatar memory: keyed by normalized handle, so case and encoding meet', () => {
+  const memory = new Map();
+  Core.rememberAvatars(memory, [{ href: '/@Alpha', avatarSrc: 'https://yt3.example/a.jpg' }]);
+  assert.deepEqual([...memory.keys()], ['/@alpha']);
+  const merged = Core.mergeAvatars([{ name: 'A', href: '/@ALPHA', avatarSrc: '', count: 1 }], memory);
+  assert.equal(merged[0].avatarSrc, 'https://yt3.example/a.jpg');
+  assert.equal(merged[0].href, '/@ALPHA', 'the href itself is kept');
+});
+
+test('seedAvatars: adds pictures only, never over a known one, and counts what it added', () => {
+  const memory = new Map([['/@a', 'https://yt3.example/dom-a.jpg']]);
+  const added = Core.seedAvatars(memory, {
+    '/@A': 'https://yt3.example/seed-a.jpg',
+    '/@b': 'https://yt3.example/seed-b.jpg',
+    '/@c': 'javascript:alert(1)',
+    'not-a-handle': 'https://yt3.example/x.jpg',
+  });
+  assert.equal(added, 1);
+  assert.deepEqual([...memory], [['/@a', 'https://yt3.example/dom-a.jpg'], ['/@b', 'https://yt3.example/seed-b.jpg']]);
+  assert.equal(Core.seedAvatars(memory, undefined), 0);
+  // A later DOM picture for a seeded channel doesn't replace the seed (set once).
+  Core.rememberAvatars(memory, [{ href: '/@b', avatarSrc: 'https://yt3.example/dom-b.jpg' }]);
+  assert.equal(memory.get('/@b'), 'https://yt3.example/seed-b.jpg');
+});
+
+// Sanitised samples of live ytInitialData shapes (see the file's _about).
+const INITIAL_DATA = require('./fixtures/ytinitialdata-sample.json');
+const asScript = data => `var ytInitialData = ${JSON.stringify(data)};`;
+const pic = (n, size = 68) => `https://yt3.ggpht.com/sample-${n}=s${size}-c-k-c0x00ffffff-no-rj`;
+
+test('avatarsFromInitialData: a watch page (owner + related lockups)', () => {
+  assert.deepEqual(Core.avatarsFromInitialData(asScript(INITIAL_DATA.watch)), {
+    '/@sampleowner': pic(10, 48),            // smallest source of at least 48px (48/88/176)
+    '/@samplechannelone': pic(1),            // first one wins over the later card (sample-41)
+    '/@sampleäthree': pic(3),                // %-decoded and lowercased like normalizeHandle
+  });                                         // the channel with no @handle is skipped
+});
+
+test('avatarsFromInitialData: a rich grid (lockup, videoRenderer, older channel thumbnail, Shorts shelf)', () => {
+  const out = Core.avatarsFromInitialData(asScript(INITIAL_DATA.browse));
+  assert.deepEqual(out, {
+    '/@samplechannelfive': pic(5),
+    '/@samplechannelsix': pic(6),
+    '/@samplechannelseven': pic(7),
+  });
+  assert.deepEqual(Object.keys(out), ['/@samplechannelfive', '/@samplechannelsix', '/@samplechannelseven'], 'page order');
+});
+
+test('avatarsFromInitialData: both assignment forms, with code around them', () => {
+  const json = JSON.stringify(INITIAL_DATA.browse);
+  const expected = Core.avatarsFromInitialData(asScript(INITIAL_DATA.browse));
+  assert.equal(Object.keys(expected).length, 3);
+  assert.deepEqual(Core.avatarsFromInitialData(`window["ytInitialData"] = ${json};`), expected);
+  assert.deepEqual(Core.avatarsFromInitialData(`window['ytInitialData']=${json};\nif (window.ytcsi) {window.ytcsi.tick("pdr", null, '');}`), expected);
+  assert.deepEqual(Core.avatarsFromInitialData(`(function(){})();var ytInitialData = ${json};var x = {"a":"}"};`), expected);
+});
+
+test('avatarsFromInitialData: anything unexpected gives {}', () => {
+  const json = JSON.stringify(INITIAL_DATA.browse);
+  for (const text of [
+    undefined, null, 42, '', 'garbage {{{ "', '<html>nope</html>',
+    `var ytInitialPlayerResponse = ${json};`,             // missing var
+    'var ytInitialData = "\\x7b\\x22a\\x22:1\\x7d";',       // a string, not an object
+    `var ytInitialData = ${json.slice(0, -10)}`,            // cut off
+    'var ytInitialData = {"a": [1, 2,]};',                  // not JSON
+    `var ytInitialData = ${json};`.padEnd(Core.INITIAL_DATA.MAX_CHARS + 1), // too big
+  ]) assert.deepEqual(Core.avatarsFromInitialData(text), {}, String(text).slice(0, 40));
+});
+
+test('avatarsFromInitialData: non-picture URLs are ignored, handles normalized, no handle no entry', () => {
+  const dav = (url, handle, extra = {}) => ({ decoratedAvatarViewModel: {
+    avatar: { avatarViewModel: { image: { sources: [{ url, width: 68, height: 68 }] } } },
+    rendererContext: { commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: 'UC1', ...(handle ? { canonicalBaseUrl: handle } : {}) }, ...extra } } } },
+  } });
+  const data = { items: [
+    dav('data:image/gif;base64,R0lGOD', '/@DataUrl'),
+    dav('//yt3.ggpht.com/no-scheme', '/@NoScheme'),
+    dav('https://yt3.ggpht.com/ok', '/@Mixed%20Case/videos'),
+    dav('https://yt3.ggpht.com/none', null),
+    dav('https://yt3.ggpht.com/channel-path', '/channel/UC123'),
+    // The same channel's later, picture-less card can't erase the first.
+    dav('', '/@MIXED%20CASE'),
+  ] };
+  assert.deepEqual(Core.avatarsFromInitialData(asScript(data)), { '/@mixed case': 'https://yt3.ggpht.com/ok' });
+});
+
+test('avatarsFromInitialData: picks the smallest source of at least 48px, else the widest', () => {
+  const owner = thumbs => ({ videoOwnerRenderer: { thumbnail: { thumbnails: thumbs }, navigationEndpoint: { browseEndpoint: { canonicalBaseUrl: '/@o' } } } });
+  const t = (side, name = `s${side}`) => ({ url: `https://yt3.example/${name}`, width: side, height: side });
+  const one = thumbs => Core.avatarsFromInitialData(asScript(owner(thumbs)))['/@o'];
+  assert.equal(one([t(176), t(88), t(48)]), 'https://yt3.example/s48');
+  assert.equal(one([t(32), t(40), t(68)]), 'https://yt3.example/s68');
+  assert.equal(one([t(24), t(40), t(32)]), 'https://yt3.example/s40');
+  assert.equal(one([{ url: 'https://yt3.example/nosize' }]), 'https://yt3.example/nosize');
+});
+
+test('avatarsFromInitialData: deep or wide data is walked without recursion and within the node cap', () => {
+  // 50k levels deep would overflow a recursive walk.
+  // (JSON.stringify itself recurses: the text is built by hand.)
+  const inner = JSON.stringify({ decoratedAvatarViewModel: { avatar: { avatarViewModel: { image: { sources: [{ url: 'https://yt3.example/deep', width: 68 }] } } }, canonicalBaseUrl: '/@deep' } });
+  const deepText = `var ytInitialData = ${'{"c":'.repeat(50000)}${inner}${'}'.repeat(50000)};`;
+  let parsed = true;
+  try { JSON.parse(deepText.slice(20, -1)); } catch (_) { parsed = false; }
+  if (parsed) assert.deepEqual(Core.avatarsFromInitialData(deepText), { '/@deep': 'https://yt3.example/deep' });
+  else assert.deepEqual(Core.avatarsFromInitialData(deepText), {}); // engine can't parse it: still no throw
+  // Past MAX_NODES, the rest is not walked.
+  const filler = Array.from({ length: Core.INITIAL_DATA.MAX_NODES + 10 }, () => ({}));
+  const late = { decoratedAvatarViewModel: { avatar: { avatarViewModel: { image: { sources: [{ url: 'https://yt3.example/late', width: 68 }] } } }, canonicalBaseUrl: '/@late' } };
+  assert.deepEqual(Core.avatarsFromInitialData(asScript({ filler, late })), {});
+  assert.deepEqual(Core.avatarsFromInitialData(asScript({ late, filler })), { '/@late': 'https://yt3.example/late' });
+});
+
 test('tipPosition: below the target, centred, clamped inside the bar', () => {
   const bar = { left: 100, top: 50, width: 800 };
   const tip = { width: 200 };

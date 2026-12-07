@@ -1,0 +1,1178 @@
+{
+ "_about": "Sanitised ytInitialData samples for Core.avatarsFromInitialData. Shapes copied from live pages (2026-12-07): 'watch' from a signed-in watch page (videoOwnerRenderer + lockupViewModel related items), 'browse' from a signed-out rich grid (lockupViewModel, videoRenderer with decoratedAvatarViewModel and channelThumbnailWithLinkRenderer). Titles, ids, tracking params, handles and avatar URLs are placeholders; unrelated fields are trimmed. The Shorts shelf is constructed (none on the captured pages).",
+ "watch": {
+  "responseContext": {
+   "serviceTrackingParams": []
+  },
+  "contents": {
+   "twoColumnWatchNextResults": {
+    "results": {
+     "results": {
+      "contents": [
+       {
+        "videoPrimaryInfoRenderer": {
+         "title": {
+          "runs": [
+           {
+            "text": "Sample video 0"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "videoSecondaryInfoRenderer": {
+         "owner": {
+          "videoOwnerRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.ggpht.com/sample-10=s48-c-k-c0x00ffffff-no-rj",
+              "width": 48,
+              "height": 48
+             },
+             {
+              "url": "https://yt3.ggpht.com/sample-10=s88-c-k-c0x00ffffff-no-rj",
+              "width": 88,
+              "height": 88
+             },
+             {
+              "url": "https://yt3.ggpht.com/sample-10=s176-c-k-c0x00ffffff-no-rj",
+              "width": 176,
+              "height": 176
+             }
+            ]
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "Sample Owner",
+              "navigationEndpoint": {
+               "clickTrackingParams": "TRACKING_PARAMS",
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@SampleOwner",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UC_SAMPLE_10",
+                "canonicalBaseUrl": "/@SampleOwner"
+               }
+              }
+             }
+            ]
+           },
+           "navigationEndpoint": {
+            "clickTrackingParams": "TRACKING_PARAMS",
+            "commandMetadata": {
+             "webCommandMetadata": {
+              "url": "/@SampleOwner",
+              "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+              "rootVe": 3611,
+              "apiUrl": "/youtubei/v1/browse"
+             }
+            },
+            "browseEndpoint": {
+             "browseId": "UC_SAMPLE_10",
+             "canonicalBaseUrl": "/@SampleOwner"
+            }
+           },
+           "subscriberCountText": {
+            "simpleText": "1M subscribers"
+           },
+           "trackingParams": "TRACKING_PARAMS"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    "secondaryResults": {
+     "secondaryResults": {
+      "results": [
+       {
+        "itemSectionRenderer": {
+         "contents": [
+          {
+           "lockupViewModel": {
+            "contentImage": {
+             "thumbnailViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://i.ytimg.com/vi/VIDEO_ID_1/hqdefault.jpg",
+                 "width": 336,
+                 "height": 188
+                }
+               ]
+              },
+              "overlays": [
+               {
+                "thumbnailBottomOverlayViewModel": {
+                 "badges": [
+                  {
+                   "thumbnailBadgeViewModel": {
+                    "text": "12:34",
+                    "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            },
+            "metadata": {
+             "lockupMetadataViewModel": {
+              "title": {
+               "content": "Sample video 1"
+              },
+              "image": {
+               "decoratedAvatarViewModel": {
+                "avatar": {
+                 "avatarViewModel": {
+                  "image": {
+                   "sources": [
+                    {
+                     "url": "https://yt3.ggpht.com/sample-1=s68-c-k-c0x00ffffff-no-rj",
+                     "width": 68,
+                     "height": 68
+                    }
+                   ]
+                  },
+                  "avatarImageSize": "AVATAR_SIZE_M"
+                 }
+                },
+                "a11yLabel": "Go to channel Sample Channel One",
+                "rendererContext": {
+                 "commandContext": {
+                  "onTap": {
+                   "innertubeCommand": {
+                    "clickTrackingParams": "TRACKING_PARAMS",
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@SampleChannelOne",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UC_SAMPLE_1",
+                     "canonicalBaseUrl": "/@SampleChannelOne"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "metadata": {
+               "contentMetadataViewModel": {
+                "metadataRows": [
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "Sample Channel One"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "1.2M"
+                    },
+                    "accessibilityLabel": "1.2 million views"
+                   },
+                   {
+                    "text": {
+                     "content": "1y ago"
+                    },
+                    "accessibilityLabel": "1 year ago"
+                   }
+                  ]
+                 }
+                ],
+                "delimiter": " "
+               }
+              },
+              "menuButton": {
+               "buttonViewModel": {
+                "iconName": "MORE_VERT",
+                "onTap": {
+                 "innertubeCommand": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "signalServiceEndpoint": {
+                   "signal": "CLIENT_SIGNAL",
+                   "actions": [
+                    {
+                     "addToPlaylistCommand": {
+                      "videoId": "VIDEO_ID_1"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "contentId": "VIDEO_ID_1",
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "rendererContext": {
+             "commandContext": {
+              "onTap": {
+               "innertubeCommand": {
+                "clickTrackingParams": "TRACKING_PARAMS",
+                "commandMetadata": {
+                 "webCommandMetadata": {
+                  "url": "/watch?v=VIDEO_ID_1",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                 }
+                },
+                "watchEndpoint": {
+                 "videoId": "VIDEO_ID_1"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "lockupViewModel": {
+            "contentImage": {
+             "thumbnailViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://i.ytimg.com/vi/VIDEO_ID_2/hqdefault.jpg",
+                 "width": 336,
+                 "height": 188
+                }
+               ]
+              },
+              "overlays": [
+               {
+                "thumbnailBottomOverlayViewModel": {
+                 "badges": [
+                  {
+                   "thumbnailBadgeViewModel": {
+                    "text": "12:34",
+                    "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            },
+            "metadata": {
+             "lockupMetadataViewModel": {
+              "title": {
+               "content": "Sample video 2"
+              },
+              "image": {
+               "decoratedAvatarViewModel": {
+                "avatar": {
+                 "avatarViewModel": {
+                  "image": {
+                   "sources": [
+                    {
+                     "url": "https://yt3.ggpht.com/sample-2=s88-c-k-c0x00ffffff-no-rj",
+                     "width": 68,
+                     "height": 68
+                    }
+                   ]
+                  },
+                  "avatarImageSize": "AVATAR_SIZE_M"
+                 }
+                },
+                "a11yLabel": "Go to channel No Handle Channel",
+                "rendererContext": {
+                 "commandContext": {
+                  "onTap": {
+                   "innertubeCommand": {
+                    "clickTrackingParams": "TRACKING_PARAMS",
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/channel/UC_SAMPLE_2",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UC_SAMPLE_2"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "metadata": {
+               "contentMetadataViewModel": {
+                "metadataRows": [
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "No Handle Channel"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "1.2M"
+                    },
+                    "accessibilityLabel": "1.2 million views"
+                   },
+                   {
+                    "text": {
+                     "content": "1y ago"
+                    },
+                    "accessibilityLabel": "1 year ago"
+                   }
+                  ]
+                 }
+                ],
+                "delimiter": " "
+               }
+              },
+              "menuButton": {
+               "buttonViewModel": {
+                "iconName": "MORE_VERT",
+                "onTap": {
+                 "innertubeCommand": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "signalServiceEndpoint": {
+                   "signal": "CLIENT_SIGNAL",
+                   "actions": [
+                    {
+                     "addToPlaylistCommand": {
+                      "videoId": "VIDEO_ID_2"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "contentId": "VIDEO_ID_2",
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "rendererContext": {
+             "commandContext": {
+              "onTap": {
+               "innertubeCommand": {
+                "clickTrackingParams": "TRACKING_PARAMS",
+                "commandMetadata": {
+                 "webCommandMetadata": {
+                  "url": "/watch?v=VIDEO_ID_2",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                 }
+                },
+                "watchEndpoint": {
+                 "videoId": "VIDEO_ID_2"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "lockupViewModel": {
+            "contentImage": {
+             "thumbnailViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://i.ytimg.com/vi/VIDEO_ID_3/hqdefault.jpg",
+                 "width": 336,
+                 "height": 188
+                }
+               ]
+              },
+              "overlays": [
+               {
+                "thumbnailBottomOverlayViewModel": {
+                 "badges": [
+                  {
+                   "thumbnailBadgeViewModel": {
+                    "text": "12:34",
+                    "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            },
+            "metadata": {
+             "lockupMetadataViewModel": {
+              "title": {
+               "content": "Sample video 3"
+              },
+              "image": {
+               "decoratedAvatarViewModel": {
+                "avatar": {
+                 "avatarViewModel": {
+                  "image": {
+                   "sources": [
+                    {
+                     "url": "https://yt3.ggpht.com/sample-3=s68-c-k-c0x00ffffff-no-rj",
+                     "width": 68,
+                     "height": 68
+                    }
+                   ]
+                  },
+                  "avatarImageSize": "AVATAR_SIZE_M"
+                 }
+                },
+                "a11yLabel": "Go to channel Sample Channel Three",
+                "rendererContext": {
+                 "commandContext": {
+                  "onTap": {
+                   "innertubeCommand": {
+                    "clickTrackingParams": "TRACKING_PARAMS",
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@Sample%C3%84Three",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UC_SAMPLE_3",
+                     "canonicalBaseUrl": "/@Sample%C3%84Three"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "metadata": {
+               "contentMetadataViewModel": {
+                "metadataRows": [
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "Sample Channel Three"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "1.2M"
+                    },
+                    "accessibilityLabel": "1.2 million views"
+                   },
+                   {
+                    "text": {
+                     "content": "1y ago"
+                    },
+                    "accessibilityLabel": "1 year ago"
+                   }
+                  ]
+                 }
+                ],
+                "delimiter": " "
+               }
+              },
+              "menuButton": {
+               "buttonViewModel": {
+                "iconName": "MORE_VERT",
+                "onTap": {
+                 "innertubeCommand": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "signalServiceEndpoint": {
+                   "signal": "CLIENT_SIGNAL",
+                   "actions": [
+                    {
+                     "addToPlaylistCommand": {
+                      "videoId": "VIDEO_ID_3"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "contentId": "VIDEO_ID_3",
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "rendererContext": {
+             "commandContext": {
+              "onTap": {
+               "innertubeCommand": {
+                "clickTrackingParams": "TRACKING_PARAMS",
+                "commandMetadata": {
+                 "webCommandMetadata": {
+                  "url": "/watch?v=VIDEO_ID_3",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                 }
+                },
+                "watchEndpoint": {
+                 "videoId": "VIDEO_ID_3"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "lockupViewModel": {
+            "contentImage": {
+             "thumbnailViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://i.ytimg.com/vi/VIDEO_ID_4/hqdefault.jpg",
+                 "width": 336,
+                 "height": 188
+                }
+               ]
+              },
+              "overlays": [
+               {
+                "thumbnailBottomOverlayViewModel": {
+                 "badges": [
+                  {
+                   "thumbnailBadgeViewModel": {
+                    "text": "12:34",
+                    "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            },
+            "metadata": {
+             "lockupMetadataViewModel": {
+              "title": {
+               "content": "Sample video 4"
+              },
+              "image": {
+               "decoratedAvatarViewModel": {
+                "avatar": {
+                 "avatarViewModel": {
+                  "image": {
+                   "sources": [
+                    {
+                     "url": "https://yt3.ggpht.com/sample-41=s68-c-k-c0x00ffffff-no-rj",
+                     "width": 68,
+                     "height": 68
+                    }
+                   ]
+                  },
+                  "avatarImageSize": "AVATAR_SIZE_M"
+                 }
+                },
+                "a11yLabel": "Go to channel Sample Channel One",
+                "rendererContext": {
+                 "commandContext": {
+                  "onTap": {
+                   "innertubeCommand": {
+                    "clickTrackingParams": "TRACKING_PARAMS",
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@SampleChannelOne",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UC_SAMPLE_4",
+                     "canonicalBaseUrl": "/@SampleChannelOne"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "metadata": {
+               "contentMetadataViewModel": {
+                "metadataRows": [
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "Sample Channel One"
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "metadataParts": [
+                   {
+                    "text": {
+                     "content": "1.2M"
+                    },
+                    "accessibilityLabel": "1.2 million views"
+                   },
+                   {
+                    "text": {
+                     "content": "1y ago"
+                    },
+                    "accessibilityLabel": "1 year ago"
+                   }
+                  ]
+                 }
+                ],
+                "delimiter": " "
+               }
+              },
+              "menuButton": {
+               "buttonViewModel": {
+                "iconName": "MORE_VERT",
+                "onTap": {
+                 "innertubeCommand": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "signalServiceEndpoint": {
+                   "signal": "CLIENT_SIGNAL",
+                   "actions": [
+                    {
+                     "addToPlaylistCommand": {
+                      "videoId": "VIDEO_ID_4"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "contentId": "VIDEO_ID_4",
+            "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+            "rendererContext": {
+             "commandContext": {
+              "onTap": {
+               "innertubeCommand": {
+                "clickTrackingParams": "TRACKING_PARAMS",
+                "commandMetadata": {
+                 "webCommandMetadata": {
+                  "url": "/watch?v=VIDEO_ID_4",
+                  "webPageType": "WEB_PAGE_TYPE_WATCH",
+                  "rootVe": 3832
+                 }
+                },
+                "watchEndpoint": {
+                 "videoId": "VIDEO_ID_4"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "continuationItemRenderer": {
+            "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+            "continuationEndpoint": {
+             "clickTrackingParams": "TRACKING_PARAMS",
+             "continuationCommand": {
+              "token": "CONTINUATION_TOKEN"
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    "autoplay": {}
+   }
+  },
+  "trackingParams": "TRACKING_PARAMS"
+ },
+ "browse": {
+  "responseContext": {
+   "serviceTrackingParams": []
+  },
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "tabs": [
+     {
+      "tabRenderer": {
+       "selected": true,
+       "content": {
+        "richGridRenderer": {
+         "contents": [
+          {
+           "richItemRenderer": {
+            "content": {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/VIDEO_ID_5/hqdefault.jpg",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "text": "12:34",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "Sample video 5"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/sample-5=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel Sample Channel Five",
+                  "rendererContext": {
+                   "commandContext": {
+                    "onTap": {
+                     "innertubeCommand": {
+                      "clickTrackingParams": "TRACKING_PARAMS",
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "url": "/@SampleChannelFive",
+                        "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                        "rootVe": 3611,
+                        "apiUrl": "/youtubei/v1/browse"
+                       }
+                      },
+                      "browseEndpoint": {
+                       "browseId": "UC_SAMPLE_5",
+                       "canonicalBaseUrl": "/@SampleChannelFive"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "Sample Channel Five"
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "1.2M"
+                      },
+                      "accessibilityLabel": "1.2 million views"
+                     },
+                     {
+                      "text": {
+                       "content": "1y ago"
+                      },
+                      "accessibilityLabel": "1 year ago"
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {
+                    "clickTrackingParams": "TRACKING_PARAMS",
+                    "signalServiceEndpoint": {
+                     "signal": "CLIENT_SIGNAL",
+                     "actions": [
+                      {
+                       "addToPlaylistCommand": {
+                        "videoId": "VIDEO_ID_5"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "contentId": "VIDEO_ID_5",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+              "rendererContext": {
+               "commandContext": {
+                "onTap": {
+                 "innertubeCommand": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/watch?v=VIDEO_ID_5",
+                    "webPageType": "WEB_PAGE_TYPE_WATCH",
+                    "rootVe": 3832
+                   }
+                  },
+                  "watchEndpoint": {
+                   "videoId": "VIDEO_ID_5"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "richItemRenderer": {
+            "content": {
+             "videoRenderer": {
+              "videoId": "VIDEO_ID_6",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/VIDEO_ID_6/hqdefault.jpg",
+                 "width": 360,
+                 "height": 202
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Sample video 6"
+                }
+               ]
+              },
+              "ownerText": {
+               "runs": [
+                {
+                 "text": "Sample Channel Six",
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/@SampleChannelSix",
+                    "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                    "rootVe": 3611,
+                    "apiUrl": "/youtubei/v1/browse"
+                   }
+                  },
+                  "browseEndpoint": {
+                   "browseId": "UC_SAMPLE_6",
+                   "canonicalBaseUrl": "/@SampleChannelSix"
+                  }
+                 }
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "clickTrackingParams": "TRACKING_PARAMS",
+               "watchEndpoint": {
+                "videoId": "VIDEO_ID_6"
+               }
+              },
+              "trackingParams": "TRACKING_PARAMS",
+              "channelThumbnailSupportedRenderers": {
+               "channelThumbnailWithLinkRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.ggpht.com/sample-6=s68-c-k-c0x00ffffff-no-rj",
+                   "width": 68,
+                   "height": 68
+                  }
+                 ]
+                },
+                "navigationEndpoint": {
+                 "clickTrackingParams": "TRACKING_PARAMS",
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/@SampleChannelSix",
+                   "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                   "rootVe": 3611,
+                   "apiUrl": "/youtubei/v1/browse"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_SAMPLE_6",
+                  "canonicalBaseUrl": "/@SampleChannelSix"
+                 }
+                },
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Go to channel Sample Channel Six"
+                 }
+                }
+               }
+              },
+              "avatar": {
+               "decoratedAvatarViewModel": {
+                "avatar": {
+                 "avatarViewModel": {
+                  "image": {
+                   "sources": [
+                    {
+                     "url": "https://yt3.ggpht.com/sample-6=s68-c-k-c0x00ffffff-no-rj",
+                     "width": 68,
+                     "height": 68
+                    }
+                   ]
+                  },
+                  "avatarImageSize": "AVATAR_SIZE_M"
+                 }
+                },
+                "a11yLabel": "Go to channel Sample Channel Six",
+                "rendererContext": {
+                 "commandContext": {
+                  "onTap": {
+                   "innertubeCommand": {
+                    "clickTrackingParams": "TRACKING_PARAMS",
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@SampleChannelSix",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UC_SAMPLE_6",
+                     "canonicalBaseUrl": "/@SampleChannelSix"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "TRACKING_PARAMS"
+           }
+          },
+          {
+           "richItemRenderer": {
+            "content": {
+             "videoRenderer": {
+              "videoId": "VIDEO_ID_7",
+              "thumbnail": {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/VIDEO_ID_7/hqdefault.jpg",
+                 "width": 360,
+                 "height": 202
+                }
+               ]
+              },
+              "title": {
+               "runs": [
+                {
+                 "text": "Sample video 7"
+                }
+               ]
+              },
+              "ownerText": {
+               "runs": [
+                {
+                 "text": "Sample Channel Seven",
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "TRACKING_PARAMS",
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/@SampleChannelSeven",
+                    "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                    "rootVe": 3611,
+                    "apiUrl": "/youtubei/v1/browse"
+                   }
+                  },
+                  "browseEndpoint": {
+                   "browseId": "UC_SAMPLE_7",
+                   "canonicalBaseUrl": "/@SampleChannelSeven"
+                  }
+                 }
+                }
+               ]
+              },
+              "navigationEndpoint": {
+               "clickTrackingParams": "TRACKING_PARAMS",
+               "watchEndpoint": {
+                "videoId": "VIDEO_ID_7"
+               }
+              },
+              "trackingParams": "TRACKING_PARAMS",
+              "channelThumbnailSupportedRenderers": {
+               "channelThumbnailWithLinkRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.ggpht.com/sample-7=s68-c-k-c0x00ffffff-no-rj",
+                   "width": 68,
+                   "height": 68
+                  }
+                 ]
+                },
+                "navigationEndpoint": {
+                 "clickTrackingParams": "TRACKING_PARAMS",
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/@SampleChannelSeven",
+                   "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                   "rootVe": 3611,
+                   "apiUrl": "/youtubei/v1/browse"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_SAMPLE_7",
+                  "canonicalBaseUrl": "/@SampleChannelSeven"
+                 }
+                },
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Go to channel Sample Channel Seven"
+                 }
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "TRACKING_PARAMS"
+           }
+          },
+          {
+           "richSectionRenderer": {
+            "content": {
+             "richShelfRenderer": {
+              "title": {
+               "runs": [
+                {
+                 "text": "Shorts"
+                }
+               ]
+              },
+              "contents": [
+               {
+                "richItemRenderer": {
+                 "content": {
+                  "shortsLockupViewModel": {
+                   "entityId": "SHORTS_ID_1",
+                   "thumbnail": {
+                    "sources": [
+                     {
+                      "url": "https://i.ytimg.com/vi/SHORTS_ID_1/frame0.jpg",
+                      "width": 405,
+                      "height": 720
+                     }
+                    ]
+                   },
+                   "onTap": {
+                    "innertubeCommand": {
+                     "clickTrackingParams": "TRACKING_PARAMS",
+                     "reelWatchEndpoint": {
+                      "videoId": "SHORTS_ID_1"
+                     }
+                    }
+                   },
+                   "overlayMetadata": {
+                    "primaryText": {
+                     "content": "Sample short"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           }
+          },
+          {
+           "continuationItemRenderer": {
+            "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+            "continuationEndpoint": {
+             "clickTrackingParams": "TRACKING_PARAMS",
+             "continuationCommand": {
+              "token": "CONTINUATION_TOKEN"
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "trackingParams": "TRACKING_PARAMS"
+ }
+}

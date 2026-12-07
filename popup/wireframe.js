@@ -33,8 +33,6 @@
   }
   const times = (count, make) => Array.from({ length: count }, (_, i) => make(i));
   const card = () => node('div', 'wf-card', [node('div', 'wf-thumb'), node('div', 'wf-l1'), node('div', 'wf-l2')]);
-  // Subscriptions headers: a short label and a hairline, above each part of the feed.
-  const head = () => node('div', 'wf-head', [node('i')]);
 
   function build(el) {
     el.classList.add('wf');
@@ -49,11 +47,9 @@
         node('div', 'wf-side', [node('i'), node('i', 'sh'), node('i'), node('i'), node('i')]),
         node('div', 'wf-main', [
           chan,
-          head(),
           node('div', 'wf-grid', times(3, card)),
           node('div', 'wf-shelf', times(6, () => node('i'))),
           node('div', 'wf-promo'),
-          head(),
           node('div', 'wf-grid', times(MAX_COLS, card)), // a full row at any count
         ]),
       ]),
@@ -62,7 +58,7 @@
   }
 
   // effectiveState -> what the picture shows. The mini player is a behaviour,
-  // and the headers live on one page only, so they only appear in their own previews.
+  // so it only appears in its own preview.
   function view(state) {
     return {
       shorts: state.hideShorts,
@@ -70,7 +66,6 @@
       thumbs: state.hideThumbs,
       bar:    state.channelBar,
       mini:   false,
-      heads:  false,
       cols:   state.gridColumns ?? YOUTUBE_COLS,
     };
   }
@@ -78,7 +73,7 @@
   // The picture before and after one feature, with everything else as it is.
   function previewViews(featureId, state) {
     const now = view(state);
-    const field = { shorts: 'shorts', promos: 'promos', thumbs: 'thumbs', channelBar: 'bar', miniplayer: 'mini', subHeaders: 'heads' }[featureId];
+    const field = { shorts: 'shorts', promos: 'promos', thumbs: 'thumbs', channelBar: 'bar', miniplayer: 'mini' }[featureId];
     if (field) return [{ ...now, [field]: false }, { ...now, [field]: true }];
     if (featureId === 'grid') return [{ ...now, cols: FEWER_COLS }, now];
     return [now, now];
@@ -103,7 +98,6 @@
       el.classList.toggle('no-thumbs', v.thumbs);
       el.classList.toggle('plain', !v.bar);
       el.classList.toggle('mini', v.mini);
-      el.classList.toggle('heads', v.heads);
       el.style.setProperty('--cols', String(displayCols(v.cols)));
     }
 

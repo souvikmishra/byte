@@ -55,10 +55,6 @@ test('diffState ignores miniplayer', () => {
   assert.deepEqual(Core.diffState(base, withState({ miniplayer: false })), []);
 });
 
-test('diffState: Subscriptions headers commit instantly (no fade of the shelf they mark)', () => {
-  assert.deepEqual(Core.diffState(withState({ subHeaders: true }), withState({ subHeaders: false })), []);
-});
-
 test('diffState: pause reports every change, in fixed order', () => {
   const on = withState({ hideShorts: true, hidePromos: true, hideThumbs: true, channelBar: true, gridColumns: 5 });
   const off = withState({ hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null,

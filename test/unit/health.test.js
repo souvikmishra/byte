@@ -10,12 +10,11 @@ const Core = require('../../lib/core.js');
 const H = Core.HEALTH_CHECKS;
 const on = Core.effectiveState(Core.readSettings({}));
 
-test('four checks, each a plain description with a check id, page kinds and a fallback', () => {
-  assert.deepEqual(Object.keys(H), ['subHeaders', 'grid', 'shorts', 'channelBar']);
+test('three checks, each a plain description with a check id, page kinds and a fallback', () => {
+  assert.deepEqual(Object.keys(H), ['grid', 'shorts', 'channelBar']);
   assert.deepEqual(Object.fromEntries(Object.entries(H).map(([f, c]) => [f, c.check])), {
-    subHeaders: 'header-placed', grid: 'row-count', shorts: 'shorts-visible', channelBar: 'grid-found',
+    grid: 'row-count', shorts: 'shorts-visible', channelBar: 'grid-found',
   });
-  assert.deepEqual([...H.subHeaders.pages], ['subscriptions']);
   assert.deepEqual([...H.grid.pages], ['home', 'subscriptions']);
   assert.deepEqual([...H.shorts.pages], ['home', 'subscriptions', 'search']);
   assert.deepEqual([...H.channelBar.pages], ['home', 'subscriptions']);
@@ -25,13 +24,6 @@ test('four checks, each a plain description with a check id, page kinds and a fa
     assert.equal(typeof c.decide, 'function');
     assert.equal(c.on(on), true, `${f} is on by default`);
   }
-});
-
-test('subHeaders: no shelf is not a failure; a shelf without BYTE’s visible header is', () => {
-  const d = H.subHeaders.decide;
-  assert.equal(d({ shelf: false, placed: false }), 'skip');
-  assert.equal(d({ shelf: true, placed: true }), 'pass');
-  assert.equal(d({ shelf: true, placed: false }), 'fail');
 });
 
 test('grid: the first row of the first run with n+1 laid-out cards must hold n', () => {
@@ -212,7 +204,7 @@ test('notice copy: the round 2 wording, adapted per feature', () => {
     rest: 'Turn it back on any time from BYTE’s toolbar button.',
     turnOff: null,
   });
-  for (const f of ['subHeaders', 'grid', 'channelBar']) {
+  for (const f of ['grid', 'channelBar']) {
     const c = n(f, 'broken');
     assert.ok(c.lead.startsWith('BYTE couldn’t'), f);
     assert.match(c.rest, /^YouTube may have changed this page\./, f);
@@ -235,14 +227,12 @@ test('healthTitle: the toolbar tooltip names what is paused', () => {
 });
 
 test('popup row line: "Paused on this page", except Shorts, which isn’t paused', () => {
-  assert.equal(H.subHeaders.rowNote, 'Paused on this page');
   assert.equal(H.grid.rowNote, 'Paused on this page');
   assert.equal(H.channelBar.rowNote, 'Paused on this page');
   assert.equal(H.shorts.rowNote, 'Some got through on this page');
 });
 
 test('health settings: each check names the setting its "Turn off" writes (none for the grid)', () => {
-  assert.equal(H.subHeaders.storageKey, Core.STORAGE.SUB_HEADERS);
   assert.equal(H.shorts.storageKey, Core.STORAGE.HIDE_SHORTS);
   assert.equal(H.channelBar.storageKey, Core.STORAGE.CHANNEL_BAR);
   assert.equal(H.grid.storageKey, null);

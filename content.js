@@ -667,144 +667,6 @@
     syncExpanded(bar);
   }
 
-  // ── Subscriptions headers (B3) ────────────────────────
-  // On the active Subscriptions page: BYTE's header in the picks shelf's own
-  // header row ("<shelf title> · picked by YouTube"), and "Latest · newest
-  // first" as a full-width row before the first chronological video. YouTube's
-  // title is hidden only by CSS on [data-byte-headers], set once BYTE's header
-  // is in place; removing BYTE's nodes and the attribute gives YouTube's page
-  // back exactly. Anything unexpected places nothing. Port of design/reviews
-  // round 2, B3.
-
-  const SUB = Core.SUB_SHELF_SELECTORS;
-  const SUB_ATTR = Core.SUB_HEADERS_ATTR;
-  const SUB_CSS_ID = 'byte-sub-headers-css';
-  const subHeads = { top: null, lower: null }; // BYTE's two header elements, made once
-  let subShelf = null; // the shelf BYTE marked, or null
-  // Placements on this page visit. If YouTube keeps dropping BYTE's nodes,
-  // BYTE stops after Core.SUB_HEADERS_MAX_REINSERTS re-insertions and leaves
-  // YouTube's header alone until the next visit (yt-navigate-finish).
-  let subInserts = 0;
-  let subGaveUp = false;
-
-  // A grid row that takes part in the layout. Hidden ones (BYTE's Hide Shorts
-  // hides Short cards; YouTube hides some shelves) and not-yet-rendered ones
-  // are passed over by placement and by the health check alike.
-  const laidOut = el => el.offsetHeight > 0;
-
-  // Where the headers go on the active page, or null when the page isn't the
-  // shape BYTE expects: the first laid-out picks section among the grid's
-  // rows, with no laid-out video before it and one after it, and a titled
-  // heading in its header.
-  function findSubPlacement() {
-    const contents = activePage().querySelector(SUB.contents);
-    if (!contents) return null;
-    let section = null;
-    for (const el of contents.children) {
-      if (!laidOut(el)) continue;
-      if (el.matches(SUB.item)) return null; // a video before any shelf: not today's layout
-      if (el.matches(SUB.section)) { section = el; break; }
-    }
-    if (!section) return null;
-    let firstItem = section.nextElementSibling;
-    while (firstItem && !firstItem.matches(SUB.item)) firstItem = firstItem.nextElementSibling;
-    const shelf = section.querySelector(SUB.shelf);
-    const header = shelf && shelf.querySelector(SUB.header);
-    const title = shelf && shelf.querySelector(SUB.title);
-    const heading = title && title.closest(SUB.heading);
-    const labels = title && Core.subHeaderLabels(title.textContent);
-    if (!firstItem || !header || !heading || !header.contains(heading) || !labels) return null;
-    return { contents, section, shelf, heading, firstItem, labels };
-  }
-
-  function makeSubHead(kind) {
-    const el = document.createElement('div');
-    el.className = `byte-sub-head byte-sub-${kind}`;
-    el.setAttribute('role', 'heading');
-    el.setAttribute('aria-level', '2');
-    const t = document.createElement('span');
-    t.className = 'byte-sh-t';
-    const lead = document.createElement('span');
-    lead.className = 'byte-sh-lead';
-    lead.appendChild(document.createTextNode(''));
-    const sep = document.createElement('span');
-    sep.className = 'byte-sh-s';
-    sep.setAttribute('aria-hidden', 'true');
-    sep.textContent = '·';
-    t.append(lead, sep, document.createTextNode(''));
-    el.appendChild(t);
-    return el;
-  }
-
-  // Text through the existing text nodes: a changed title is a characterData
-  // write, not a childList one. No-op writes skipped.
-  function setSubHeadText(el, { lead, note, label }) {
-    const t = el.firstChild;
-    if (t.firstChild.firstChild.data !== lead) t.firstChild.firstChild.data = lead;
-    if (t.lastChild.data !== note) t.lastChild.data = note;
-    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
-  }
-
-  function injectSubHeadersCSS() {
-    if (document.getElementById(SUB_CSS_ID)) return;
-    const el = document.createElement('style');
-    el.id = SUB_CSS_ID;
-    el.textContent = Core.buildSubHeadersCSS();
-    (document.head || document.documentElement).appendChild(el);
-  }
-
-  const subPlaced = () => !!(subShelf || subHeads.top?.parentNode || subHeads.lower?.parentNode);
-
-  // Runs on every commit and on observer ticks. Each write happens only when
-  // something is out of place, so a placed page costs reads only.
-  function updateSubHeaders() {
-    if (navigating) return; // location already names the next page; yt-navigate-finish re-applies
-    let p = null;
-    if (state.subHeaders && Core.pageKind(location.pathname) === 'subscriptions') {
-      try { p = findSubPlacement(); } catch (_) { p = null; } // fail safe: YouTube's page as is
-    }
-    if (!p || subGaveUp) {
-      if (subPlaced()) removeSubHeaders();
-      return;
-    }
-    const top = subHeads.top || (subHeads.top = makeSubHead('top'));
-    const lower = subHeads.lower || (subHeads.lower = makeSubHead('lower'));
-    const moveTop = top.parentNode !== p.heading.parentNode || top.nextSibling !== p.heading;
-    const moveLower = lower.parentNode !== p.contents || lower.nextSibling !== p.firstItem;
-    // The first placement, then at most MAX re-insertions: past that YouTube
-    // is fighting BYTE's nodes, so BYTE gives YouTube's page back for this visit.
-    if ((moveTop || moveLower) && ++subInserts > 1 + Core.SUB_HEADERS_MAX_REINSERTS) {
-      subGaveUp = true;
-      if (subPlaced()) removeSubHeaders();
-      return;
-    }
-    injectSubHeadersCSS();
-    setSubHeadText(top, p.labels.top);
-    setSubHeadText(lower, p.labels.lower);
-    if (moveTop) p.heading.before(top);
-    if (moveLower) p.firstItem.before(lower);
-    if (subShelf && subShelf !== p.shelf) subShelf.removeAttribute(SUB_ATTR);
-    subShelf = p.shelf;
-    // Last, with BYTE's header already in place: only now is YouTube's title hidden.
-    if (!subShelf.hasAttribute(SUB_ATTR)) subShelf.setAttribute(SUB_ATTR, '');
-  }
-
-  // YouTube's page as it was: the attribute first (its title shows again),
-  // then BYTE's nodes, then the stylesheet.
-  function removeSubHeaders() {
-    subShelf = null;
-    document.querySelectorAll(`[${SUB_ATTR}]`).forEach(el => el.removeAttribute(SUB_ATTR));
-    for (const el of [subHeads.top, subHeads.lower]) if (el && el.parentNode) el.remove();
-    document.querySelectorAll('.byte-sub-head').forEach(el => el.remove());
-    document.getElementById(SUB_CSS_ID)?.remove();
-  }
-
-  // A new page visit: BYTE tries again.
-  function resetSubHeaderTries() {
-    subInserts = 0;
-    subGaveUp = false;
-  }
-
   // ── Health checks ─────────────────────────────────────
   // After a commit or an observer tick, BYTE checks (reads only) that each
   // feature landed on this page (Core.HEALTH_CHECKS decide). A failure that
@@ -812,7 +674,7 @@
   // for this page visit only (pageHealth masks the state; the setting is
   // unchanged), shows a notice once, and tells background.js (outline icon on
   // this tab) and the popup (GET_STATUS health). Debug: localStorage
-  // 'byte-debug-break' = "subHeaders" (or a comma list) fails those checks.
+  // 'byte-debug-break' = "channelBar" (or a comma list) fails those checks.
 
   const HEALTH_SEL = Core.HEALTH_SELECTORS;
   let healthTimer = 0;
@@ -822,32 +684,8 @@
 
   // Measurements for Core.HEALTH_CHECKS[feature].decide. Reads only; bounded.
   const HEALTH_MEASURES = {
-    // A picks shelf at the top of the feed (no more than a row of laid-out
-    // cards before it), and BYTE's header right above its title, visible. No
-    // shelf there (none today, signed out, or another shelf further down)
-    // says nothing. Rows that aren't laid out are passed over, as in
-    // findSubPlacement; a shown card before the shelf is a real failure.
-    subHeaders() {
-      const contents = activePage().querySelector(SUB.contents);
-      let shelf = false;
-      if (contents) {
-        const row = state.gridColumns || Core.HEALTH.SHELF_MAX_ITEMS;
-        let items = 0;
-        for (const el of contents.children) {
-          if (!laidOut(el)) continue; // hidden, or not rendered yet
-          if (el.matches(SUB.item)) { if (++items > row) break; continue; }
-          if (el.matches(SUB.section) && looksLikePicks(el)) { shelf = true; break; }
-        }
-      }
-      if (!shelf) return { shelf, placed: false };
-      const p = findSubPlacement();
-      const { top, lower } = subHeads;
-      const placed = !!(p && top && lower && subShelf === p.shelf && p.shelf.hasAttribute(SUB_ATTR)
-        && top.nextSibling === p.heading && lower.isConnected && top.offsetHeight > 0);
-      return { shelf, placed };
-    },
     // offsetTop of the laid-out cards, in runs split by full-width rows
-    // (sections, BYTE's "Latest" header, the continuation spinner).
+    // (sections, the continuation spinner).
     grid() {
       const runs = [];
       const contents = activePage().querySelector(HEALTH_SEL.grid);
@@ -880,13 +718,6 @@
       return { cards: !!root.querySelector(HEALTH_SEL.card), grid: !!root.querySelector(HEALTH_SEL.grid) };
     },
   };
-
-  // A rendered picks shelf: a rich shelf with a title and videos in it.
-  function looksLikePicks(section) {
-    const shelf = section.querySelector(SUB.shelf);
-    const title = shelf && shelf.querySelector(SUB.title);
-    return !!(title && title.textContent.trim() && shelf.querySelector(SUB.item));
-  }
 
   function debugBreaks() {
     try { return Core.debugBreaks(localStorage.getItem('byte-debug-break')); } catch (_) { return new Set(); }
@@ -1365,7 +1196,6 @@
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
       if (state.channelBar && !barBusy) updateInsightBar(getChannels);
-      if (state.subHeaders || subPlaced()) updateSubHeaders();
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
       rememberFeed(getChannels);
@@ -1964,10 +1794,8 @@
       removeInsightBar();
     }
 
-    if (state.subHeaders) updateSubHeaders(); else removeSubHeaders();
-
     const visualOn = state.hideShorts || state.hidePromos || state.hideThumbs
-      || state.channelBar || state.subHeaders || state.gridColumns !== null;
+      || state.channelBar || state.gridColumns !== null;
     if (visualOn) {
       startObserver();
       countNewElements();
@@ -2014,7 +1842,6 @@
   document.addEventListener('yt-navigate-finish', () => {
     navigating = false;
     resetHealth(); // a new page visit: every feature is tried again
-    resetSubHeaderTries();
     onesExpanded = false;
     insightExpanded = false;
     applyAll('navigate');

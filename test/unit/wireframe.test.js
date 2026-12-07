@@ -41,12 +41,3 @@ test('the picture draws large column counts without hitting a limit early', () =
   assert.equal(Wireframe.displayCols(3), 3);
   assert.equal(Wireframe.displayCols(20), 20);
 });
-
-test('subHeaders preview shows the two header labels and keeps everything else', () => {
-  const state = stateWith({});
-  const [before, after] = Wireframe.previewViews('subHeaders', state);
-  assert.equal(before.heads, false);
-  assert.equal(after.heads, true);
-  assert.deepEqual({ ...after, heads: false }, before);
-  assert.equal(Wireframe.view(state).heads, false, 'at rest the picture is unchanged');
-});

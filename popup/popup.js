@@ -28,7 +28,6 @@
 
   // Switch rows: feature id -> storage key and settings field.
   const SWITCHES = {
-    subHeaders: { key: S.SUB_HEADERS, field: 'subHeaders' },
     shorts:     { key: S.HIDE_SHORTS, field: 'hideShorts' },
     promos:     { key: S.HIDE_PROMOS, field: 'hidePromos' },
     thumbs:     { key: S.HIDE_THUMBS, field: 'hideThumbs' },

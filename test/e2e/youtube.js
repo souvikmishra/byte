@@ -222,12 +222,14 @@ function byteAnimationCount(page) {
   return page.evaluate(id => document.getAnimations().filter(a => a.id === id).length, MOTION_ID);
 }
 
-// Runs `action` while sampling for `ms` and returns the most BYTE animations
-// seen in any one frame. The sampler is running before the action starts.
+// Runs `action` and returns the most BYTE animations seen in any one frame.
+// The sampler is running before the action starts, keeps running however long
+// the action takes (a click can wait for its target), and stops `ms` after it.
 async function maxMotionDuring(page, action, ms = 1500) {
-  await page.evaluate(({ id, ms }) => new Promise(started => {
+  await page.evaluate(({ id }) => new Promise(started => {
     let max = 0;
-    const end = performance.now() + ms;
+    let end = Infinity;
+    window.__byteMotionEnd = ms => { end = performance.now() + ms; };
     window.__byteMotionMax = new Promise(done => {
       const tick = () => {
         max = Math.max(max, document.getAnimations().filter(a => a.id === id).length);
@@ -235,8 +237,12 @@ async function maxMotionDuring(page, action, ms = 1500) {
       };
       requestAnimationFrame(() => { tick(); started(); });
     });
-  }), { id: MOTION_ID, ms });
-  await action();
+  }), { id: MOTION_ID });
+  try {
+    await action();
+  } finally {
+    await page.evaluate(ms => window.__byteMotionEnd(ms), ms).catch(() => {});
+  }
   return page.evaluate(() => window.__byteMotionMax);
 }
 

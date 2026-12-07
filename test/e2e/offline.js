@@ -79,6 +79,8 @@ function installChrome(stored) {
 // CSS sets), full-width sections.
 const YT_CSS = `
   ytd-app, ytd-page-manager, ytd-browse, ytd-rich-grid-renderer { display: block; }
+  /* Pages __navigate leaves behind are hidden, as live (the rule above would show them). */
+  ytd-page-manager > [hidden] { display: none; }
   ytd-rich-grid-renderer > #contents { display: flex; flex-wrap: wrap; }
   ytd-rich-grid-renderer > #contents > * { flex: 0 0 100%; }
   ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer {

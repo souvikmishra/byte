@@ -8,7 +8,7 @@ BYTE has no servers, no accounts, no analytics and no ads. It never sends anythi
 
 ## What BYTE reads
 
-BYTE runs only on youtube.com. To do its job it reads the YouTube page you have open: which items are Shorts or promos, how the video grid is laid out, and which channel each video on your Home or Subscriptions feed comes from (for the channel bar and the popup's feed summary).
+BYTE runs only on youtube.com. To do its job it reads the YouTube page you have open: which items are Shorts or promos, how the video grid is laid out, and which channel each video on your Home or Subscriptions feed comes from (for the channel bar and the popup's feed summary). For the channel bar's pictures it reads the channel-photo addresses that are already in the YouTube page you're on (in the page's own feed data and its card images). It doesn't download anything extra or send anything anywhere, and it forgets the photos when you leave the page.
 
 ## What BYTE stores, and where
 

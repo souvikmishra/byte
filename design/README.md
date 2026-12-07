@@ -64,7 +64,7 @@ One button row that unfolds, and never grows past one line: "N channels · M vid
 
 **Unfolded**, the bar shows a ranked list of the repeat channels (rank, avatar, name, count), then one line "+N channels with one video each" with its own chevron: a second toggle that unfolds those names as a names-only list. It folds back on navigation.
 
-**Avatars:** YouTube only fills a channel's picture for cards near the screen, so BYTE remembers each picture the first time it sees it (`Core.rememberAvatars`, one map per page session, never overwritten) and fills it in for channels whose card has none (`Core.mergeAvatars`). A channel with no picture yet gets a monogram: its initials on a colour from a name hash (`Core.monogram`). Photos replace monograms as they turn up.
+**Avatars:** YouTube only fills a channel's picture for cards near the screen, so BYTE remembers each picture the first time it sees it (`Core.rememberAvatars`, one map per page session, never overwritten) and fills it in for channels whose card has none (`Core.mergeAvatars`). On a full page load BYTE also reads, once, the feed data YouTube embeds in the page (`ytInitialData`), which names the pictures of cards not filled in yet (`Core.avatarsFromInitialData`), so most of the first screen's channels have their photo from the start. A channel with no picture yet gets a monogram: its initials on a colour from a name hash (`Core.monogram`). Photos replace monograms as they turn up.
 
 | Light, collapsed | Light, expanded | Dark, collapsed | Dark, expanded |
 |---|---|---|---|

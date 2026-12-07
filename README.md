@@ -1,0 +1,61 @@
+<p align="center">
+  <img src="design/brand/wordmark-ink.svg" alt="BYTE" height="48">
+</p>
+
+<p align="center"><b>Hide Shorts for YouTube, and see what your feed is made of.</b><br>
+Free, open source, and nothing you do leaves your browser.</p>
+
+<p align="center">
+  <!-- Install links go live after store review. -->
+  <b>Chrome / Brave / Edge</b>: coming soon ·
+  <b>Firefox</b>: coming soon
+</p>
+
+<p align="center">
+  <img src="design/screenshots/popup/rest-light.png" alt="The BYTE popup" width="360">
+</p>
+
+## What it does
+
+- **Hide Shorts**: the Shorts shelf and the Shorts tab disappear.
+- **Videos per row**: fit more videos on each row.
+- **Hide promos**: Memberships, Premium and music banners go away.
+- **Keep playing**: search or browse, and the video keeps going in the corner.
+- **Channel bar**: see which channels fill your feed, right on the page.
+- **Hide thumbnails**: just titles, so clickbait images don't pull you in.
+
+Hold **Compare** in the popup to see YouTube without BYTE for a moment. **Pause** turns everything off at once.
+
+## Why
+
+YouTube's feed turns into a loop: the same few channels, with Shorts in between. You can't change the algorithm, but you can change what your browser shows you. BYTE removes the things you said no to (real off-switches, not "show me less") and shows you what your feed is doing, so you can decide what to do about it.
+
+## Privacy
+
+BYTE has no servers, no analytics and no tracking. Settings stay in your browser. It only asks for access to youtube.com. Details are in the [privacy policy](PRIVACY.md).
+
+## Ideas and problems
+
+[Suggest a feature or report a problem](https://github.com/souvikmishra/byte/issues/new). If YouTube changes its page and a BYTE feature stops matching it, BYTE steps back on that page instead of breaking it, and the popup links straight to a pre-filled report.
+
+<!-- TIP LINK: add once set up, e.g. "If BYTE helps, you can [buy me a coffee](https://ko-fi.com/…)." -->
+
+## For developers
+
+Plain JavaScript, no build step and no runtime dependencies. MV3 for Chrome and Firefox.
+
+```sh
+npm install && npx playwright install chromium
+npm test         # unit tests (offline)
+npm run lint     # web-ext lint
+npm run e2e      # Playwright against live youtube.com (use sparingly)
+npm run build    # the store zip, in web-ext-artifacts/
+```
+
+To try it: `chrome://extensions` → Developer mode → Load unpacked → this folder. In Firefox: `about:debugging` → This Firefox → Load Temporary Add-on → `manifest.json`.
+
+[AGENTS.md](AGENTS.md) explains how the code is laid out and how features are wired. Releasing is in [docs/releasing.md](docs/releasing.md).
+
+## Licence
+
+[MIT](LICENSE). BYTE is not affiliated with or endorsed by YouTube or Google.

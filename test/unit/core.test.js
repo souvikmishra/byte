@@ -714,6 +714,11 @@ test('pageCopy: channel share and loop flag', () => {
   // varied feed: nobody is a loop channel
   const varied = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`/@c${i}`, 2]));
   assert.equal(copy({ page: 'channel', channel: '/@c0' }, S0, mem(varied, 60)).loop, false);
+  // ties: the loop is the first loopCount channels in feed order, as the bar shows it
+  const tied = mem({ '/@p': 2, '/@q': 2, '/@r': 2, '/@s': 2 }, 8);
+  assert.equal(Core.loopStat([2, 2, 2, 2]).loopCount, 2);
+  assert.deepEqual(['/@p', '/@q', '/@r', '/@s'].map(ch => copy({ page: 'channel', channel: ch }, S0, tied).loop),
+    [true, true, false, false]);
   // share never exceeds 1
   assert.equal(copy({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 9 }, 5)).share, 1);
   assert.equal(copy({ page: 'channel', channel: '/@a' }, S0, mem({ '/@a': 9 }, 9)).share, 1);

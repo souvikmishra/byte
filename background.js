@@ -67,15 +67,18 @@ async function setTabIcon(tabId, kind, accent) {
   await chrome.action.setIcon({ tabId, imageData: imageSet(pixels) });
 }
 
+// Unqueued: call it only from inside a queueIcons job.
+async function applyTabHealth(tabId, health) {
+  const icons = await loadTabIcons();
+  const kind = health.length ? 'outline' : 'accent';
+  icons.set(tabId, kind);
+  await saveTabIcons();
+  await setTabIcon(tabId, kind, kind === 'accent' ? await accentHex() : null); // rejects if the tab closed meanwhile
+  await chrome.action.setTitle?.({ tabId, title: ByteCore.healthTitle(health) });
+}
+
 function setTabHealth(tabId, health) {
-  return queueIcons(async () => {
-    const icons = await loadTabIcons();
-    const kind = health.length ? 'outline' : 'accent';
-    icons.set(tabId, kind);
-    await saveTabIcons();
-    await setTabIcon(tabId, kind, kind === 'accent' ? await accentHex() : null); // rejects if the tab closed meanwhile
-    await chrome.action.setTitle?.({ tabId, title: ByteCore.healthTitle(health) });
-  });
+  return queueIcons(() => applyTabHealth(tabId, health));
 }
 
 chrome.runtime.onMessage?.addListener((msg, sender) => {
@@ -85,10 +88,12 @@ chrome.runtime.onMessage?.addListener((msg, sender) => {
 });
 
 // A page load in that tab starts healthy (content.js reports again if not).
+// The reset runs inside this job, so it can't land behind (and overwrite) a
+// report the new page queued meanwhile.
 chrome.tabs?.onUpdated?.addListener((tabId, info) => {
   if (!info || info.status !== 'loading') return;
   queueIcons(async () => {
-    if ((await loadTabIcons()).get(tabId) === 'outline') setTabHealth(tabId, []);
+    if ((await loadTabIcons()).get(tabId) === 'outline') await applyTabHealth(tabId, []);
   });
 });
 

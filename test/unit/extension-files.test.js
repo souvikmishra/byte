@@ -372,3 +372,18 @@ test('icon work runs in order: a failure right after "healthy" ends on the outli
   assert.equal(bg.calls.length, 2);
   assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
 });
+
+test('a page-load reset never lands after a failure the new page reported meanwhile', async () => {
+  const bg = runBackground();
+  await bg.settle();
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  bg.calls.length = 0;
+  // The reset is queued first; the new page's failure right behind it must win.
+  bg.listeners.updated(7, { status: 'loading' });
+  bg.listeners.message(HEALTH_MSG, { tab: { id: 7 } }, () => {});
+  await bg.settle();
+  assert.equal(bg.calls.length, 2);
+  assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
+});

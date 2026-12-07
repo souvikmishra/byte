@@ -147,6 +147,25 @@ test('the receipt follows a toggle: it refreshes the page status', async ({ page
   expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
 });
 
+test('a refresh due during hold to compare waits for the release (the page hides nothing while held)', async ({ page }) => {
+  await page.addInitScript(installChrome, {
+    data: { byte_hide_promos: false },
+    statuses: [{ page: 'search', hidden: { shorts: 4, promos: 0 } }, { page: 'search', hidden: { shorts: 4, promos: 2 } }],
+  });
+  await page.goto(POPUP);
+  await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
+  await page.locator('#toggle-promos').click(); // a refresh is due in 500ms
+  const compare = page.locator('#compare');
+  await compare.focus();
+  await page.keyboard.down(' ');
+  const start = await page.evaluate(() => performance.now());
+  await expect.poll(() => page.evaluate(() => performance.now()), { message: 'past the refresh delay' }).toBeGreaterThan(start + 800);
+  expect(await page.evaluate(() => window.__getStatusCalls)).toBe(1);
+  await page.keyboard.up(' ');
+  await expect(sub(page)).toHaveText('and 2 promo shelves');
+  expect(await page.evaluate(() => window.__getStatusCalls)).toBe(2);
+});
+
 test('a switch turned off drops its count at once', async ({ page }) => {
   await open(page, { page: 'search', hidden: { shorts: 4, promos: 0 } });
   await expect(headline(page)).toHaveText('BYTE hid 4 Shorts here');
@@ -243,6 +262,15 @@ test('a health change the tab reports while the popup is open shows at once (tha
   await expect(suggest(page)).toHaveText('Report a problem on this page');
   await page.evaluate(() => window.__runtimeMessage({ type: 'HEALTH', health: [] }, { tab: { id: 1 } }));
   await expect(note(page, 'channelBar')).toBeHidden();
+});
+
+test('the report names the page that sent the health update, not the page GET_STATUS saw', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP, health: [] });
+  await expect(headline(page)).toHaveText('4 channels');
+  await page.evaluate(() => window.__runtimeMessage({ type: 'HEALTH', health: [{ feature: 'shorts', check: 'shorts-visible' }], page: 'search' }, { tab: { id: 1 } }));
+  await expect(suggest(page)).toHaveText('Report a problem on this page');
+  const body = new URL(await suggest(page).getAttribute('href')).searchParams.get('body');
+  expect(body).toContain('- Page: search');
 });
 
 test('Shorts that got through: its row says so (it isn’t paused), and the footer reports', async ({ page }) => {

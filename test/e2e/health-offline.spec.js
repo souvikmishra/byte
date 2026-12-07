@@ -63,7 +63,7 @@ test('a failing check: the channel bar is gone, one notice above the grid, GET_S
   await expect(page.locator('#byte-style')).toHaveCount(1);
   // Told: the popup (GET_STATUS) and background.js (the tab's icon).
   expect((await status(page)).health).toEqual(BAR_FAILED);
-  expect(await lastSent(page)).toEqual({ type: 'HEALTH', health: BAR_FAILED });
+  expect(await lastSent(page)).toEqual({ type: 'HEALTH', health: BAR_FAILED, page: 'subscriptions' });
   // Later ticks neither place the bar again nor show a second notice.
   await tick(page);
   await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
@@ -162,7 +162,7 @@ test('“Turn off channel bar” writes the setting; the notice says so and the 
   await expect(notice(page).getByRole('button', { name: 'Dismiss' })).toBeFocused();
   // Off everywhere now, so nothing is "paused on this page" any more.
   expect((await status(page)).health).toEqual([]);
-  expect(await lastSent(page)).toEqual({ type: 'HEALTH', health: [] });
+  expect(await lastSent(page)).toEqual({ type: 'HEALTH', health: [], page: 'subscriptions' });
   expect(errors).toEqual([]);
 });
 
@@ -228,9 +228,11 @@ test('a real failure: YouTube ignores the grid setting, so BYTE drops its grid s
   expect(errors).toEqual([]);
 });
 
-test('Shorts: hidden ones pass; a Shorts link in a new wrapper is reported, and BYTE keeps hiding the rest', async ({ page }) => {
-  const errors = await open(page, 'https://www.youtube.com/results?search_query=cat');
-  await page.evaluate(() => {
+const SEARCH = 'https://www.youtube.com/results?search_query=cat';
+
+// A search page with one Shorts shelf and one video.
+function addSearchWithShelf(page) {
+  return page.evaluate(() => {
     const el = document.createElement('ytd-search');
     // As live: the page element is a flex row; the results are a section list.
     el.style.setProperty('display', 'flex');
@@ -239,6 +241,18 @@ test('Shorts: hidden ones pass; a Shorts link in a new wrapper is reported, and 
       + '<ytd-video-renderer><a href="/watch?v=w1">w</a></ytd-video-renderer></div></ytd-section-list-renderer></div>';
     document.querySelector('ytd-page-manager').append(el);
   });
+}
+
+test('control: with Hide Shorts off, the search fixture’s Shorts shelf is shown', async ({ page }) => {
+  const errors = await open(page, SEARCH, { byte_hide_shorts: false });
+  await addSearchWithShelf(page);
+  await expect(page.locator('grid-shelf-view-model')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Shorts: hidden ones pass; a Shorts link in a new wrapper is reported, and BYTE keeps hiding the rest', async ({ page }) => {
+  const errors = await open(page, SEARCH);
+  await addSearchWithShelf(page);
   // Control: the hidden shelf alone passes, through a whole confirm window of
   // checks (no other check applies on search to wait on instead).
   await tick(page);
@@ -310,9 +324,9 @@ test('a section after the first row of videos: no failure', async ({ page }) => 
 
 // Only what is laid out counts: a card that isn't shown (BYTE's own Hide
 // Shorts hides Short cards) is passed over.
-test('a Short card first, hidden by BYTE’s Hide Shorts: no failure', async ({ page }) => {
-  const errors = await open(page, SUBS, { byte_channel_bar: false });
-  await page.evaluate(html => {
+// The Subscriptions page with a Short card first in the grid.
+function addPageWithShortFirst(page) {
+  return page.evaluate(html => {
     const tpl = document.createElement('template');
     tpl.innerHTML = html;
     const browse = tpl.content.querySelector('ytd-browse');
@@ -322,6 +336,18 @@ test('a Short card first, hidden by BYTE’s Hide Shorts: no failure', async ({ 
     browse.querySelector('ytd-rich-grid-renderer > #contents').prepend(short);
     document.querySelector('ytd-page-manager').append(browse);
   }, FRAGMENT);
+}
+
+test('control: with Hide Shorts off, the Short card fixture is shown', async ({ page }) => {
+  const errors = await open(page, SUBS, { byte_channel_bar: false, byte_hide_shorts: false });
+  await addPageWithShortFirst(page);
+  await expect(page.locator('#byte-test-short')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a Short card first, hidden by BYTE’s Hide Shorts: no failure', async ({ page }) => {
+  const errors = await open(page, SUBS, { byte_channel_bar: false });
+  await addPageWithShortFirst(page);
   await expect(page.locator('#byte-test-short')).toBeHidden(); // BYTE's Shorts CSS, not the test
   await tick(page);
   await confirmWindow(page);

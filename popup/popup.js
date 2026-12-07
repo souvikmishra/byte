@@ -210,6 +210,8 @@
   let status = { kind: 'loading' };   // loading | outside | unreachable | page (+ GET_STATUS fields)
   let hovered = null;                 // feature id of the row under the pointer
   let holding = false;
+  let compareGen = 0;                 // holds started: a status answer sampled across one is dropped
+  let refreshAfterCompare = false;    // a status refresh waits for the hold to end
   let previewKey = '';                // effective state the running preview was built from
   let backTimer = 0;
 
@@ -307,7 +309,7 @@
     const first = failed[0];
     suggestLabel.textContent = first ? 'Report a problem on this page' : 'Suggest a feature';
     suggestEl.href = first
-      ? Core.reportURL({ ...first, page: status.page, version: extensionVersion(), browser: Core.browserFamily(navigator.userAgent) })
+      ? Core.reportURL({ ...first, page: status.healthPage || status.page, version: extensionVersion(), browser: Core.browserFamily(navigator.userAgent) })
       : SUGGEST_URL;
   }
 
@@ -337,6 +339,7 @@
   function startCompare() {
     if (holding || compareBtn.disabled) return;
     holding = true;
+    compareGen++;
     clearTimeout(backTimer);
     winEl.classList.remove('returning');
     send({ type: 'COMPARE', on: true });
@@ -354,6 +357,10 @@
     holding = false;
     send({ type: 'COMPARE', on: false });
     winEl.classList.remove('holding');
+    if (refreshAfterCompare) {
+      refreshAfterCompare = false;
+      refreshStatus(); // the page hides things again: count them again
+    }
     if (hovered) {
       showPreview();
       return;
@@ -410,9 +417,16 @@
   // (and lets an earlier request that is still on its way answer).
   function fetchStatus(tabId, seq, refresh) {
     const req = ++statusReq;
+    const gen = compareGen, sentHolding = holding;
     tabs.sendMessage(tabId, { type: 'GET_STATUS' }, res => {
       const failed = chrome.runtime.lastError || !res;
       if (seq !== targetSeq || req <= statusShown) return;
+      // Compare shows YouTube's own page (nothing hidden): an answer sampled
+      // during a hold is dropped and asked again once it ends.
+      if (sentHolding || holding || gen !== compareGen) {
+        if (holding) refreshAfterCompare = true; else refreshStatus();
+        return;
+      }
       if (failed && refresh) return;
       statusShown = req;
       setStatus(failed
@@ -434,7 +448,9 @@
     if (!tabs || targetTabId === null) return;
     const seq = targetSeq, tabId = targetTabId;
     refreshTimer = setTimeout(() => {
-      if (seq === targetSeq) fetchStatus(tabId, seq, true);
+      if (seq !== targetSeq) return;
+      if (holding) { refreshAfterCompare = true; return; }
+      fetchStatus(tabId, seq, true);
     }, STATUS_REFRESH_MS);
   }
 
@@ -442,6 +458,7 @@
     const seq = ++targetSeq;
     clearTimeout(refreshTimer);
     targetTabId = null;
+    refreshAfterCompare = false;
     endCompare();
     if (port) port.disconnect();
     port = null;
@@ -485,7 +502,9 @@
   chrome?.runtime?.onMessage?.addListener((msg, sender) => {
     if (!msg || msg.type !== 'HEALTH' || status.kind !== 'page') return;
     if (!sender || !sender.tab || sender.tab.id !== targetTabId) return;
-    status = { ...status, health: Array.isArray(msg.health) ? msg.health : [] };
+    // The page that produced the report: the tab may have moved on since GET_STATUS.
+    const healthPage = typeof msg.page === 'string' ? msg.page : status.page;
+    status = { ...status, health: Array.isArray(msg.health) ? msg.health : [], healthPage };
     renderHealth();
   });
 

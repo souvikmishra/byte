@@ -446,7 +446,12 @@
       color: #fff;
       box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 14px rgba(0, 0, 0, .25);
       font: 500 12px/16px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
-      white-space: nowrap;
+      /* Never wider than the bar less tipPosition's 4px insets, so the clamp
+         can keep both edges inside; long names wrap, even mid-name. Short
+         tips stay on one line (shrink-to-fit). */
+      box-sizing: border-box;
+      max-width: calc(100% - 8px);
+      overflow-wrap: anywhere;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -624,6 +629,8 @@
   }
 
   // Links in the panel that keep keyboard focus across a re-render, by href.
+  // A channel can move from one list to the other (a second video), so the
+  // link is found again in either.
   const BAR_LINKS = Object.freeze(['.byte-rk', '.byte-ib-ones-cols a']);
 
   // The bar's toggle or panel link that has keyboard focus (:focus-visible),
@@ -637,9 +644,20 @@
         if (active.matches(BAR_PARTS[part].toggle)) return BAR_PARTS[part].toggle;
       }
       const href = active.getAttribute('href');
-      const link = href && BAR_LINKS.find(sel => active.matches(sel));
-      return link ? `${link}[href="${CSS.escape(href)}"]` : null;
+      if (!href || !BAR_LINKS.some(sel => active.matches(sel))) return null;
+      return BAR_LINKS.map(sel => `${sel}[href="${CSS.escape(href)}"]`).join(', ');
     } catch (_) { return null; }
+  }
+
+  // Focuses the visible match for `selector` after a re-render or, when the
+  // channel left the visible lists, a visible bar toggle.
+  function refocusBar(bar, selector) {
+    try {
+      const visible = el => el.getClientRects().length > 0;
+      const el = [...bar.querySelectorAll(selector)].find(visible)
+        || Object.values(BAR_PARTS).map(p => bar.querySelector(p.toggle)).find(t => t && visible(t));
+      if (el) el.focus({ preventScroll: true });
+    } catch (_) { /* fail safe: focus stays where the browser put it */ }
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
@@ -684,7 +702,7 @@
       bar.innerHTML = html;
       // Strip slices are sized by videos, through CSSOM (no inline style=).
       bar.querySelectorAll('[data-byte-grow]').forEach(el => el.style.setProperty('flex-grow', el.getAttribute('data-byte-grow')));
-      if (refocus) bar.querySelector(refocus)?.focus({ preventScroll: true });
+      if (refocus) refocusBar(bar, refocus);
     }
     syncExpanded(bar);
   }
@@ -791,13 +809,16 @@
   }
 
   // Tells background.js when the list changes (it draws the tab's icon).
+  // The page goes with the list, for the popup's report link; an empty list
+  // is the same on every page, so navigating alone sends nothing.
   function reportHealth() {
     const list = currentHealth();
-    const key = JSON.stringify(list);
+    const page = Core.pageKind(location.pathname);
+    const key = list.length ? JSON.stringify([page, list]) : '[]';
     if (key === healthSent) return;
     healthSent = key;
     try {
-      chrome.runtime.sendMessage({ type: 'HEALTH', health: list }, () => void chrome.runtime.lastError);
+      chrome.runtime.sendMessage({ type: 'HEALTH', health: list, page }, () => void chrome.runtime.lastError);
     } catch (_) { /* the extension was reloaded: this page's script is orphaned */ }
   }
 
@@ -1116,7 +1137,7 @@
   // ── Feed memory ───────────────────────────────────────
   // The last feed BYTE measured, for the popup's channel-share face. Local only.
 
-  let feedMemory = null; // what this tab last wrote
+  let feedMemory = null; // the shared value as this tab last saw it (its own write or another tab's)
   let lastFeedCheck = 0;  // the last check that found the feed
   let feedPage = null;    // the feed page element seen at the last tick, and its kind
   let feedKind = null;
@@ -1786,11 +1807,13 @@
     setOpen(part, false);
     if (part === 'rest') setOpen('ones', false); // it opens again folded
     try {
-      if (!box) { syncExpanded(bar); return; }
+      // Settling can re-render the bar (releaseBar): fold the panel shown now.
+      const live = box && bar.isConnected ? bar.querySelector(BAR_PARTS[part].panel) : null;
+      if (!live) { syncExpanded(bar); return; }
       syncToggles(bar);
       const m = startMotion(() => syncExpanded(bar));
       m.bar = true;
-      play(m, panel, Core.collapseKeyframes(box), M.FOLD_MS, 'forwards');
+      play(m, live, Core.collapseKeyframes(box), M.FOLD_MS, 'forwards');
       endMotion(m, M.FOLD_MS);
     } catch (_) {
       settleMotion();
@@ -1850,6 +1873,9 @@
   // byte_count and byte_feed_memory change on their own, so they must not trigger a re-apply.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
+    // Another tab may have replaced the remembered feed: compare the next
+    // write against the shared value, not this tab's last write.
+    if (STORAGE.FEED_MEMORY in changes) feedMemory = changes[STORAGE.FEED_MEMORY].newValue || null;
     if (Object.keys(changes).some(k => k !== STORAGE.COUNT && k !== STORAGE.FEED_MEMORY && k.startsWith('byte_'))) readAndApply('storage');
   });
 

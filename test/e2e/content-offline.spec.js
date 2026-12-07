@@ -55,6 +55,19 @@ test('feed memory: leaving the feed writes what it last showed, without waiting 
   expect(errors).toEqual([]);
 });
 
+test('feed memory: another tab replaced it, so leaving an unchanged feed writes it again', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => document.querySelector('ytd-page-manager').append(window.__page('home', window.__cards(['a', 'a', 'b']))));
+  await expect.poll(() => page.evaluate(() => window.__memories().map(m => m.total))).toEqual([3]);
+  // Another tab remembers its Subscriptions feed (no write from this tab).
+  await page.evaluate(() => window.__change({ byte_feed_memory: { source: 'subscriptions', at: Date.now(), total: 2, counts: { '/@z': 2 } } }));
+  // This tab leaves its unchanged Home feed: the shared value must describe it again.
+  await page.evaluate(() => window.__navigate('/@a', window.__page('channel', '')));
+  const memories = await page.evaluate(() => window.__memories());
+  expect(memories.map(m => [m.source, m.total])).toEqual([['home', 3], ['home', 3]]);
+  expect(errors).toEqual([]);
+});
+
 test('receipt counts distinct Shorts videos; the Shorts chip is not one', async ({ page }) => {
   const errors = await open(page, 'https://www.youtube.com/results?search_query=cat');
   await page.evaluate(() => {
@@ -283,6 +296,36 @@ test('channel bar: keyboard focus on a ranked or one-video link survives a re-re
   await addCard('kappa');
   await expect(bar.locator('.byte-ib-summary')).toContainText('10 channels');
   await expect(beta).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: a focused one-video link keeps focus when its channel moves to the ranked list', async ({ page }) => {
+  const errors = await openBar(page, FEED);
+  const bar = page.locator('#byte-insight');
+  await bar.locator('.byte-ib-toggle').click();
+  await bar.locator('.byte-ib-ones-btn').click();
+  await expect(page.locator('#byte-insight-ones')).toBeVisible();
+  await page.keyboard.press('Tab'); // from the one-video toggle to the first name
+  await expect(bar.locator('#byte-insight-ones a[href="/@gamma"]')).toBeFocused();
+  // A second gamma video: gamma leaves the one-video names for the ranked list.
+  await page.evaluate(html => document.querySelector('#contents').insertAdjacentHTML('beforeend', html), card('gamma'));
+  const ranked = bar.locator('.byte-rk[href="/@gamma"]');
+  await expect(ranked).toBeAttached();
+  await expect(ranked).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('channel bar: a tooltip longer than the bar wraps and stays inside it', async ({ page }) => {
+  const long = 'x'.repeat(400);
+  const errors = await openBar(page, [card(long), card(long), card('beta'), card('gamma')].join(''));
+  const bar = page.locator('#byte-insight');
+  const tip = bar.locator(':scope > .byte-tip');
+  await bar.locator('.byte-seg').first().hover();
+  await expect(tip).toHaveText(`${long} · 2 videos`);
+  const [b, t] = [await bar.boundingBox(), await tip.boundingBox()];
+  expect(t.x).toBeGreaterThanOrEqual(b.x);
+  expect(t.x + t.width).toBeLessThanOrEqual(b.x + b.width);
+  expect(t.height).toBeGreaterThan(20); // wrapped onto more than one line
   expect(errors).toEqual([]);
 });
 

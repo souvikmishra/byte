@@ -70,17 +70,12 @@ One button row that unfolds, and never grows past one line: "N channels · M vid
 |---|---|---|---|
 | ![](screenshots/page/bar-light-collapsed.png) | ![](screenshots/page/bar-light-expanded.png) | ![](screenshots/page/bar-dark-collapsed.png) | ![](screenshots/page/bar-dark-expanded.png) |
 
-## Subscriptions headers
-
-On the Subscriptions feed BYTE marks YouTube's own picks shelf ("Most relevant · picked by YouTube", using whatever title the shelf has) and where your newest videos start ("Latest · newest first"), with plain section headers (`byte_sub_headers`, on by default; the popup row is "Subscriptions headers"). It is additive: the picks shelf gets `data-byte-headers`; BYTE's header sits inside the shelf's own header row, right before YouTube's title (not above the shelf, so YouTube's buttons and "Show more" stay where they are), and "Latest" is a full-width row before the first newer video (`.byte-sub-lower`). YouTube's own shelf title is hidden by CSS only while the attribute is there. Turning the setting off removes BYTE's nodes and the attribute and leaves everything else as it was. Placement (`findSubPlacement`) only trusts the first shown shelf in the feed with no shown video before it (rows that aren't laid out, such as Short cards BYTE hides, don't count); if it can't find one it does nothing. If YouTube keeps dropping BYTE's nodes, BYTE stops after 20 re-insertions (`Core.SUB_HEADERS_MAX_REINSERTS`) and leaves YouTube's header alone until the next page visit.
-
 ## When YouTube changes
 
-YouTube changes its page without notice, so each DOM feature declares a health check in `Core.HEALTH_CHECKS` (today: Subscriptions headers, videos per row, Hide Shorts, channel bar). A check only reads the page. It does not run while a page is navigating, during motion, or in a hidden tab (suspicions start over when the tab is hidden), and a failure must hold for 1.5s (`HEALTH.CONFIRM_MS`) before it counts, because YouTube renders in steps. A confirmed failure puts that feature back to YouTube's own layout for that page visit only (the setting is not changed), and says so in four places.
+YouTube changes its page without notice, so each DOM feature declares a health check in `Core.HEALTH_CHECKS` (today: videos per row, Hide Shorts, channel bar). A check only reads the page. It does not run while a page is navigating, during motion, or in a hidden tab (suspicions start over when the tab is hidden), and a failure must hold for 1.5s (`HEALTH.CONFIRM_MS`) before it counts, because YouTube renders in steps. A confirmed failure puts that feature back to YouTube's own layout for that page visit only (the setting is not changed), and says so in four places.
 
 | Feature | Check | Runs on | Fails when | Falls back to |
 |---|---|---|---|---|
-| Subscriptions headers | `header-placed` | Subscriptions | a shown picks shelf is at the top of the feed (at most one row of shown videos before it; hidden rows don't count) but BYTE's header isn't in its header row and visible | headers off for this page |
 | Videos per row | `row-count` | Home, Subscriptions | the grid doesn't show the columns asked for | YouTube's own grid |
 | Hide Shorts | `shorts-visible` | Home, Subscriptions, search | Shorts links are still visible after the CSS has been in | **keeps hiding** what it can; never reveals |
 | Channel bar | `grid-found` | Home, Subscriptions | the page has video cards but the bar found no grid | bar off for this page |
@@ -95,7 +90,7 @@ How it is surfaced:
 
 | Popup, a feature paused |
 |---|
-| ![](screenshots/popup/broken-subheaders.png) |
+| ![](screenshots/popup/broken-channel-bar.png) |
 
 ## Type, spacing, motion
 
@@ -122,10 +117,6 @@ How it is surfaced:
 - Motion explains change; delight is saved for rare moments.
 - Polish everywhere. Don't look like a dense settings dump, and don't look affiliated with YouTube.
 
-## Start on Subscriptions
-
-The first row in the popup. A fresh visit to `youtube.com/` takes a signed-in user to their subscriptions; reloads, the logo and other pages are left alone. Its hover preview is a wireframe whose sidebar highlight moves to Subscriptions (`hover-start-subs.png`).
-
 ## Popup screenshots
 
 These are made with sample data (a stubbed Home feed), not a real account.
@@ -134,7 +125,7 @@ These are made with sample data (a stubbed Home feed), not a real account.
 |---|---|---|---|---|
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
-All 26 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+All 25 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
 
 ## Design reviews
 

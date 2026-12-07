@@ -76,14 +76,14 @@ test('channelBar: no cards is no verdict; cards without the grid fail', () => {
 
 test('healthVerdict: other pages and features that are off are skipped without measuring; the debug flag fails', () => {
   let measured = 0;
-  const measure = () => { measured++; return { shelf: true, placed: true }; };
-  const v = (o) => Core.healthVerdict('subHeaders', { page: 'subscriptions', state: on, forced: false, measure, ...o });
-  assert.equal(v({ page: 'home' }), 'skip');
-  assert.equal(v({ state: { ...on, subHeaders: false } }), 'skip');
+  const measure = () => { measured++; return { cards: true, grid: true }; };
+  const v = (o) => Core.healthVerdict('channelBar', { page: 'home', state: on, forced: false, measure, ...o });
+  assert.equal(v({ page: 'watch' }), 'skip');
+  assert.equal(v({ state: { ...on, channelBar: false } }), 'skip');
   assert.equal(measured, 0);
   assert.equal(v({ forced: true }), 'fail');
   assert.equal(measured, 0, 'a forced failure needs no measurement');
-  assert.equal(v({ page: 'home', forced: true }), 'skip', 'the debug flag applies only where the check runs');
+  assert.equal(v({ page: 'watch', forced: true }), 'skip', 'the debug flag applies only where the check runs');
   assert.equal(v({}), 'pass');
   assert.equal(measured, 1);
   assert.equal(Core.healthVerdict('nope', { page: 'home', state: on, measure }), 'skip');
@@ -95,45 +95,45 @@ test('pageHealth: a failure counts only once it holds for CONFIRM_MS; a pass or 
   const r = (h, feature, verdict, now) => Core.healthReduce(h, { type: 'result', feature, verdict, check: H[feature].check, now });
   let h = Core.emptyHealth();
   assert.deepEqual(h, { failed: {}, suspect: {}, noticed: {} });
-  h = r(h, 'subHeaders', 'fail', 1000);
+  h = r(h, 'channelBar', 'fail', 1000);
   assert.deepEqual(h.failed, {});
-  assert.deepEqual(h.suspect, { subHeaders: 1000 });
-  h = r(h, 'subHeaders', 'fail', 1000 + C - 1);
+  assert.deepEqual(h.suspect, { channelBar: 1000 });
+  h = r(h, 'channelBar', 'fail', 1000 + C - 1);
   assert.deepEqual(h.failed, {});
-  h = r(h, 'subHeaders', 'pass', 1000 + C);
+  h = r(h, 'channelBar', 'pass', 1000 + C);
   assert.deepEqual(h.suspect, {}, 'a pass clears the suspicion');
-  h = r(h, 'subHeaders', 'fail', 5000);
-  h = r(h, 'subHeaders', 'skip', 5100);
+  h = r(h, 'channelBar', 'fail', 5000);
+  h = r(h, 'channelBar', 'skip', 5100);
   assert.deepEqual(h.suspect, {}, 'a skip clears it too');
-  h = r(h, 'subHeaders', 'fail', 6000);
+  h = r(h, 'channelBar', 'fail', 6000);
   const before = h;
-  h = r(h, 'subHeaders', 'fail', 6000 + C);
-  assert.deepEqual(h.failed, { subHeaders: 'header-placed' });
+  h = r(h, 'channelBar', 'fail', 6000 + C);
+  assert.deepEqual(h.failed, { channelBar: 'grid-found' });
   assert.deepEqual(h.suspect, {});
   assert.notEqual(h, before, 'a new object');
   assert.deepEqual(before.failed, {}, 'the old one is untouched');
   // Failed sticks for the page: later passes don't clear it.
-  h = r(h, 'subHeaders', 'pass', 9000);
-  assert.deepEqual(h.failed, { subHeaders: 'header-placed' });
-  h = Core.healthReduce(h, { type: 'noticed', feature: 'subHeaders' });
-  assert.deepEqual(h.noticed, { subHeaders: true });
+  h = r(h, 'channelBar', 'pass', 9000);
+  assert.deepEqual(h.failed, { channelBar: 'grid-found' });
+  h = Core.healthReduce(h, { type: 'noticed', feature: 'channelBar' });
+  assert.deepEqual(h.noticed, { channelBar: true });
   assert.deepEqual(Core.healthReduce(h, { type: 'reset' }), Core.emptyHealth());
   // calm (the tab went hidden): suspicions start over; failures and notices stay.
   let c = r(Core.emptyHealth(), 'grid', 'fail', 100);
-  c = Core.healthReduce({ ...c, failed: { subHeaders: 'header-placed' } }, { type: 'calm' });
+  c = Core.healthReduce({ ...c, failed: { channelBar: 'grid-found' } }, { type: 'calm' });
   assert.deepEqual(c.suspect, {});
-  assert.deepEqual(c.failed, { subHeaders: 'header-placed' });
+  assert.deepEqual(c.failed, { channelBar: 'grid-found' });
   assert.equal(Core.healthReduce(c, { type: 'calm' }), c, 'nothing suspect: the same object');
   assert.equal(Core.healthReduce(h, { type: 'result', feature: 'nope', verdict: 'fail', now: 1 }), h, 'unknown features change nothing');
 });
 
 test('applyHealth: a failed feature falls back to YouTube’s layout; the rest stay', () => {
-  const failed = { ...Core.emptyHealth(), failed: { subHeaders: 'header-placed', grid: 'row-count' } };
+  const failed = { ...Core.emptyHealth(), failed: { channelBar: 'grid-found', grid: 'row-count' } };
   const s = Core.applyHealth(on, failed);
-  assert.equal(s.subHeaders, false);
+  assert.equal(s.channelBar, false);
   assert.equal(s.gridColumns, null);
   assert.equal(s.hideShorts, true);
-  assert.equal(s.channelBar, true);
+  assert.equal(s.hidePromos, true);
   assert.equal(s.miniplayer, true);
   assert.equal(Core.applyHealth(on, Core.emptyHealth()), on, 'healthy: the same object');
   const all = { ...Core.emptyHealth(), failed: { shorts: 'shorts-visible', channelBar: 'grid-found' } };
@@ -144,19 +144,19 @@ test('applyHealth: a failed feature falls back to YouTube’s layout; the rest s
 });
 
 test('healthList: failed features whose setting is still on, in check order', () => {
-  const h = { ...Core.emptyHealth(), failed: { channelBar: 'grid-found', subHeaders: 'header-placed' } };
+  const h = { ...Core.emptyHealth(), failed: { channelBar: 'grid-found', grid: 'row-count' } };
   assert.deepEqual(Core.healthList(h, on), [
-    { feature: 'subHeaders', check: 'header-placed' },
+    { feature: 'grid', check: 'row-count' },
     { feature: 'channelBar', check: 'grid-found' },
   ]);
-  assert.deepEqual(Core.healthList(h, { ...on, subHeaders: false }), [{ feature: 'channelBar', check: 'grid-found' }]);
+  assert.deepEqual(Core.healthList(h, { ...on, channelBar: false }), [{ feature: 'grid', check: 'row-count' }]);
   const paused = Core.effectiveState(Core.readSettings({ byte_paused: true }));
   assert.deepEqual(Core.healthList(h, paused), []);
   assert.deepEqual(Core.healthList(Core.emptyHealth(), on), []);
 });
 
 test('debug flag: a comma list of known feature ids', () => {
-  assert.deepEqual([...Core.debugBreaks('subHeaders')], ['subHeaders']);
+  assert.deepEqual([...Core.debugBreaks('channelBar')], ['channelBar']);
   assert.deepEqual([...Core.debugBreaks(' grid , shorts,nope,,channelBar ')], ['grid', 'shorts', 'channelBar']);
   assert.deepEqual([...Core.debugBreaks(null)], []);
   assert.deepEqual([...Core.debugBreaks('')], []);
@@ -171,21 +171,21 @@ test('browserFamily: from the user agent, coarse', () => {
 });
 
 test('reportURL: a prefilled GitHub issue with only feature, check, page kind, version and browser', () => {
-  const url = Core.reportURL({ feature: 'subHeaders', check: 'header-placed', page: 'subscriptions', version: '1.3.0', browser: 'Chrome' });
+  const url = Core.reportURL({ feature: 'channelBar', check: 'grid-found', page: 'home', version: '1.3.0', browser: 'Chrome' });
   const u = new URL(url);
   assert.equal(`${u.origin}${u.pathname}`, 'https://github.com/souvikmishra/byte/issues/new');
   assert.deepEqual([...u.searchParams.keys()], ['title', 'body']);
   const title = u.searchParams.get('title');
   const body = u.searchParams.get('body');
-  assert.match(title, /Subscriptions headers/);
-  for (const part of ['Subscriptions headers (subHeaders)', 'header-placed', 'subscriptions', '1.3.0', 'Chrome']) {
+  assert.match(title, /Channel bar/);
+  for (const part of ['Channel bar (channelBar)', 'grid-found', 'Page: home', '1.3.0', 'Chrome']) {
     assert.ok(body.includes(part), `body has ${part}`);
   }
 });
 
 test('reportURL: nothing personal gets in, whatever the caller passes', () => {
   const url = Core.reportURL({
-    feature: 'subHeaders', check: 'header-placed', page: 'subscriptions', version: '1.3.0', browser: 'Chrome',
+    feature: 'channelBar', check: 'grid-found', page: 'home', version: '1.3.0', browser: 'Chrome',
     url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', channel: '/@SomeCreator', title: 'My secret video',
   });
   const text = decodeURIComponent(url);
@@ -193,23 +193,23 @@ test('reportURL: nothing personal gets in, whatever the caller passes', () => {
   assert.doesNotMatch(text, /dQw4w9WgXcQ|SomeCreator|secret|@/);
   // Unknown or odd values become "unknown" instead of passing through.
   const odd = decodeURIComponent(Core.reportURL({
-    feature: 'subHeaders', check: 'https://www.youtube.com/@me', page: '/watch?v=abc', version: '1.3.0 <b>', browser: 'Chrome/@me',
+    feature: 'channelBar', check: 'https://www.youtube.com/@me', page: '/watch?v=abc', version: '1.3.0 <b>', browser: 'Chrome/@me',
   }));
   assert.doesNotMatch(odd, /youtube\.com|@me|watch|abc|<b>/);
   assert.match(odd, /unknown/);
   assert.match(decodeURIComponent(Core.reportURL({ feature: 'nope' })), /unknown/);
 });
 
-test('notice copy: the round 2 wording for headers, adapted per feature', () => {
+test('notice copy: the round 2 wording, adapted per feature', () => {
   const n = Core.noticeCopy;
-  assert.deepEqual(n('subHeaders', 'broken'), {
-    lead: 'BYTE couldn’t place its section headers.',
-    rest: 'YouTube may have changed this page. They’re off here for now.',
-    turnOff: 'Turn off section headers',
+  assert.deepEqual(n('channelBar', 'broken'), {
+    lead: 'BYTE couldn’t place its channel bar.',
+    rest: 'YouTube may have changed this page. It’s off here for now.',
+    turnOff: 'Turn off channel bar',
   });
-  assert.deepEqual(n('subHeaders', 'off'), {
-    lead: 'Section headers are off.',
-    rest: 'Turn them back on any time from BYTE’s toolbar button.',
+  assert.deepEqual(n('channelBar', 'off'), {
+    lead: 'The channel bar is off.',
+    rest: 'Turn it back on any time from BYTE’s toolbar button.',
     turnOff: null,
   });
   for (const f of ['subHeaders', 'grid', 'channelBar']) {
@@ -226,7 +226,7 @@ test('notice copy: the round 2 wording for headers, adapted per feature', () => 
 
 test('healthTitle: the toolbar tooltip names what is paused', () => {
   assert.equal(Core.healthTitle([]), 'BYTE');
-  assert.equal(Core.healthTitle([{ feature: 'subHeaders', check: 'header-placed' }]), 'BYTE · Subscriptions headers paused on this page');
+  assert.equal(Core.healthTitle([{ feature: 'channelBar', check: 'grid-found' }]), 'BYTE · Channel bar paused on this page');
   assert.equal(Core.healthTitle([{ feature: 'grid' }, { feature: 'channelBar' }]), 'BYTE · Videos per row, Channel bar paused on this page');
   // Shorts isn't paused, so the tooltip says what happened instead.
   assert.equal(Core.healthTitle([{ feature: 'shorts' }]), 'BYTE · Some Shorts got through on this page');

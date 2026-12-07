@@ -254,7 +254,7 @@ function runBackground({ accent = 'cobalt', session = true, saved = {} } = {}) {
   return { calls, titles, listeners, settle, session: () => sessionData };
 }
 const firstLit = d => { let i = 0; while (i < d.length && d[i + 3] === 0) i += 4; return [d[i], d[i + 1], d[i + 2]]; };
-const HEALTH_MSG = { type: 'HEALTH', health: [{ feature: 'subHeaders', check: 'header-placed' }] };
+const HEALTH_MSG = { type: 'HEALTH', health: [{ feature: 'channelBar', check: 'grid-found' }] };
 
 test('a HEALTH failure draws the outline tile on that tab only, and names it in the tooltip', async () => {
   const bg = runBackground();
@@ -272,7 +272,7 @@ test('a HEALTH failure draws the outline tile on that tab only, and names it in 
     assert.equal(imageData[px].width, px);
     assert.deepEqual([...imageData[px].data], [...Mark.markOutlinePixels(px, Mark.OUTLINE_HEX)]);
   }
-  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Subscriptions headers paused on this page' });
+  assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
 });
 
 test('healthy again: the accent tile comes back on that tab', async () => {

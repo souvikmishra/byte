@@ -9,6 +9,7 @@ Everything BYTE looks like, in one place. This folder is dev-only (`web-ext-conf
 | UI icons (compare, external, pause, play) | `ui-icons/` (sources in `ui-icons/source/`) | `../icons.yaml` (draw-icons DNA) | draw-icons skill: `node <skill>/scripts/icons.js build` |
 | Popup screenshots | `screenshots/popup/` | `popup/` | `npm run screenshots` |
 | On-page channel bar screenshots | `screenshots/page/` | `content.js` + live YouTube | `npm run screenshots:page` |
+| Store images (Chrome Web Store, Firefox Add-ons, GitHub, Product Hunt) | `store/` | the approved review pages: `reviews/2026-12-08-round-5-store-images.html` (shots, marquee) and `reviews/2026-12-08-round-6-promo-tile-type.html` (tile T1), with `lib/mark.js` | `npm run store-assets` |
 
 `npm test` fails if the committed icons or brand SVGs differ from what `lib/mark.js` draws.
 

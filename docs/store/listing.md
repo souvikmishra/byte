@@ -60,7 +60,11 @@ BYTE is not affiliated with or endorsed by YouTube or Google.
 ### Store listing tab
 - **Category**: Lifestyle → **Well-being**. That's where people look for Shorts and doom-scrolling fixes. The other option is Make Chrome Yours → Functionality & UI.
 - **Language**: English.
-- **Images** (from `design/store/`): store icon 128×128 (`icons/icon128.png`), screenshots 1280×800 (up to 5), small promo tile 440×280, marquee 1400×560 (optional).
+- **Images** (rendered by `npm run store-assets`; see `design/store/README.md`):
+  - Store icon 128×128: `icons/icon128.png`.
+  - Screenshots 1280×800, in order: `design/store/chrome/shot-1.png` … `shot-5.png` (YouTube dark). The same five with YouTube light: `design/store/chrome/light/shot-1.png` … `shot-5.png`. Upload one set, not a mix.
+  - Small promo tile 440×280: `design/store/chrome/tile-440x280.png`.
+  - Marquee promo tile 1400×560 (optional): `design/store/chrome/marquee-1400x560.png`.
 - **YouTube video** (optional): the product film, if we make one.
 
 ### Privacy practices tab
@@ -107,6 +111,7 @@ BYTE's only job is to change YouTube's pages: it hides Shorts and promotional sh
 - **Categories**: Photos, Music & Videos; Appearance.
 - **Summary**: the short description above.
 - **Description**: the long description above.
+- **Screenshots**: the same five as Chrome, in order: `design/store/chrome/shot-1.png` … `shot-5.png` (or the light set in `design/store/chrome/light/`). AMO has no promo tiles; the icon comes from the manifest.
 - **Support email**: optional. Leave it blank to keep your email off the page; the support site is enough.
 - **Support site**: the issues link.
 - **Licence**: MIT.

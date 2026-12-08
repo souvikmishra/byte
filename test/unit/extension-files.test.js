@@ -139,8 +139,8 @@ test('every file the manifest references exists', () => {
   for (const f of files) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
-test('manifest permissions are unchanged (adding one needs sign-off)', () => {
-  assert.deepEqual(manifest.permissions, ['storage', 'tabs']);
+test('manifest permissions are unchanged (adding one needs sign-off; no tabs: it adds the "browsing history" install warning)', () => {
+  assert.deepEqual(manifest.permissions, ['storage']);
   assert.deepEqual(manifest.host_permissions, ['*://*.youtube.com/*']);
 });
 
@@ -386,4 +386,19 @@ test('a page-load reset never lands after a failure the new page reported meanwh
   assert.equal(bg.calls.length, 2);
   assert.deepEqual([...bg.calls.at(-1).imageData[16].data], [...Mark.markOutlinePixels(16, Mark.OUTLINE_HEX)]);
   assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
+});
+
+// PRIVACY.md promises that BYTE sends nothing anywhere. Shipped code must not
+// gain a network call or a remote script; the only links out are ones the
+// user clicks (the GitHub report links, opened in a new tab). The one request
+// BYTE can cause is an image load PRIVACY.md describes: the channel bar's
+// <img> for a channel photo, at an address taken from YouTube's own page
+// (card images or ytInitialData), which may not have loaded yet.
+test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
+  const shipped = [
+    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js',
+    ...fs.readdirSync(path.join(ROOT, 'popup')).map(f => `popup/${f}`),
+  ];
+  const banned = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|\bWebSocket\b|\bEventSource\b|importScripts\s*\(\s*['"]https?:|<script[^>]+src=["']https?:|<link[^>]+href=["']https?:|@import\s+(url\()?["']?https?:/;
+  for (const f of shipped) assert.doesNotMatch(read(f), banned, f);
 });

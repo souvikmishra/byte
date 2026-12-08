@@ -19,7 +19,7 @@ function installChrome(arg) {
   window.chrome = {
     runtime: {
       lastError: undefined,
-      getManifest: () => ({ version: '1.3.0' }),
+      getManifest: () => ({ version: '1.0.0' }),
       onMessage: { addListener(fn) { window.__runtimeMessage = fn; } },
     },
     storage: {
@@ -218,7 +218,7 @@ test('a feature that stepped back: its row says “Paused on this page”, the s
   const href = await suggest(page).getAttribute('href');
   const u = new URL(href);
   expect(`${u.origin}${u.pathname}`).toBe('https://github.com/souvikmishra/byte/issues/new');
-  for (const part of ['(channelBar)', 'grid-found', 'Page: subscriptions', 'BYTE version: 1.3.0']) expect(u.searchParams.get('body')).toContain(part);
+  for (const part of ['(channelBar)', 'grid-found', 'Page: subscriptions', 'BYTE version: 1.0.0']) expect(u.searchParams.get('body')).toContain(part);
   expect(decodeURIComponent(href)).not.toMatch(/youtube\.com/);
   await expect(suggest(page)).toHaveAttribute('rel', 'noopener noreferrer');
   // The mirror stays (popup 2 changes one row, not the window).

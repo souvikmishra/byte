@@ -28,7 +28,7 @@ function installChrome(stored) {
       onMessage: { addListener(fn) { window.__onMessage = fn; } },
       onConnect: { addListener() {} },
       sendMessage(msg, cb) { window.__sent.push(msg); if (cb) setTimeout(cb, 0); },
-      getManifest: () => ({ version: '1.3.0' }),
+      getManifest: () => ({ version: '1.0.0' }),
     },
     storage: {
       local: {

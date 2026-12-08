@@ -4,25 +4,27 @@ Everything BYTE looks like, in one place. This folder is dev-only (`web-ext-conf
 
 | What | Where | Source of truth | Regenerate |
 |---|---|---|---|
-| Mark and wordmark | `brand/` | `lib/mark.js` | `node scripts/generate-icons.js` |
+| Logo, mark and wordmark | `brand/` | `lib/mark.js` | `node scripts/generate-icons.js` |
 | Extension icons (16/32/48/128 PNG) | `../icons/` | `lib/mark.js` | `node scripts/generate-icons.js` |
 | UI icons (compare, external, pause, play) | `ui-icons/` (sources in `ui-icons/source/`) | `../icons.yaml` (draw-icons DNA) | draw-icons skill: `node <skill>/scripts/icons.js build` |
 | Popup screenshots | `screenshots/popup/` | `popup/` | `npm run screenshots` |
 | On-page channel bar screenshots | `screenshots/page/` | `content.js` + live YouTube | `npm run screenshots:page` |
+| Store images (Chrome Web Store, Firefox Add-ons, GitHub, Product Hunt) | `store/` | the approved review pages: `reviews/2026-12-08-round-5-store-images.html` (shots, marquee) and `reviews/2026-12-08-round-6-promo-tile-type.html` (tile T1), with `lib/mark.js` | `npm run store-assets` |
 
 `npm test` fails if the committed icons or brand SVGs differ from what `lib/mark.js` draws.
 
 ## Brand
 
-- **Name:** BYTE, short for **B**etter **Y**ou**T**ube **E**xperience. Never "YouTube" in the name, no YouTube red, and no play-button shapes.
+- **Name:** BYTE, short for **B**etter **Y**ou**T**ube **E**xperience. Never "YouTube" in the brand name, no YouTube red, and no play-button shapes. The store title is "BYTE: Hide Shorts for YouTube": "YouTube" only ever after "for".
+- **Logo:** the popup's header, exactly: the mark on its **24-cell grid** at 24px, an 8px gap, and the wordmark 24px tall (`ByteMark.LOGO`, drawn by `logoSVG`). Anywhere BYTE's logo appears outside the extension (store images, tiles, README, launch posts), use `brand/logo-<accent>-on-dark.svg` or `-on-light.svg` and scale it. Never re-draw it or re-sample the mark at another grid: a 32-cell mark bites differently, and it isn't the logo. A unit test keeps `LOGO` equal to the popup's sizes.
 - **Mark:** a rounded tile with a large bite out of its top-right corner and two crumbs. It has no letter and is drawn on a pixel grid with no anti-aliasing. The parameters are fixed in `ByteMark.MARK_PARAMS`: `size 13.2 · pos 0.52 · teeth 5 · tooth 0.18 · smooth 0 · crumbs 2 · csize 2.5 · round 2.6 · grid 32`.
-  - The same parameters apply at every size: a 16 grid at 16px, a 32 grid from 32px up.
-  - The store icon (128px) is the mark at 96px, centred, with 16px of transparent padding.
+  - The toolbar icons sample the same parameters per size (a 16 grid at 16px, 32 from 32px up) so they stay pixel-crisp; that is the only place the mark is re-sampled.
+  - The store icon (128px) is the logo's 24-cell mark at 4px a cell (96px), centred, with 16px of transparent padding. `brand/mark-<accent>.svg` is the same 24-cell mark.
 - **Wordmark:** "BYTE" in 6×8 pixel caps with 2px stems. The E gets the same bite, scaled by 0.5, which eats most of it.
 
-| Mark (lime) | Cobalt | Tangerine | Violet | Wordmark |
-|---|---|---|---|---|
-| ![](brand/mark-lime.svg) | ![](brand/mark-cobalt.svg) | ![](brand/mark-tangerine.svg) | ![](brand/mark-violet.svg) | ![](brand/wordmark-ink.svg) |
+| Logo (lime, on light) | Mark (lime) | Cobalt | Tangerine | Violet | Wordmark |
+|---|---|---|---|---|---|
+| ![](brand/logo-lime-on-light.svg) | ![](brand/mark-lime.svg) | ![](brand/mark-cobalt.svg) | ![](brand/mark-tangerine.svg) | ![](brand/mark-violet.svg) | ![](brand/wordmark-ink.svg) |
 
 ## Colour
 
@@ -134,3 +136,6 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 1, 5 Dec 2026: the channel bar (four ways) and Most relevant on Subscriptions (three ways)](reviews/2026-12-05-round-1-channel-bar-and-subscriptions.html)
 - [Round 2, 6 Dec 2026: the share strip with A1's list (label and one-video options), and Subscriptions headers that step back when YouTube changes (three ways to tell you)](reviews/2026-12-06-round-2-share-strip-and-headers.html)
 - [Round 3, 6 Dec 2026: the toggle without a circle (three ways), a callout that says loop or varied (three ways), the one-video toggle fixed, and calmer "something broke" signals for the toolbar icon and the popup (three each)](reviews/2026-12-06-round-3-toggle-callout-signals.html)
+- [Round 4, 7 Dec 2026: the store images: three screenshot styles (captioned window, full-bleed, laptop) for the five 1280 × 800 shots, and the 440 × 280 promo tile with its 1400 × 560 marquee (three ways)](reviews/2026-12-07-round-4-store-images.html)
+- [Round 5, 8 Dec 2026: the picked laptop shots with BYTE's logo (three placements), and the ink tile and its marquee rebuilt with the popup's logo (two ways)](reviews/2026-12-08-round-5-store-images.html)
+- [Round 6, 8 Dec 2026: six type layouts for the 440 × 280 promo tile, each at 2×, 1× and 0.5×, with the decided shot and marquee for context](reviews/2026-12-08-round-6-promo-tile-type.html)

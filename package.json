@@ -5,10 +5,12 @@
   "scripts": {
     "prelint": "node scripts/check-node.cjs",
     "lint": "web-ext lint",
+    "build": "web-ext build --overwrite-dest --filename \"byte-{version}.zip\"",
     "test": "node --test \"test/unit/**/*.test.js\"",
     "e2e": "playwright test",
     "screenshots": "node scripts/screenshot-popup.js",
-    "screenshots:page": "node scripts/screenshot-page.js"
+    "screenshots:page": "node scripts/screenshot-page.js",
+    "store-assets": "node scripts/store-assets.js"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

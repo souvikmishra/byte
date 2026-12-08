@@ -15,5 +15,8 @@ module.exports = {
     'test',
     'test-results',
     'playwright-report',
+    'web-ext-artifacts',
+    'README.md',
+    'PRIVACY.md',
   ],
 };

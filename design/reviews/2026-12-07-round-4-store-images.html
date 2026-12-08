@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="en" data-yt="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BYTE review, round 4</title>
+<style>
+/* ───────────── Review page chrome: BYTE's popup tokens (as in round 3) ───────────── */
+:root {
+  --byte-accent: #C6F135;
+  --on-accent: #141414;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --tint: 350ms;
+  --snap: 150ms;
+  --sys: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Roboto, sans-serif;
+  --yt-font: Roboto, Arial, sans-serif;
+}
+:root[data-yt="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0c; --paper: #161618; --ink: #f4f4f5; --ink2: #a1a1aa; --ink3: #71717a;
+  --line: #2a2a2e; --wash: #202024; --bar: #3a3a40; --off: #3a3a40; --knob: #e4e4e7;
+  --frame-shadow: 0 0 0 1px #ffffff14, 0 24px 48px -24px #000000cc;
+  --accent-ink: var(--byte-accent);
+}
+:root[data-yt="light"] {
+  color-scheme: light;
+  --page: #f4f4f5; --paper: #ffffff; --ink: #18181b; --ink2: #52525b; --ink3: #a1a1aa;
+  --line: #e4e4e7; --wash: #f4f4f5; --bar: #d4d4d8; --off: #d4d4d8; --knob: #ffffff;
+  --frame-shadow: 0 0 0 1px #0000001a, 0 24px 48px -28px #00000040;
+  --accent-ink: color-mix(in srgb, var(--byte-accent) 82%, #000);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-padding-top: 76px; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.55 var(--sys); -webkit-font-smoothing: antialiased;
+  transition: background-color var(--tint) var(--ease), color var(--tint) var(--ease);
+}
+button { font: inherit; color: inherit; }
+a { color: inherit; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 0 24px 96px; }
+
+/* Sticky switches */
+.switches {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  margin: 0 -24px; padding: 12px 24px;
+  background: color-mix(in srgb, var(--page) 86%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; }
+.brand svg { width: 22px; height: 22px; color: var(--byte-accent); transition: color var(--tint) var(--ease); }
+.brand span { color: var(--ink2); font-weight: 400; }
+.switches .sp { flex: 1; }
+.ctl { display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: 13px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); }
+.seg button {
+  border: 0; background: none; border-radius: 999px; height: 28px; padding: 0 12px;
+  font-size: 13px; font-weight: 500; color: var(--ink2); cursor: pointer;
+  transition: background-color var(--snap) var(--ease), color var(--snap) var(--ease);
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.seg button:focus-visible, .dots button:focus-visible, .thumb:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.dots { display: flex; gap: 2px; }
+.dots button { position: relative; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.dots button::before {
+  content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--dot);
+  box-shadow: 0 0 0 0 var(--ink); transition: inset var(--tint) var(--ease), box-shadow var(--tint) var(--ease);
+}
+.dots button:hover::before { inset: 5px; }
+.dots button[aria-checked="true"]::before { inset: 5px; box-shadow: 0 0 0 2px var(--page), 0 0 0 3.5px var(--ink); }
+.jump { display: flex; gap: 4px; }
+.jump a { text-decoration: none; color: var(--ink2); font-size: 13px; padding: 4px 8px; border-radius: 6px; }
+.jump a:hover { color: var(--ink); background: var(--wash); }
+
+/* Intro and section headings */
+.intro { padding: 48px 0 8px; }
+.intro h1, .intro > p { max-width: 80ch; }
+.eyebrow { font-size: 12px; font-weight: 500; color: var(--ink3); letter-spacing: .02em; margin: 0 0 10px; }
+.intro h1 { font-size: 30px; line-height: 36px; letter-spacing: -.022em; font-weight: 650; margin: 0 0 14px; }
+.intro > p { margin: 0 0 10px; color: var(--ink2); font-size: 15px; line-height: 1.6; }
+.intro strong { color: var(--ink); font-weight: 600; }
+.chose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 26px 0 0; }
+.ch-card { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); padding: 18px 22px 20px; }
+.ch-card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+.ch-card h2 .k { color: var(--ink3); font-weight: 500; margin-right: 6px; }
+.ch-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ch-list li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.ch-list .tg { font-size: 11.5px; font-weight: 600; color: var(--ink3); padding-top: 1px; letter-spacing: .01em; }
+.ch-list b { color: var(--ink); font-weight: 600; }
+.changed { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.changed li { font-size: 13px; color: var(--ink2); padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
+.changed li b { color: var(--ink); font-weight: 600; }
+
+.sec { padding-top: 64px; }
+.sec-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 8px; }
+.sec-h h2 { font-size: 22px; line-height: 28px; letter-spacing: -.016em; font-weight: 650; margin: 0; }
+.sec-h h2 .k { color: var(--ink3); font-weight: 500; margin-right: 8px; }
+.sec-lede { margin: 6px 0 20px; color: var(--ink2); max-width: 84ch; }
+.sec-lede b { color: var(--ink); font-weight: 600; }
+
+/* The five shots' copy */
+.copylist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0 0 36px; padding: 0; list-style: none; }
+.copylist li { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); padding: 12px 14px 13px; font-size: 13px; line-height: 1.45; color: var(--ink2); }
+.copylist .n { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: var(--ink3); margin-bottom: 4px; }
+.copylist b { display: block; color: var(--ink); font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+.draft { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; border: 1px dashed var(--ink3); color: var(--ink2); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
+
+/* One version */
+.version { margin-bottom: 56px; }
+.vhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.vtag {
+  display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 8px;
+  border-radius: 6px; background: var(--ink); color: var(--paper);
+  font-size: 12px; font-weight: 650; letter-spacing: .01em; white-space: nowrap;
+}
+.vhead h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.vhint { color: var(--ink3); font-size: 13px; }
+.vhead .sp { flex: 1; }
+.why { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; margin-top: 16px; max-width: 1100px; }
+.why p { margin: 0; color: var(--ink2); font-size: 14px; line-height: 1.6; }
+.why b { color: var(--ink); font-weight: 600; display: block; font-size: 13px; margin-bottom: 2px; }
+
+/* A popup switch, for the review's own controls */
+label.grp { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; color: var(--ink2); padding: 4px 6px 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
+label.grp:hover { color: var(--ink); }
+.tg-sw { position: relative; flex: none; width: 30px; height: 18px; }
+.tg-sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.tg-sw .track { position: absolute; inset: 0; border-radius: 99px; background: var(--off); transition: background-color var(--snap); }
+.tg-sw .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform var(--snap) var(--ease), background-color var(--snap); }
+.tg-sw input:checked + .track { background: var(--byte-accent); }
+.tg-sw input:checked + .track::after { transform: translateX(12px); background: var(--on-accent); }
+.tg-sw input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ───────────── Gallery: a fixed-size canvas, scaled to fit (never stretched) ───────────── */
+.fit { position: relative; width: 100%; overflow: hidden; border-radius: 6px; box-shadow: var(--frame-shadow); }
+.fit > .cv { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+.gal { display: grid; grid-template-columns: minmax(0, 1fr) 196px; gap: 20px; align-items: start; }
+.gal-main { min-width: 0; }
+.gal-main .fit { aspect-ratio: 1280 / 800; }
+.gal-main.store .fit { width: 640px; }
+.gal-cap { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 0; font-size: 12.5px; color: var(--ink3); }
+.gal-cap b { color: var(--ink); font-weight: 600; }
+.gal-thumbs { display: grid; gap: 10px; }
+.thumb { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.thumb .fit { aspect-ratio: 1280 / 800; border-radius: 5px; box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--snap) var(--ease); }
+.thumb:hover .fit { box-shadow: 0 0 0 1px var(--ink3); }
+.thumb[aria-pressed="true"] .fit { box-shadow: 0 0 0 2px var(--page), 0 0 0 3.5px var(--ink); }
+.thumb .no { position: absolute; left: 6px; top: 6px; z-index: 2; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 5px; background: var(--ink); color: var(--paper); font-size: 11.5px; font-weight: 650; }
+
+/* Section B boards */
+.tiles { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.tiles > div { max-width: 100%; overflow-x: auto; padding: 2px; margin: -2px; }
+.tcap { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 500; color: var(--ink3); }
+.tcap b { color: var(--ink); font-weight: 600; }
+.mq { margin-top: 20px; }
+.mq .fit { aspect-ratio: 1400 / 560; }
+
+/* Section C */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.card { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); padding: 20px 22px; }
+.card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.card ul { margin: 0; padding-left: 18px; color: var(--ink2); font-size: 13.5px; line-height: 1.6; }
+.card li + li { margin-top: 6px; }
+.card b { color: var(--ink); font-weight: 600; }
+.answer {
+  margin-top: 24px; padding: 18px 22px; border-radius: 14px; background: var(--paper);
+  border: 1px solid var(--line); display: flex; gap: 14px; align-items: center; font-size: 15px;
+}
+.answer i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--byte-accent); transition: background-color var(--tint) var(--ease); }
+.answer b { font-weight: 600; }
+.answer code { font: 600 14px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 2px 6px; border-radius: 5px; background: var(--wash); white-space: nowrap; }
+
+/* ───────────── The YouTube copy (from round 3; no logo, no red) ───────────── */
+.yt {
+  --yt-bg: #0f0f0f; --yt-text: #f1f1f1; --yt-text2: #aaa; --yt-raised: rgba(255,255,255,.1); --yt-raised2: rgba(255,255,255,.2);
+  --yt-hover: rgba(255,255,255,.1); --yt-outline: rgba(255,255,255,.1); --yt-line2: rgba(255,255,255,.2);
+  --yt-search-bg: #121212; --yt-search-bd: #303030; --yt-search-btn: #222; --yt-chip-on: #f1f1f1; --yt-chip-on-ink: #0f0f0f;
+  --gutter: 24px; --per-row: 4;
+  position: relative; overflow: hidden;
+  container-type: inline-size;
+  background: var(--yt-bg); color: var(--yt-text);
+  font: 400 14px/20px var(--yt-font);
+}
+[data-yt="light"] .yt {
+  --yt-bg: #fff; --yt-text: #0f0f0f; --yt-text2: #606060; --yt-raised: rgba(0,0,0,.05); --yt-raised2: rgba(0,0,0,.1);
+  --yt-hover: rgba(0,0,0,.05); --yt-outline: rgba(0,0,0,.1); --yt-line2: rgba(0,0,0,.1);
+  --yt-search-bg: #fff; --yt-search-bd: #d3d3d3; --yt-search-btn: #f8f8f8; --yt-chip-on: #0f0f0f; --yt-chip-on-ink: #fff;
+}
+.yt svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.yt-mast { display: flex; align-items: center; height: 56px; padding: 0 16px; gap: 16px; }
+.yt-mast .l { display: flex; align-items: center; gap: 16px; flex: none; width: 180px; }
+.yt-ibtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none; }
+/* Where YouTube's logo sits: a plain grey placeholder, no glyph and no wordmark */
+.yt-logo { width: 30px; height: 20px; border-radius: 6px; background: var(--yt-text2); opacity: .35; }
+.yt-search { flex: 1; display: flex; justify-content: center; align-items: center; gap: 12px; min-width: 0; }
+.yt-search .box { flex: 1; max-width: 640px; display: flex; height: 40px; min-width: 0; }
+.yt-search .in { flex: 1; min-width: 0; border: 1px solid var(--yt-search-bd); border-right: 0; border-radius: 40px 0 0 40px; background: var(--yt-search-bg); padding: 0 16px; display: flex; align-items: center; color: var(--yt-text2); font-size: 16px; }
+.yt-search .go { width: 64px; display: grid; place-items: center; border: 1px solid var(--yt-search-bd); border-radius: 0 40px 40px 0; background: var(--yt-search-btn); }
+.yt-search .go svg.i { width: 22px; height: 22px; }
+.yt-search .mic { background: var(--yt-raised); }
+.yt-mast .r { display: flex; align-items: center; gap: 8px; flex: none; }
+.yt-create { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; background: var(--yt-raised); font-weight: 500; }
+.yt-me { width: 32px; height: 32px; border-radius: 50%; margin: 0 8px 0 6px; background: linear-gradient(135deg, #7a8b99, #4a5866); }
+.yt-body { display: flex; }
+.yt-guide { display: none; flex: none; width: 240px; padding: 12px; overflow: hidden; }
+.yt-mini { flex: none; width: 72px; padding: 4px; }
+@container (min-width: 1300px) { .yt-guide { display: block; } .yt-mini { display: none; } }
+.g-item { display: flex; align-items: center; gap: 24px; height: 40px; padding: 0 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.g-item.on { background: var(--yt-raised); font-weight: 500; }
+.g-item img { width: 24px; height: 24px; border-radius: 50%; flex: none; }
+.g-sep { height: 1px; background: var(--yt-outline); margin: 12px 0; }
+.g-h { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; font-size: 16px; font-weight: 500; }
+.m-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0 14px; border-radius: 10px; font-size: 10px; line-height: 14px; }
+.m-item.on { background: var(--yt-raised); }
+.yt-main { flex: 1; min-width: 0; position: relative; }
+.yt-chips { display: flex; gap: 12px; padding: 12px var(--gutter); overflow: hidden; }
+.chip { flex: none; height: 32px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; background: var(--yt-raised); font-weight: 500; white-space: nowrap; }
+.chip.on { background: var(--yt-chip-on); color: var(--yt-chip-on-ink); }
+.yt-grid {
+  display: grid; grid-template-columns: repeat(var(--per-row), minmax(0, 1fr));
+  column-gap: 16px; row-gap: 40px; padding: 8px var(--gutter) 0;
+}
+.vc { min-width: 0; }
+.vc-thumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }
+.vc-dur { position: absolute; right: 8px; bottom: 8px; padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,.6); color: #fff; font: 500 12px/18px var(--yt-font); }
+.vc-meta { display: flex; gap: 12px; padding-top: 12px; }
+.vc-av { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 15px; font-weight: 500; color: #fff; background: hsl(var(--h) 40% 42%); }
+.vc-txt { min-width: 0; }
+.vc-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; line-height: 22px; font-weight: 500; margin-bottom: 4px; color: var(--yt-text); }
+.vc-sub { color: var(--yt-text2); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 1180px) { .vc-title { font-size: 15px; line-height: 21px; } }
+.per6 .yt-grid { column-gap: 12px; row-gap: 32px; }
+.per6 .vc-title { font-size: 14px; line-height: 20px; }
+.per6 .vc-sub { font-size: 12.5px; line-height: 18px; }
+.per6 .vc-av { width: 28px; height: 28px; }
+.per6 .vc-meta { gap: 10px; padding-top: 10px; }
+.per6 .vc-thumb { border-radius: 10px; }
+
+/* "Before": YouTube's Shorts shelf. A grey word, no logo, no red. */
+.sh-shelf { padding: 12px var(--gutter) 4px; }
+.sh-h { display: flex; align-items: center; height: 40px; margin-bottom: 8px; color: var(--yt-text2); font: 700 20px/28px var(--yt-font); letter-spacing: -.005em; }
+.sh-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.sc-thumb { display: block; aspect-ratio: 9 / 16; border-radius: 12px; }
+.sc-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 8px; font: 500 15px/21px var(--yt-font); color: var(--yt-text); }
+.sc-v { font: 400 13px/18px var(--yt-font); color: var(--yt-text2); }
+.sh-shelf + .yt-grid { padding-top: 32px; }
+
+/* Shot 1, before–after: the same page twice, split down the middle */
+.split { position: relative; overflow: hidden; }
+.split > .half { position: absolute; left: 0; top: 0; }
+.split > .half.a { clip-path: inset(0 50% 0 0); }
+.split > .half.b { clip-path: inset(0 0 0 50%); }
+.split-line { position: absolute; top: 0; bottom: 0; left: 50%; z-index: 6; width: 3px; margin-left: -1.5px; background: #f4f4f5; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 24px rgba(0,0,0,.5); }
+[data-yt="light"] .split-line { background: #18181b; box-shadow: 0 0 0 1px rgba(255,255,255,.6), 0 0 24px rgba(0,0,0,.2); }
+.ba { position: absolute; z-index: 25; width: 0; height: 46px; }
+.ba-p { position: absolute; top: 0; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px; border-radius: 23px; white-space: nowrap;
+  background: #18181b; color: #f4f4f5; font: 650 24px/1 var(--sys); letter-spacing: -.01em; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 10px 30px -8px rgba(0,0,0,.6); }
+.ba-p.l { right: 14px; color: #c4c4c9; }
+.ba-p.r { left: 14px; }
+.ba-p .mk { width: 22px; height: 22px; color: var(--byte-accent); }
+
+/* YouTube's mini player (bottom right). Neutral progress: no red. */
+.yt-mp {
+  position: absolute; right: 16px; bottom: 16px; z-index: 5; width: 400px; border-radius: 12px; overflow: hidden;
+  background: #212121; color: #f1f1f1; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 16px 40px -8px rgba(0,0,0,.6);
+}
+[data-yt="light"] .yt-mp { background: #fff; color: #0f0f0f; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 16px 40px -10px rgba(0,0,0,.3); }
+.mp-vid { position: relative; aspect-ratio: 16 / 9; }
+.mp-vid::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.35), transparent 28%, transparent 76%, rgba(0,0,0,.4)); }
+.mp-ic { position: absolute; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; color: #fff; }
+.mp-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mp-prog { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 3px; background: rgba(255,255,255,.3); }
+.mp-prog i { display: block; height: 100%; background: #f1f1f1; }
+.mp-info { display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 14px; }
+.mp-txt { flex: 1; min-width: 0; }
+.mp-t { font: 500 14px/20px var(--yt-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-c { font: 400 12px/18px var(--yt-font); opacity: .66; }
+.mp-ctl { display: flex; gap: 4px; }
+.mp-ctl svg { width: 22px; height: 22px; fill: currentColor; }
+
+/* ───────────── BYTE on the page: the channel bar as built (toggle 3, callout 1) ───────────── */
+.bb, .byte-ui {
+  --byte-ink: var(--yt-text); --byte-ink2: var(--yt-text2); --byte-line: var(--yt-outline);
+  --byte-bg: var(--yt-bg); --byte-raised: var(--yt-raised); --byte-ring: var(--byte-accent);
+  --byte-ink3: color-mix(in srgb, var(--yt-text2) 70%, var(--yt-bg));
+  font: 400 13px/18px var(--sys);
+  color: var(--byte-ink2);
+}
+[data-yt="light"] .bb, [data-yt="light"] .byte-ui { --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000); }
+.bb { position: relative; padding: 12px var(--gutter); }
+.bb-row { display: flex; align-items: center; gap: 14px; height: 22px; min-width: 0; }
+.bb-sum { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--byte-ink2); }
+.bb-sum strong { color: var(--byte-ink); font-weight: 600; }
+.strip { --m1: 74%; --m2: 50%; --me: 24%; flex: 1 1 0; min-width: 120px; display: flex; gap: 2px; height: 8px; }
+.seg-s { position: relative; min-width: 3px; border-radius: 1.5px; background: var(--c); }
+.seg-s:first-child { border-radius: 4px 1.5px 1.5px 4px; }
+.seg-s:last-child { border-radius: 1.5px 4px 4px 1.5px; }
+.c-loop { --c: var(--byte-ring); }
+.c-g1 { --c: color-mix(in srgb, var(--byte-ink2) var(--m1), var(--byte-bg)); }
+.c-g2 { --c: color-mix(in srgb, var(--byte-ink2) var(--m2), var(--byte-bg)); }
+.c-else { --c: color-mix(in srgb, var(--byte-ink2) var(--me), var(--byte-bg)); }
+.chv { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: auto; color: var(--byte-ink2); }
+.cv { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.bb.open .chv { color: var(--byte-ink); }
+.bb.open .bb-row .cv { transform: rotate(180deg); }
+.co { flex: none; display: inline-flex; align-items: center; white-space: nowrap; color: var(--byte-ink2); }
+.co .nm { color: var(--byte-ink); font-weight: 600; }
+.co .gap { width: .3em; }
+.co .more { color: var(--byte-ink); font-weight: 600; }
+.co .nm.lp { text-decoration: underline 2px; text-decoration-color: var(--byte-ring); text-underline-offset: 5px; }
+.av { --s: 22px; flex: none; display: inline-grid; width: var(--s); height: var(--s); border-radius: 50%; }
+.av-img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--byte-raised); }
+.av.is-loop .av-img { box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 3.5px var(--byte-ring); }
+.rank { display: grid; grid-auto-flow: column; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), 30px); column-gap: 20px; margin: 0 -8px; }
+@container (max-width: 1060px) { .rank { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows3), 30px); } }
+.rk { display: grid; grid-template-columns: 20px 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 10px 0 6px; border-radius: 8px; color: var(--byte-ink); }
+.rk-n { font-size: 11.5px; color: var(--byte-ink3); text-align: right; font-variant-numeric: tabular-nums; }
+.rk-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-c { color: var(--byte-ink2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.rk.is-loop .rk-c { color: var(--byte-ink); font-weight: 600; }
+.bb-panel-in { padding: 14px 0 4px; }
+.ones { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--byte-line); min-height: 32px; }
+.ones-t strong { color: var(--byte-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ones .chv { margin-left: 2px; }
+
+/* ───────────── BYTE's popup (from popup/popup.css, as built) ───────────── */
+.pp {
+  --pp-paper: #161618; --pp-ink: #f4f4f5; --pp-ink2: #a1a1aa; --pp-ink3: #71717a; --pp-line: #2a2a2e; --pp-wash: #202024; --pp-bar: #3a3a40; --pp-off: #3a3a40; --pp-knob: #e4e4e7;
+  --pp-b1: #2a2a2e; --pp-b2: #34343a; --pp-b3: #44444c;
+  width: 320px; border-radius: 10px; overflow: hidden; background: var(--pp-paper); color: var(--pp-ink); text-align: left;
+  font: 13px/1.4 var(--sys); -webkit-font-smoothing: antialiased;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 22px 50px -12px rgba(0,0,0,.65);
+}
+[data-yt="light"] .pp {
+  --pp-paper: #ffffff; --pp-ink: #18181b; --pp-ink2: #52525b; --pp-ink3: #a1a1aa; --pp-line: #e4e4e7; --pp-wash: #f4f4f5; --pp-bar: #d4d4d8; --pp-off: #d4d4d8; --pp-knob: #ffffff;
+  --pp-b1: #e4e4e7; --pp-b2: #d4d4d8; --pp-b3: #c4c4c9;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.1), 0 22px 50px -14px rgba(0,0,0,.32);
+}
+.pp-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 16px; }
+.pp-brand { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.pp-brand .mk { width: 18px; height: 18px; color: var(--byte-accent); }
+.pp-brand .wm { width: 54px; height: 24px; color: var(--pp-ink); }
+.pp-where { color: var(--pp-ink2); font-size: 12px; }
+.pp-pause { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--pp-line); border-radius: 8px; background: var(--pp-paper); color: var(--pp-ink2); }
+.pp-ico { display: block; width: 16px; height: 16px; flex: none; }
+.pp-win { position: relative; height: 168px; margin: 0 12px 8px; padding: 12px; border-radius: 12px; background: var(--pp-wash); display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.pp-win.pic { padding: 6px; justify-content: flex-start; }
+.pp-hl { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.pp-sub { margin: 2px 0 0; color: var(--pp-ink2); font-size: 12px; text-wrap: balance; }
+.pp-bars { display: flex; align-items: flex-end; gap: 4px; height: 50px; margin: 8px 0 30px; }
+.pp-bars.dense { gap: 2px; }
+.pp-bars i { flex: 1; min-width: 2px; min-height: 3px; border-radius: 5px 5px 2px 2px; background: var(--pp-bar); }
+.pp-bars.dense i { border-radius: 2px 2px 1px 1px; }
+.pp-bars i.top { background: var(--byte-accent); }
+.pp-more { flex: none; align-self: flex-end; margin-left: 4px; font-size: 10.5px; line-height: 1; color: var(--pp-ink3); white-space: nowrap; }
+.pp-compare { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; border: 1px solid var(--pp-line); border-radius: 99px; background: var(--pp-paper); box-shadow: 0 2px 6px rgba(0,0,0,.06); font-size: 11.5px; font-weight: 500; }
+.pp-cap { padding: 4px 4px 0; color: var(--pp-ink2); font-size: 11.5px; line-height: 1.35; }
+.pp-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; }
+.pp-row.hov { background: var(--pp-wash); }
+.pp-label { flex: 1; font-weight: 500; min-width: 0; }
+.pp .tg-sw .track { background: var(--pp-off); }
+.pp .tg-sw .track::after { background: var(--pp-knob); }
+.pp .tg-sw.on .track { background: var(--byte-accent); }
+.pp .tg-sw.on .track::after { transform: translateX(12px); background: var(--on-accent); }
+.pp-step { display: flex; align-items: center; gap: 6px; flex: none; }
+.pp-step span { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--pp-line); border-radius: 6px; background: var(--pp-paper); font-size: 14px; line-height: 1; }
+.pp-step span.dis { opacity: .35; }
+.pp-step output { min-width: 16px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pp-dots { display: flex; gap: 4px; margin-right: -5px; }
+.pp-dots span { position: relative; width: 20px; height: 20px; }
+.pp-dots span::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--dot); }
+.pp-dots span.on::before { inset: 4px; box-shadow: 0 0 0 2px var(--pp-paper), 0 0 0 3.5px var(--pp-ink); }
+.pp-sel { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px 0 8px; border: 1px solid var(--pp-line); border-radius: 6px; font-weight: 600; }
+.pp-sel svg { width: 10px; height: 10px; stroke: #888; stroke-width: 1.5; fill: none; }
+.pp-prefs { padding-bottom: 6px; }
+.pp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--pp-line); color: var(--pp-ink2); font-size: 11px; }
+.pp-foot b { color: var(--pp-ink); font-weight: 600; }
+.pp-foot .sg { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* The popup's hover picture (popup/wireframe.js), drawn at its end state */
+.wf { --cols: 3; --wf-gap: min(5px, 40px / var(--cols)); position: relative; flex: none; display: flex; flex-direction: column; gap: 5px; height: 116px; padding: 6px; overflow: hidden; }
+.wf-top { display: flex; align-items: center; gap: 6px; height: 9px; flex: none; }
+.wf-top .lg { width: 18px; height: 7px; border-radius: 2px; background: var(--pp-b3); }
+.wf-top .sr { flex: 1; max-width: 45%; height: 7px; margin: 0 auto; border: 1px solid var(--pp-b2); border-radius: 99px; background: var(--pp-b1); }
+.wf-body { display: flex; flex: 1; gap: 6px; min-height: 0; }
+.wf-side { display: flex; flex-direction: column; flex: none; gap: 4px; width: 26px; padding-top: 2px; }
+.wf-side i { height: 5px; border-radius: 2px; background: var(--pp-b2); }
+.wf-side i:nth-child(1) { background: var(--pp-ink); }
+.wf-main { position: relative; display: flex; flex-direction: column; flex: 1; gap: 5px; min-width: 0; overflow: hidden; }
+.wf-chan { display: flex; align-items: flex-end; flex: none; gap: 2px; height: 12px; }
+.wf-chan b { flex: 1; border-radius: 2px 2px 1px 1px; background: var(--pp-b3); }
+.wf-chan b.top { background: var(--byte-accent); }
+.wf-grid { display: flex; flex: none; flex-wrap: wrap; gap: var(--wf-gap); }
+.wf-card { display: flex; flex-direction: column; gap: 2px; width: calc((100% - (var(--cols) - 1) * var(--wf-gap)) / var(--cols)); }
+.wf-thumb { padding-top: 56%; border-radius: 3px; background: var(--pp-b2); }
+.wf-l1, .wf-l2 { height: 3px; border-radius: 2px; background: var(--pp-b2); }
+.wf-l2 { width: 60%; background: var(--pp-b1); }
+
+/* ───────────── Store canvases ───────────── */
+.cv { font-family: var(--sys); -webkit-font-smoothing: antialiased; }
+.cv.shot { width: 1280px; height: 800px; }
+.cv.tile { width: 440px; height: 280px; }
+.cv.marq { width: 1400px; height: 560px; }
+.cv .abs { position: absolute; }
+.art {
+  --art-ink: #18181b; --art-ink2: #52525b;
+}
+[data-yt="dark"] .art { --art-ink: #f4f4f5; --art-ink2: #a1a1aa; }
+.cap-h { margin: 0; color: var(--art-ink); font-weight: 700; letter-spacing: -.028em; text-wrap: balance; }
+.cap-s { margin: 0; color: var(--art-ink2); font-weight: 400; letter-spacing: -.005em; text-wrap: pretty; }
+
+/* A generic browser window: three neutral dots and an address bar, nothing else */
+.win { position: absolute; overflow: hidden; border-radius: 14px 14px 0 0; background: var(--wb-bg);
+  --wb-bg: #232326; --wb-url: #18181b; --wb-ink: #8b8b93; --wb-dot: #4a4a50; --wb-line: #000;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px -20px rgba(0,0,0,.7); }
+[data-yt="light"] .win { --wb-bg: #eceef1; --wb-url: #ffffff; --wb-ink: #6b6f76; --wb-dot: #c9ccd1; --wb-line: #d9dce0;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 30px 80px -24px rgba(0,0,0,.28); }
+.win-bar { display: flex; align-items: center; gap: 16px; height: 44px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--wb-line); color: var(--wb-ink); font: 13px/1 var(--sys); }
+.win-dots { display: flex; gap: 8px; }
+.win-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--wb-dot); }
+.win-url { flex: 1; display: flex; align-items: center; gap: 8px; height: 28px; max-width: 620px; margin: 0 auto; padding: 0 14px; border-radius: 14px; background: var(--wb-url); }
+.win-url svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.win-ext { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
+.win-ext.on { background: color-mix(in srgb, var(--wb-ink) 22%, transparent); }
+.win-ext svg { width: 16px; height: 16px; color: var(--byte-accent); }
+
+/* Style 1: accent tint with light YouTube, ink with dark */
+.st1 { background: color-mix(in srgb, var(--byte-accent) 17%, #f7f7f8); }
+[data-yt="dark"] .st1 { background: color-mix(in srgb, var(--byte-accent) 5%, #111113); }
+.st1 .cap-h { font-size: 54px; line-height: 60px; }
+.st1 .cap-s { font-size: 26px; line-height: 34px; margin-top: 10px; }
+
+/* Style 2: the page itself, with a caption chip */
+.chipcap { position: absolute; left: 24px; bottom: 24px; z-index: 20; display: flex; gap: 16px; align-items: flex-start; max-width: 600px; padding: 20px 26px 22px 22px; border-radius: 18px;
+  background: #161618; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 20px 50px -12px rgba(0,0,0,.7); --art-ink: #f4f4f5; --art-ink2: #a1a1aa; }
+[data-yt="light"] .chipcap { background: #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 20px 50px -14px rgba(0,0,0,.3); --art-ink: #18181b; --art-ink2: #52525b; }
+.chipcap .mk { flex: none; width: 32px; height: 32px; margin-top: 4px; color: var(--byte-accent); }
+.chipcap .cap-h { font-size: 36px; line-height: 42px; letter-spacing: -.024em; }
+.chipcap .cap-s { font-size: 22px; line-height: 29px; margin-top: 4px; }
+
+/* Style 3: laptop */
+.st3 { background: linear-gradient(160deg, #f4f4f5, #e3e3e6); }
+[data-yt="dark"] .st3 { background: linear-gradient(160deg, #222226, #121214); }
+.st3 .cap-h { font-size: 54px; line-height: 60px; }
+.st3 .cap-s { font-size: 25px; line-height: 34px; margin-top: 14px; }
+.lap { position: absolute; width: 1474px; height: 873px; transform-origin: 0 0;
+  --m-hi: #e6e7ea; --m-lo: #a9acb2; --m-edge: #8d9096; --rim: #c3c5ca; }
+[data-yt="dark"] .lap { --m-hi: #6a6b71; --m-lo: #36373c; --m-edge: #26272a; --rim: #5c5d63; }
+.lap-shadow { position: absolute; left: 60px; right: 60px; bottom: -26px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.35); filter: blur(22px); }
+[data-yt="dark"] .lap-shadow { background: rgba(0,0,0,.8); }
+.lap-lid { position: absolute; left: 105px; top: 0; width: 1264px; height: 843px; border-radius: 42px 42px 10px 10px; background: #0a0a0b; box-shadow: inset 0 0 0 3px var(--rim), inset 0 0 0 4px #000; }
+.lap-cam { position: absolute; left: 50%; top: 12px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #1c1d22; box-shadow: inset 0 0 0 1.5px #2b2d34; }
+.lap-screen { position: absolute; left: 30px; top: 30px; width: 1204px; height: 753px; overflow: hidden; border-radius: 3px; }
+.lap-base { position: absolute; left: 0; top: 843px; width: 1474px; height: 30px; border-radius: 0 0 26px 26px / 0 0 30px 30px;
+  background: linear-gradient(var(--m-hi), var(--m-lo) 70%, var(--m-edge)); }
+.lap-base::before { content: ""; position: absolute; left: 50%; top: 0; width: 230px; height: 11px; margin-left: -115px; border-radius: 0 0 14px 14px; background: linear-gradient(var(--m-lo), var(--m-hi)); opacity: .9; }
+.lap-hinge { position: absolute; left: 115px; right: 115px; top: 836px; height: 8px; border-radius: 0 0 4px 4px; background: linear-gradient(#000, #2a2b2f); }
+.pop-float { position: absolute; transform-origin: 0 0; }
+
+/* Tiles */
+.t-ink { background: #141416; --t-ink: #f4f4f5; --t-ink2: #a1a1aa; --t-mark: var(--byte-accent); }
+.t-acc { background: var(--byte-accent); --t-ink: var(--on-accent); --t-ink2: color-mix(in srgb, var(--on-accent) 72%, var(--byte-accent)); --t-mark: var(--on-accent); }
+.t-crop { --t-ink: #f4f4f5; --t-ink2: #a1a1aa; --t-mark: var(--byte-accent); --t-bg: #0f0f0f; }
+[data-yt="light"] .t-crop { --t-ink: #18181b; --t-ink2: #52525b; --t-mark: color-mix(in srgb, var(--byte-accent) 82%, #000); --t-bg: #ffffff; }
+.lock { display: flex; align-items: center; }
+.lock .mk { flex: none; color: var(--t-mark); }
+.lock .wm { flex: none; color: var(--t-ink); }
+.tag { margin: 0; color: var(--t-ink); font-weight: 650; letter-spacing: -.015em; }
+.tag-s { margin: 0; color: var(--t-ink2); }
+.crop { position: absolute; transform-origin: 0 0; }
+.scrim-b { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 18%, color-mix(in srgb, var(--t-bg) 88%, transparent) 52%, var(--t-bg) 74%); }
+.scrim-l { position: absolute; inset: 0; background: linear-gradient(to right, var(--t-bg) 0 380px, color-mix(in srgb, var(--t-bg) 70%, transparent) 520px, transparent 680px); }
+
+@media (max-width: 1240px) {
+  .cards, .chose { grid-template-columns: minmax(0, 1fr); }
+  .copylist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jump { display: none; }
+}
+@media (max-width: 720px) {
+  .gal { grid-template-columns: minmax(0, 1fr); }
+  .gal-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .gal-main.store .fit { width: 100%; }
+  .why { grid-template-columns: 1fr; }
+  .copylist { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Generated from lib/mark.js (markGrid(32) and wordmarkRects()), the same geometry as design/brand/*.svg -->
+    <symbol id="mark" viewBox="0 0 32 32"><path fill="currentColor" shape-rendering="crispEdges" d="M2 1h2v1h-2zM1 2h3v1h-3zM0 3h4v1h-4zM18 3h5v1h-5zM0 4h6v1h-6zM18 4h5v1h-5zM0 5h7v1h-7zM18 5h5v1h-5zM0 6h6v1h-6zM18 6h5v1h-5zM0 7h6v1h-6zM18 7h5v1h-5zM0 8h5v1h-5zM0 9h5v1h-5zM0 10h5v1h-5zM0 11h6v1h-6zM0 12h6v1h-6zM0 13h8v1h-8zM0 14h11v1h-11zM21 14h5v1h-5zM0 15h10v1h-10zM21 15h5v1h-5zM0 16h10v1h-10zM21 16h5v1h-5zM0 17h10v1h-10zM21 17h5v1h-5zM0 18h10v1h-10zM21 18h5v1h-5zM0 19h11v1h-11zM0 20h12v1h-12zM0 21h14v1h-14zM16 21h2v1h-2zM0 22h18v1h-18zM0 23h18v1h-18zM0 24h18v1h-18zM0 25h19v1h-19zM26 25h1v1h-1zM0 26h20v1h-20zM24 26h3v1h-3zM0 27h28v1h-28zM0 28h29v1h-29zM1 29h30v1h-30zM2 30h28v1h-28zM3 31h26v1h-26z"/></symbol>
+    <symbol id="wordmark" viewBox="0 -2 27 12"><path fill="currentColor" shape-rendering="crispEdges" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM16 4h1v1h-1zM17 4h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM16 6h1v1h-1zM17 6h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM21 4h1v1h-1zM21 5h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM23 7h1v1h-1zM24 7h1v1h-1zM25 7h1v1h-1zM26 7h1v1h-1zM24.882 3.738h1.25v1.25h-1.25zM23.758 1.257h1.25v1.25h-1.25z"/></symbol>
+  </defs>
+</svg>
+<div class="wrap">
+
+  <div class="switches" role="group" aria-label="Review switches">
+    <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>BYTE <span>design review · round 4</span></div>
+    <nav class="jump" aria-label="Sections"><a href="#s1">Style 1</a><a href="#s2">Style 2</a><a href="#s3">Style 3</a><a href="#b">B · Tiles</a><a href="#c">C · Answer</a></nav>
+    <span class="sp"></span>
+    <div class="ctl">YouTube
+      <div class="seg" role="radiogroup" aria-label="YouTube theme">
+        <button type="button" role="radio" data-act="theme" data-v="light" aria-checked="false">Light</button>
+        <button type="button" role="radio" data-act="theme" data-v="dark" aria-checked="true">Dark</button>
+      </div>
+    </div>
+    <div class="ctl">Shot 1
+      <div class="seg" role="radiogroup" aria-label="Shot 1">
+        <button type="button" role="radio" data-act="s1mode" data-v="plain" aria-checked="false">Plain</button>
+        <button type="button" role="radio" data-act="s1mode" data-v="split" aria-checked="true">Before–after</button>
+      </div>
+    </div>
+    <div class="ctl">BYTE colour
+      <div class="dots" role="radiogroup" aria-label="BYTE colour">
+        <button type="button" role="radio" data-act="accent" data-v="lime" aria-label="Lime" style="--dot:#C6F135"></button>
+        <button type="button" role="radio" data-act="accent" data-v="cobalt" aria-label="Cobalt" style="--dot:#3D5AFE"></button>
+        <button type="button" role="radio" data-act="accent" data-v="tangerine" aria-label="Tangerine" style="--dot:#FF7A1A"></button>
+        <button type="button" role="radio" data-act="accent" data-v="violet" aria-label="Violet" style="--dot:#8B5CF6"></button>
+      </div>
+    </div>
+  </div>
+
+  <header class="intro">
+    <p class="eyebrow">7 December 2026 · nothing in the extension has changed</p>
+    <h1>Round 4: the store images. Pick a style for the screenshots and a promo tile</h1>
+    <p>These are the pictures people see on the Chrome Web Store and Firefox Add-ons before they install BYTE. Pick a <strong>look</strong> here. Afterwards a script renders the real images at exact size, from the same YouTube copy and the real popup. Flip the theme and the colour at the top: they change every image on the page.</p>
+    <div class="chose">
+      <div class="ch-card">
+        <h2><span class="k">Size</span>What the stores need</h2>
+        <ul class="ch-list">
+          <li><span class="tg">Chrome</span><span>Up to <b>5 screenshots at 1280 × 800</b>, a <b>440 × 280 small promo tile</b> (required), and an optional <b>1400 × 560 marquee</b> for when Chrome features the extension.</span></li>
+          <li><span class="tg">Firefox</span><span>Reuses the <b>same 1280 × 800 screenshots</b>. It has no promo tile.</span></li>
+          <li><span class="tg">Gallery size</span><span>Both stores show a screenshot at roughly <b>640 × 400</b> until you click it. Each style has an <b>“At store size”</b> switch, so you can check the captions at that size.</span></li>
+        </ul>
+      </div>
+      <div class="ch-card">
+        <h2><span class="k">Rules</span>True for every image</h2>
+        <ul class="ch-list">
+          <li><span class="tg">Made up</span><span>All <b>channels, titles, pictures and avatars are invented</b>: abstract shapes, as in rounds 1–3. No real creators.</span></li>
+          <li><span class="tg">Not YouTube</span><span><b>No YouTube logo and no YouTube red.</b> The logo's spot in the masthead is a plain grey block, and the mini player's progress line is white. The page still reads as YouTube.</span></li>
+          <li><span class="tg">No brands</span><span>The browser window and the laptop are generic: <b>no browser or OS logos</b>, no notch.</span></li>
+        </ul>
+      </div>
+    </div>
+    <ul class="changed">
+      <li>Every screenshot is drawn at <b>exactly 1280 × 800</b> and scaled to fit, never stretched</li>
+      <li>Tiles at <b>440 × 280</b> and <b>1400 × 560</b></li>
+      <li>The popup is the <b>real popup</b>, at real size</li>
+    </ul>
+  </header>
+
+  <!-- ─────────── A ─────────── -->
+  <section class="sec" id="a" aria-labelledby="a-h">
+    <div class="sec-h"><h2 id="a-h"><span class="k">A</span>Three screenshot styles</h2></div>
+    <p class="sec-lede">Each style shows the same <b>five shots</b> with the same words. The big picture is the selected shot; click a thumbnail to swap it. Turn on <b>At store size</b> to see the shot at 640 × 400, about how big the store gallery shows it. The words are a <b>draft</b>, so judge the look and tell me about the words separately. <b>Shot 1</b> has two versions: switch between <b>Plain</b> and <b>Before–after</b> at the top.</p>
+    <ol class="copylist" data-copylist></ol>
+
+    <article class="version" id="s1">
+      <div class="vhead"><span class="vtag">Style 1</span><h3>Captioned window</h3><span class="vhint">A calm BYTE background, a headline, and YouTube in a plain window</span><span class="sp"></span>
+        <label class="grp">At store size<span class="tg-sw"><input type="checkbox" data-act="store" data-style="1"><span class="track"></span></span></label></div>
+      <div class="gal" data-gal="1"></div>
+      <div class="why">
+        <p><b>Good at</b>The words come first and are large enough to read at gallery size. The window says “this runs in your browser” without naming one. The background takes the BYTE colour you pick: a light tint with light YouTube, near-black with dark.</p>
+        <p><b>Watch for</b>The page inside is smaller than in style 2, so the channel bar and the cards are harder to read. The headline band takes about a fifth of the image.</p>
+      </div>
+    </article>
+
+    <article class="version" id="s2">
+      <div class="vhead"><span class="vtag">Style 2</span><h3>Full-bleed</h3><span class="vhint">The page as you'd see it, with a caption chip in the corner</span><span class="sp"></span>
+        <label class="grp">At store size<span class="tg-sw"><input type="checkbox" data-act="store" data-style="2"><span class="track"></span></span></label></div>
+      <div class="gal" data-gal="2"></div>
+      <div class="why">
+        <p><b>Good at</b>It's the most honest of the three: this is exactly what BYTE looks like at 1280 wide. The page is at full size, so the channel bar, the popup's chart and the six-per-row grid are as clear as they can be.</p>
+        <p><b>Watch for</b>The caption sits on top of the page, so it covers a corner of it. In the gallery the screenshot looks like YouTube more than like BYTE, so the caption has to do the selling.</p>
+      </div>
+    </article>
+
+    <article class="version" id="s3">
+      <div class="vhead"><span class="vtag">Style 3</span><h3>Laptop</h3><span class="vhint">Caption on the left, a generic laptop on the right, the popup floating beside it</span><span class="sp"></span>
+        <label class="grp">At store size<span class="tg-sw"><input type="checkbox" data-act="store" data-style="3"><span class="track"></span></span></label></div>
+      <div class="gal" data-gal="3"></div>
+      <div class="why">
+        <p><b>Good at</b>It looks the most like a product page, and the caption column gives the words the most room. Floating the popup makes it bigger than it would be on the screen, so the chart still reads.</p>
+        <p><b>Watch for</b>The page on the screen is the smallest of the three: at store size it's a texture, not something you can read. The laptop is drawn, not photographed, so it should stay plain.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ─────────── B ─────────── -->
+  <section class="sec" id="b" aria-labelledby="b-h">
+    <div class="sec-h"><h2 id="b-h"><span class="k">B</span>The small promo tile, and its marquee</h2></div>
+    <p class="sec-lede">Chrome needs a <b>440 × 280</b> tile, which it shows in lists and search results. Each tile is shown at 1× and at 2× (how it looks on a sharp screen), with its <b>1400 × 560 marquee</b> below, used if Chrome ever features BYTE. The mark and the wordmark are BYTE's own, drawn from <b>lib/mark.js</b>.</p>
+
+    <article class="version" id="t1">
+      <div class="vhead"><span class="vtag">Tile 1</span><h3>Ink</h3><span class="vhint">Near-black, the mark in the BYTE colour, white words</span></div>
+      <div data-tile="1"></div>
+    </article>
+    <article class="version" id="t2">
+      <div class="vhead"><span class="vtag">Tile 2</span><h3>Accent</h3><span class="vhint">The BYTE colour fills the tile; mark and words in its text colour</span></div>
+      <div data-tile="2"></div>
+    </article>
+    <article class="version" id="t3">
+      <div class="vhead"><span class="vtag">Tile 3</span><h3>A slice of shot 2</h3><span class="vhint">The channel bar on YouTube, with the wordmark over it; follows the YouTube switch</span></div>
+      <div data-tile="3"></div>
+      <div class="why">
+        <p><b>How they differ</b>1 is the calmest, and lime on near-black is the BYTE icon's own look. 2 is the loudest in a list of white tiles. It changes the most with the colour switch: cobalt and violet read well, but lime and tangerine are very bright at this size. 3 shows the product rather than the brand. At 440 wide the page is a texture, so the words carry it.</p>
+        <p><b>My lean</b>Tile 1. It's the one that still reads in a grid of busy tiles, and it uses the accent only on the mark. Its marquee pairs the same left side with the real popup.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ─────────── C ─────────── -->
+  <section class="sec" id="c" aria-labelledby="c-h">
+    <div class="sec-h"><h2 id="c-h"><span class="k">C</span>Notes, and how to answer</h2></div>
+    <p class="sec-lede">Calls I made so the review could be built. Tell me if any are wrong; each one is cheap to change before the script renders the real images.</p>
+    <div class="cards">
+      <div class="card"><h3>What I decided for you to check</h3><ul>
+        <li>Shot 1 is <b>before–after</b> by default: one Home feed split down the middle. The left half is YouTube with its Shorts shelf and a Shorts entry in the left rail; the right half is the same page with BYTE, with no shelf and with the channel bar. The two labels sit outside the page, so they stay readable at store size.</li>
+        <li>The Shorts shelf is YouTube's layout (tall cards in one row) with a <b>grey word “Shorts”</b>: no logo and no red.</li>
+        <li>The popup appears in <b>shots 3 and 4</b>, plus shot 1 when it's Plain. In before–after it would cover the “With BYTE” half. Shots 2 and 5 leave the page clear for the open channel bar and the mini player.</li>
+        <li>In shot 4 (and plain shot 1) the popup shows <b>its own hover picture</b> for that row (as in <b>hover-shorts.png</b>), so the popup says the same thing as the caption, in BYTE's words.</li>
+        <li>Shots 2 and 3 use a <b>loop feed</b>: 4 channels fill 58% of 48 videos, the same numbers as the popup screenshots. Shots 1 and 4 use a varied feed, so shot 2's message stays its own.</li>
+        <li>Every shot is on <b>Home</b>. Shot 5 shows a later part of the same feed, with the mini player in the corner. A hidden promo has nothing to show, so the mini player carries that shot.</li>
+        <li>The popup is shown at <b>real size</b> in styles 1 and 2 and at 0.8× in style 3, where it floats. It's never enlarged.</li>
+      </ul></div>
+      <div class="card"><h3>Details</h3><ul>
+        <li>Style 1's background follows the <b>YouTube switch</b>: an accent tint with light, near-black with dark. Style 3's laptop is silver with light and dark grey with dark.</li>
+        <li><b>Lime</b> stays the store colour, as in the brand rules. The other colours are here so you can see how each style holds up.</li>
+        <li>The address bar says <b>youtube.com</b> in plain text, with no logo. Say if you'd rather it said nothing.</li>
+        <li>The tile line is <b>“Hide Shorts for YouTube”</b>, as briefed. “for YouTube” describes what BYTE works with; there's no YouTube logo and no red anywhere.</li>
+        <li>No web fonts, so the page makes no network requests. The YouTube copy uses Roboto if your computer has it, and Arial if not. The real render can embed Roboto.</li>
+        <li>The thumbnails and avatars are round 3's, with two changes: the <b>head-and-shoulders shape is gone</b> (it read as a person), and the colours <b>skip red</b>, so nothing reads as YouTube red.</li>
+      </ul></div>
+    </div>
+    <div class="answer"><i></i><span><b>How to answer:</b> tell me <code>style 1/2/3</code> and <code>tile 1/2/3</code>. Mixing is fine, for example “style 2 with style 1's captions” or “tile 1, with tile 3's marquee”. Notes on the draft words are welcome too.</span></div>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ── BYTE's real values (lib/core.js) ──
+const PALETTES = { lime: ['#C6F135', '#141414'], cobalt: ['#3D5AFE', '#FFFFFF'], tangerine: ['#FF7A1A', '#1A1208'], violet: ['#8B5CF6', '#FFFFFF'] };
+const FEATURES = [
+  { id: 'shorts', label: 'Hide Shorts', caption: 'The Shorts shelf and the Shorts tab disappear.' },
+  { id: 'grid', label: 'Videos per row', caption: 'Fit more videos on each row.' },
+  { id: 'promos', label: 'Hide promos', caption: 'Memberships, Premium and music banners go away.' },
+  { id: 'thumbs', label: 'Hide thumbnails', caption: 'Just titles, so clickbait images don’t pull you in.' },
+  { id: 'miniplayer', label: 'Keep playing', caption: 'Search or browse, and the video keeps going in the corner.' },
+  { id: 'channelBar', label: 'Channel bar', caption: 'See which channels fill your feed, right on the page.' },
+];
+const LOOP_MIN_VIDEOS = 2, LOOP_MAX_CHANNELS = 10, CALLOUT_NAME_BUDGET = 24, MAX_BARS = 24, DENSE_BARS = 16;
+
+function loopStat(counts) {
+  const sorted = counts.filter(n => n > 0).sort((a, b) => b - a);
+  const total = sorted.reduce((a, b) => a + b, 0);
+  const repeats = sorted.filter(n => n >= LOOP_MIN_VIDEOS);
+  let sum = 0, taken = 0;
+  while (taken < repeats.length && taken < LOOP_MAX_CHANNELS && sum * 2 < total) sum += repeats[taken++];
+  if (taken >= 1 && sum * 2 >= total) return { varied: false, loopCount: taken, total, channels: sorted.length, topCount: taken, share: sum / total, topShare: sum / total };
+  const topCount = Math.min(LOOP_MAX_CHANNELS, repeats.length);
+  const topSum = repeats.slice(0, topCount).reduce((a, b) => a + b, 0);
+  return { varied: true, loopCount: 0, total, channels: sorted.length, topCount, share: 0, topShare: topSum / total };
+}
+// Core.feedCopy
+function feedCopy(stat, source = 'home') {
+  const feed = source === 'subscriptions' ? 'your subscriptions feed' : 'your home page';
+  if (!stat.varied) { const n = stat.loopCount; return [`${n} channel${n === 1 ? '' : 's'}`, `fill${n === 1 ? 's' : ''} ${Math.round(stat.share * 100)}% of the ${stat.total} videos on ${feed}`]; }
+  const ch = `${stat.channels} channel${stat.channels === 1 ? '' : 's'}`;
+  if (stat.topCount === 0) return ['Varied feed', `${ch}, one video each`];
+  const pct = Math.floor(stat.topShare * 100 + 1e-9);
+  return ['Varied feed', `${ch} across ${stat.total} videos; ${stat.topCount === 1 ? 'your top channel fills' : `your top ${stat.topCount} fill`} ${pct}%`];
+}
+const shareWords = s => s >= .75 ? 'three quarters of' : s >= 2 / 3 ? 'two thirds of' : 'half';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ── Invented data (as in rounds 1–3) ──
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// No red: hues near YouTube red move to amber.
+const hue = h => { h = ((Math.round(h) % 360) + 360) % 360; return h >= 335 ? 28 + (h - 335) : h <= 20 ? 28 + h : h; };
+
+const NAMES = ['Northbound Kitchen', 'Pixel Foundry', 'Quiet Engineering', 'Tidewater Tales', 'Atlas Orion', 'Field Notes Daily',
+  'Copper & Clay', 'The Long Take', 'Marrow Sound', 'Slow Cartography', 'Bright Lathe', 'Hollow Pine Studio', 'Lumen Lab',
+  'Second Breakfast', 'Weekend Machinist', 'Paper Planes Co', 'Midnight Diner Talk', 'Foxglove Garden', 'Brickline Builds',
+  'Static & Signal', 'Velvet Analog', 'Ocean Kettle', 'Rook & Raven Chess', 'Driftwood Physics', 'Amber Frame', 'Grain & Grit',
+  'Small Engine Club', 'The Patient Coder', 'Kilnworks', 'Sundial Science', 'Harbor Lights Music', 'Folded Maps',
+  'Little Big Numbers', 'Moss & Stone', 'Overclocked Owl', 'Cinder Trail', 'Plainspoken Finance', 'Outer Rim Astronomy',
+  'Juniper Bakes', 'Tin Can Radio', 'Bluebird Woodshop', 'Nightjar Cinema', 'Gravel & Gears', 'Maple Mechanics',
+  'The Thrifty Chef', 'Polar Notes', 'Saltwater Sketches', 'Quantum Teacup', 'Ironbark Fitness', 'Lantern Lit Stories',
+  'Runway Robotics', 'Granite Peak Hikes', 'Sable Synth', 'Echo Valley Folk', 'Wanderwork Vans', 'Honeycomb Design',
+  'Clockwork Math', 'Paperback Club', 'Riverbend Fishing', 'Kite & Compass', 'Signal Hill Retro', 'Basalt Audio',
+  'Orchard Tech', 'Neon Arcade Lane', 'Glasshouse Plants', 'Fieldfare Birding'];
+const TITLES = ['I rebuilt a 1978 synth from a box of spare parts', 'The cheapest way to eat well for a whole week',
+  "Why bridges don't fall down (most of the time)", 'A quiet morning in a Kyoto woodshop',
+  'I tried every budget mechanical keyboard so you don’t have to', 'How maps lie: the projection problem, explained',
+  'Sourdough at 4,000 metres: what changes', 'The fastest way to learn a new codebase', 'Restoring a rusted hand plane to a mirror finish',
+  "Three chords, ten songs: a beginner's evening", 'What happens to a city when the trains stop',
+  'Building a cabin desk from one sheet of plywood', 'The night sky this month: planets, meteors, one comet',
+  'Rating every chess opening I’ve ever lost to', 'Rewiring a 60-year-old radio, start to finish',
+  'A gentle intro to compound interest (with cake)', 'Why your houseplants keep dying, and the one fix',
+  'Van life, winter edition: the honest version', 'Every tool I own, ranked by how often I use it',
+  'Brushless motors, explained with a bike wheel', 'The forgotten arcade games of 1983', 'A 20-minute routine that actually sticks',
+  'Birdsong at dawn: 12 species in 10 minutes', 'Painting the coast in one hour, in watercolour',
+  'How a pencil is made, at a 100-year-old factory', 'I asked a statistician to check my budget',
+  'Fixing the drip: a plumbing lesson for renters', 'The physics of a perfect skipping stone', 'Making a mug from clay I dug myself',
+  "Fly fishing a river that hasn't been mapped", 'A slow tour of a seed library', 'Tuning a 1990s drum machine for modern sets',
+  'The best free design tools nobody talks about', 'Building a robot arm for under 100 dollars',
+  "How tides really work (it's not just the moon)", 'Hiking the ridge before the storm', 'Retro console repair: the capacitor swap',
+  'An honest review of my first year of woodworking', 'What I learned from 100 days of drawing hands',
+  'The maths behind a fair coin toss', 'Folk songs from a valley with no road', 'Five dinners from one roast chicken',
+  'Inside a working lighthouse', 'Learning Rust in public: week 6', 'The tiny house that fits on a trailer', 'Why vinyl came back, by the numbers'];
+
+function avatarSVG(seed) {
+  const r = rng(seed), h1 = hue(r() * 360), h2 = hue(h1 + 30 + r() * 90), v = seed % 4;
+  const bg = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${h1},42%,64%)"/><stop offset="1" stop-color="hsl(${h2},38%,34%)"/></linearGradient></defs><rect width="36" height="36" fill="url(#g)"/>`;
+  const shapes = [
+    `<circle cx="18" cy="18" r="8.5" fill="none" stroke="hsl(${h1},35%,90%)" stroke-opacity=".85" stroke-width="3.5"/><circle cx="18" cy="18" r="3" fill="#fff" opacity=".7"/>`,
+    `<circle cx="24" cy="12" r="5.5" fill="hsl(45,95%,82%)" opacity=".9"/><path d="M0 28 12 17l8 7 7-5 9 8v9H0z" fill="hsl(${h2},35%,22%)" opacity=".7"/>`,
+    `<rect x="10" y="10" width="16" height="16" rx="4" transform="rotate(45 18 18)" fill="#fff" opacity=".3"/><circle cx="18" cy="18" r="4.5" fill="#fff" opacity=".85"/>`,
+    `<path d="M0 21q9-7 18 0t18 0v15H0z" fill="#fff" opacity=".28"/><path d="M0 27q9-7 18 0t18 0v9H0z" fill="#fff" opacity=".36"/><circle cx="11" cy="11" r="3" fill="#fff" opacity=".7"/>`,
+  ];
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">${bg}${shapes[v]}</svg>`);
+}
+const CHANNELS = NAMES.map(name => { const seed = hash(name); return { name, seed, hue: hue(seed % 360), photo: avatarSVG(seed) }; });
+const CH = Object.fromEntries(CHANNELS.map(c => [c.name, c]));
+
+function thumbCSS(seed) {
+  const r = rng(seed ^ 0x9e3779b9), h = hue(r() * 360), h2 = hue(h + 30 + r() * 60), comp = hue(h + 180);
+  const kind = Math.floor(r() * 6), lx = (.2 + r() * .6).toFixed(2), ly = (.15 + r() * .4).toFixed(2);
+  const bg = (a, b) => `<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="l" cx="${lx}" cy="${ly}" r=".75"><stop stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="320" height="180" fill="url(#b)"/>`;
+  let s = '';
+  if (kind === 0) {
+    s = bg(`hsl(${h},42%,56%)`, `hsl(${h2},40%,28%)`)
+      + `<rect x="196" y="44" width="76" height="76" rx="14" transform="rotate(14 234 82)" fill="hsl(${h},28%,84%)"/><rect x="176" y="118" width="124" height="62" rx="10" fill="hsl(${h2},32%,18%)"/>`
+      + `<rect x="22" y="48" width="${Math.round(108 + r() * 34)}" height="26" rx="5" fill="#fff" opacity=".95"/><rect x="22" y="82" width="${Math.round(70 + r() * 40)}" height="26" rx="5" fill="hsl(${comp},80%,64%)"/>`;
+  } else if (kind === 1) {
+    const sx = Math.round(60 + r() * 200);
+    s = bg(`hsl(${h},50%,74%)`, `hsl(${h2},42%,50%)`)
+      + `<circle cx="${sx}" cy="62" r="20" fill="hsl(42,95%,86%)"/>`
+      + `<path d="M0 120 60 78l40 26 50-40 60 46 50-30 60 34v66H0z" fill="hsl(${h2},28%,42%)"/>`
+      + `<path d="M0 140 50 112l60 22 70-30 60 28 80-18v66H0z" fill="hsl(${h2},30%,30%)"/>`
+      + `<path d="M0 158q80-20 160-4t160-6v32H0z" fill="hsl(${h2},34%,18%)"/>`;
+  } else if (kind === 2) {
+    s = bg(`hsl(${h},22%,20%)`, `hsl(${h},28%,9%)`)
+      + `<circle cx="160" cy="90" r="66" fill="hsl(${h},12%,7%)"/>`
+      + [56, 46, 36].map(rr => `<circle cx="160" cy="90" r="${rr}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>`).join('')
+      + `<circle cx="160" cy="90" r="20" fill="hsl(${h2},70%,62%)"/><circle cx="160" cy="90" r="3" fill="hsl(${h},20%,8%)"/>`
+      + `<path d="M118 52a62 62 0 0 1 40-18" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>`;
+  } else if (kind === 3) {
+    s = bg(`hsl(30,38%,48%)`, `hsl(24,40%,30%)`)
+      + [24, 58, 96, 128, 160].map(y => `<path d="M0 ${y}q160 ${Math.round(r() * 10 - 5)} 320 0" stroke="#000" stroke-opacity=".08" fill="none"/>`).join('')
+      + `<rect x="60" y="40" width="110" height="18" rx="4" transform="rotate(-12 115 49)" fill="hsl(210,8%,78%)"/><rect x="160" y="34" width="44" height="20" rx="5" transform="rotate(-12 182 44)" fill="hsl(${comp},70%,52%)"/>`
+      + `<rect x="190" y="96" width="80" height="44" rx="6" fill="hsl(210,6%,30%)"/><circle cx="110" cy="122" r="22" fill="none" stroke="hsl(210,8%,80%)" stroke-width="6"/>`;
+  } else if (kind === 4) {
+    let grid = '';
+    for (let x = 20; x < 320; x += 24) grid += `<path d="M${x} 0v180" stroke="#fff" stroke-opacity=".06"/>`;
+    for (let y = 18; y < 180; y += 24) grid += `<path d="M0 ${y}h320" stroke="#fff" stroke-opacity=".06"/>`;
+    s = bg(`hsl(${h},28%,18%)`, `hsl(${h2},30%,9%)`) + grid
+      + `<path d="M24 ${Math.round(140 + r() * 20)}C90 150 110 ${Math.round(30 + r() * 40)} 170 50s90 ${Math.round(40 + r() * 60)} 130 ${Math.round(20 + r() * 40)}" fill="none" stroke="hsl(${comp},85%,70%)" stroke-width="4" stroke-linecap="round"/>`
+      + `<circle cx="170" cy="50" r="6" fill="#fff"/><rect x="22" y="22" width="96" height="20" rx="4" fill="#fff" opacity=".9"/>`;
+  } else {
+    s = bg(`hsl(${h},36%,60%)`, `hsl(${h2},38%,38%)`)
+      + `<ellipse cx="170" cy="92" rx="76" ry="70" fill="#f4f1ea"/><circle cx="170" cy="92" r="50" fill="hsl(${hue(h + 20)},55%,52%)"/>`
+      + `<circle cx="152" cy="80" r="12" fill="hsl(${comp},55%,58%)"/><circle cx="186" cy="104" r="10" fill="hsl(95,40%,45%)"/><circle cx="182" cy="74" r="7" fill="#fff" opacity=".8"/>`
+      + `<rect x="262" y="30" width="10" height="120" rx="5" fill="hsl(210,8%,82%)"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">${s}<rect width="320" height="180" fill="url(#l)"/></svg>`;
+  return `url('data:image/svg+xml;utf8,${encodeURIComponent(svg)}') center / cover`;
+}
+function deck(r) { const d = TITLES.slice(); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } let k = 0; return () => d[k++ % d.length]; }
+const AGES = ['2 hours ago', '5 hours ago', '9 hours ago', '1 day ago', '1 day ago', '2 days ago', '3 days ago', '4 days ago', '6 days ago', '1 week ago', '2 weeks ago', '3 weeks ago'];
+function makeVideo(ch, r, nextTitle, age) {
+  const t = nextTitle();
+  const mins = 3 + Math.floor(r() * 38), secs = Math.floor(r() * 60);
+  const dur = r() < .12 ? `1:${String(2 + Math.floor(r() * 50)).padStart(2, '0')}:${String(secs).padStart(2, '0')}` : `${mins}:${String(secs).padStart(2, '0')}`;
+  const v = r(); const views = v < .3 ? `${(1 + r() * 9).toFixed(1)}K` : v < .8 ? `${Math.floor(10 + r() * 890)}K` : `${(1 + r() * 3).toFixed(1)}M`;
+  return { ch, title: t, dur, views, age: age || AGES[Math.floor(r() * AGES.length)], thumb: thumbCSS(hash(t + ch.name) ^ Math.floor(r() * 1e6)) };
+}
+
+// A store feed: [[channel, videos], ...], plus single-video channels to fill 48.
+function storeFeed(spec, ones, seed, loopFirst) {
+  const r = rng(seed), nextTitle = deck(rng(seed + 1));
+  const channels = spec.map(([n, count]) => ({ ...CH[n], count })).concat(ones.map(n => ({ ...CH[n], count: 1 })));
+  const stat = loopStat(channels.map(c => c.count));
+  channels.sort((a, b) => b.count - a.count);
+  channels.forEach((c, i) => { c.loop = !stat.varied && i < stat.loopCount; });
+  let pool = [];
+  channels.forEach(ch => { for (let k = 0; k < ch.count; k++) pool.push(ch); });
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  if (loopFirst) {
+    // A loop feed looks like one: loop channels fill two of every three top slots.
+    const loops = pool.filter(c => c.loop), rest = pool.filter(c => !c.loop), out = [];
+    for (let i = 0; i < 18; i++) out.push((i % 3 !== 2 ? loops : rest).shift());
+    pool = out.concat(loops, rest).filter(Boolean);
+  }
+  // No channel twice in a row near the top.
+  for (let i = 1; i < 24; i++) if (pool[i].name === pool[i - 1].name) { const j = pool.findIndex((c, k) => k > i + 1 && c.name !== pool[i].name && c.name !== pool[i - 1].name); if (j > 0) [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const videos = pool.map(ch => makeVideo(ch, r, nextTitle));
+  return { channels, stat, videos };
+}
+const FEEDS = {
+  loop: storeFeed([['Lumen Lab', 9], ['Atlas Orion', 8], ['Kilnworks', 6], ['Polar Notes', 5], ['Second Breakfast', 3], ['Folded Maps', 2], ['Basalt Audio', 2]],
+    ['Tidewater Tales', 'Copper & Clay', 'Marrow Sound', 'Bright Lathe', 'Foxglove Garden', 'Velvet Analog', 'Sundial Science', 'Juniper Bakes', 'Nightjar Cinema', 'Granite Peak Hikes', 'Echo Valley Folk', 'Orchard Tech', 'Fieldfare Birding'], 41, true),
+  varied: storeFeed([['Field Notes Daily', 4], ['Copper & Clay', 3], ['Slow Cartography', 3], ['Bright Lathe', 2], ['Juniper Bakes', 2], ['Tin Can Radio', 2], ['Sundial Science', 2]],
+    NAMES.filter(n => !['Field Notes Daily', 'Copper & Clay', 'Slow Cartography', 'Bright Lathe', 'Juniper Bakes', 'Tin Can Radio', 'Sundial Science'].includes(n)).slice(0, 30), 17, false),
+};
+// The mini player's video, and the Shorts in shot 1's "Before" half.
+const PLAYING = makeVideo(CH['Pixel Foundry'], rng(23), () => 'Tuning a 1990s drum machine for modern sets');
+const SHORTS = (() => {
+  const r = rng(57);
+  const t = ['One-minute knife sharpening', 'This bridge sings in the wind', 'Tiny desk, big sound', 'Folding a map the right way', 'Sourdough scoring in 30 seconds', 'The loudest owl in the forest', 'Rust in one minute', 'Capacitor swap speedrun'];
+  const v = ['1.2M views', '864K views', '2.4M views', '311K views', '5.1M views', '97K views', '1.8M views', '640K views'];
+  return t.map((title, i) => ({ title, views: v[i], thumb: thumbCSS(hash(title) ^ Math.floor(r() * 1e6)) }));
+})();
+
+// ── Icons ──
+const I = {
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>',
+  subs: '<rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M6 5h12M8.5 2h7"/>',
+  short: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10 18h4"/>',
+  you: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.2-6 7.5-6s6.3 2 7.5 6"/>',
+  hist: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4.5l3 2"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+  lock: '<rect x="6" y="10.5" width="12" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+};
+const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const markSVG = (cls = 'mk', style = '') => `<svg class="${cls}" viewBox="0 0 32 32" aria-hidden="true"${style ? ` style="${style}"` : ''}><use href="#mark"/></svg>`;
+const wordSVG = (cls = 'wm', style = '') => `<svg class="${cls}" viewBox="0 -2 27 12" role="img" aria-label="BYTE"${style ? ` style="${style}"` : ''}><use href="#wordmark"/></svg>`;
+const CH14 = '<svg class="cv" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 5.25 7 8.75l3.5-3.5"/></svg>';
+const PP_ICONS = {
+  pause: '<svg class="pp-ico" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="2" height="10"/><rect x="11" y="3" width="2" height="10"/></svg>',
+  compare: '<svg class="pp-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M9 3H11V4H12V5H13V7H14V9H13V11H12V12H11V13H9Z"/></g><path d="M7 2H9V3H11V4H12V5H13V7H14V9H13V11H12V12H11V13H9V14H7V13H5V12H4V11H3V9H2V7H3V5H4V4H5V3H7Z"/></svg>',
+  ext: '<svg class="pp-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 4H2V14H12V10"/><path d="M9 2H14V7"/><path d="M13 2V3H12V4H11V5H10V6H9V7H8V8"/></svg>',
+};
+
+// ── The YouTube copy ──
+function mastHTML() {
+  return `<div class="yt-mast">
+    <div class="l"><span class="yt-ibtn">${icon('menu')}</span><span class="yt-logo"></span></div>
+    <div class="yt-search"><div class="box"><span class="in">Search</span><span class="go">${icon('search')}</span></div><span class="yt-ibtn mic">${icon('mic')}</span></div>
+    <div class="r"><span class="yt-create">${icon('plus')}Create</span><span class="yt-ibtn">${icon('bell')}</span><span class="yt-me"></span></div>
+  </div>`;
+}
+// No Shorts entry: BYTE hides it. The "Before" half has it.
+function guideHTML(page, shorts) {
+  const subs = ['Lumen Lab', 'Atlas Orion', 'Harbor Lights Music', 'Weekend Machinist', 'Sable Synth', 'Moss & Stone'].map(n => CH[n]);
+  return `<nav class="yt-guide">
+    <div class="g-item${page === 'home' ? ' on' : ''}">${icon('home')}Home</div>
+    <div class="g-item${page === 'subs' ? ' on' : ''}">${icon('subs')}Subscriptions</div>
+    <div class="g-sep"></div><div class="g-h">You</div><div class="g-item">${icon('hist')}History</div>
+    <div class="g-sep"></div><div class="g-h">Subscriptions</div>
+    ${subs.map(c => `<div class="g-item"><img src="${c.photo}" alt="">${esc(c.name)}</div>`).join('')}
+  </nav>
+  <nav class="yt-mini">
+    <div class="m-item${page === 'home' ? ' on' : ''}">${icon('home')}Home</div>${shorts ? `<div class="m-item">${icon('short')}Shorts</div>` : ''}
+    <div class="m-item${page === 'subs' ? ' on' : ''}">${icon('subs')}Subscriptions</div>
+    <div class="m-item">${icon('you')}You</div>
+  </nav>`;
+}
+function cardHTML(v) {
+  return `<div class="vc"><span class="vc-thumb" style="background:${v.thumb}"><span class="vc-dur">${v.dur}</span></span>
+    <div class="vc-meta"><img class="vc-av" src="${v.ch.photo}" alt=""><div class="vc-txt"><span class="vc-title">${esc(v.title)}</span><div class="vc-sub">${esc(v.ch.name)}</div><div class="vc-sub">${v.views} views · ${v.age}</div></div></div></div>`;
+}
+const CHIPS = ['All', 'Music', 'Podcasts', 'Woodworking', 'Live', 'Cooking', 'Astronomy', 'Synthesizers', 'Gaming', 'Recently uploaded', 'Watched', 'New to you'];
+
+// ── The channel bar, as built (core.js calloutParts / calloutHTML) ──
+const split = f => ({ reps: f.channels.filter(c => c.count >= 2), ones: f.channels.filter(c => c.count < 2) });
+function calloutHTML(f) {
+  const { reps } = split(f), s = f.stat;
+  const nm = (c, lp) => `<strong class="nm${lp ? ' lp' : ''}">${esc(c.name)}</strong>`;
+  if (!reps.length) return 'One video per channel';
+  if (s.varied) return `Most from<span class="gap"></span>${nm(reps[0])}`;
+  const loops = reps.slice(0, s.loopCount);
+  const fits = loops.length >= 2 && loops[0].name.length + loops[1].name.length <= CALLOUT_NAME_BUDGET;
+  const named = loops.slice(0, fits ? 2 : 1), others = loops.slice(named.length);
+  const g = '<span class="gap"></span>';
+  let names = nm(named[0], true);
+  if (loops.length >= 2 && !fits) names += `${g}<span class="more">+${others.length}</span>`;
+  else if (named[1] && others.length) names += `,${g}${nm(named[1], true)}${g}and${g}<span class="more">${others.length} more</span>`;
+  else if (named[1]) names += `${g}and${g}${nm(named[1], true)}`;
+  return `${names}${g}${loops.length === 1 ? 'fills' : 'fill'}${g}${shareWords(s.share)}${g}your feed`;
+}
+function stripHTML(f) {
+  const { reps, ones } = split(f);
+  let g = 0;
+  const segs = reps.map(c => `<span class="seg-s ${c.loop ? 'c-loop' : (g++ % 2 ? 'c-g2' : 'c-g1')}" style="flex-grow:${c.count}"></span>`).join('');
+  return `<span class="strip">${segs}${ones.length ? `<span class="seg-s c-else" style="flex-grow:${ones.length}"></span>` : ''}</span>`;
+}
+function barHTML(f, open) {
+  const s = f.stat, { reps, ones } = split(f);
+  const rows = Math.ceil(reps.length / 4), rows3 = Math.ceil(reps.length / 3);
+  const rank = `<div class="rank" style="--rows:${rows};--rows3:${rows3}">${reps.map((c, i) =>
+    `<span class="rk${c.loop ? ' is-loop' : ''}"><span class="rk-n">${i + 1}</span><span class="av${c.loop ? ' is-loop' : ''}"><img class="av-img" src="${c.photo}" alt=""></span><span class="rk-name">${esc(c.name)}</span><span class="rk-c">${c.count}</span></span>`).join('')}</div>`;
+  const panel = open ? `<div class="bb-panel-in">${rank}<div class="ones"><span class="ones-t"><strong>+${ones.length}</strong> channels with one video each</span><span class="chv">${CH14}</span></div></div>` : '';
+  return `<div class="bb${open ? ' open' : ''}"><div class="bb-row"><span class="bb-sum"><strong>${s.channels}</strong> channels · ${plural(s.total, 'video')}</span>${stripHTML(f)}<span class="co">${calloutHTML(f)}</span><span class="chv">${CH14}</span></div>${panel}</div>`;
+}
+
+function miniPlayerHTML() {
+  const v = PLAYING;
+  const ctl = '<svg viewBox="0 0 24 24"><path d="M7 6h2.2v12H7zM14.8 6H17v12h-2.2z"/></svg><svg viewBox="0 0 24 24"><path d="M6 6.5v11l8.5-5.5zM16 6.5h2.2v11H16z"/></svg>';
+  return `<div class="yt-mp"><div class="mp-vid" style="background:${v.thumb}">
+      <span class="mp-ic" style="left:6px;top:6px">${icon('expand', '')}</span><span class="mp-ic" style="right:6px;top:6px">${icon('x', '')}</span>
+      <div class="mp-prog"><i style="width:38%"></i></div></div>
+    <div class="mp-info"><div class="mp-txt"><div class="mp-t">${esc(v.title)}</div><div class="mp-c">${esc(v.ch.name)}</div></div><div class="mp-ctl">${ctl}</div></div></div>`;
+}
+
+// o: { feed, per, open, mini, from, before, w, h }. Every shot is on Home.
+function ytHTML(o) {
+  const f = FEEDS[o.feed || 'varied'], from = o.from || 0;
+  const shelf = `<section class="sh-shelf"><div class="sh-h">Shorts</div><div class="sh-row">${SHORTS.slice(0, 6).map(v =>
+    `<div class="sc"><span class="sc-thumb" style="background:${v.thumb}"></span><div class="sc-t">${esc(v.title)}</div><div class="sc-v">${v.views}</div></div>`).join('')}</div></section>`;
+  const main = `<div class="yt-chips">${CHIPS.map((c, i) => `<span class="chip${i ? '' : ' on'}">${c}</span>`).join('')}</div>
+    ${o.before ? shelf : barHTML(f, o.open)}<div class="yt-grid">${f.videos.slice(from, from + o.per * 3).map(cardHTML).join('')}</div>`;
+  return `<div class="yt${o.per >= 6 ? ' per6' : ''}" style="width:${o.w}px;height:${o.h}px;--per-row:${o.per}">${mastHTML()}<div class="yt-body">${guideHTML('home', o.before)}<main class="yt-main">${main}</main></div>${o.mini ? miniPlayerHTML() : ''}</div>`;
+}
+// Shot 1 before–after: YouTube on the left half, the same page with BYTE on the right.
+let SHOT1 = 'split';
+const isSplit = shot => shot === SHOTS[0] && SHOT1 === 'split';
+const popupFor = shot => isSplit(shot) ? null : shot.popup;
+function pageHTML(shot, w, h) {
+  if (!isSplit(shot)) return ytHTML({ ...shot.page, w, h });
+  return `<div class="split" style="width:${w}px;height:${h}px"><div class="half a">${ytHTML({ ...shot.page, w, h, before: true })}</div><div class="half b">${ytHTML({ ...shot.page, w, h })}</div><span class="split-line"></span></div>`;
+}
+// Labels sit on the canvas, not inside the (scaled) page, so they read at store size.
+const baHTML = (x, y) => `<div class="ba" style="left:${Math.round(x)}px;top:${Math.round(y)}px"><span class="ba-p l">Before</span><span class="ba-p r">${markSVG()}With BYTE</span></div>`;
+
+// ── The popup, as built ──
+let ACCENT = 'lime';
+function wireframeHTML(cols) {
+  const SAMPLE = [34, 27, 22, 12, 10, 8, 7, 6, 5];
+  const card = '<div class="wf-card"><div class="wf-thumb"></div><div class="wf-l1"></div><div class="wf-l2"></div></div>';
+  return `<div class="wf" style="--cols:${cols}"><div class="wf-top"><i class="lg"></i><i class="sr"></i></div>
+    <div class="wf-body"><div class="wf-side"><i></i><i></i><i></i><i></i></div>
+      <div class="wf-main"><div class="wf-chan">${SAMPLE.map((n, i) => `<b class="${i < 3 ? 'top' : ''}" style="height:${Math.round(n / 34 * 100)}%"></b>`).join('')}</div>
+        <div class="wf-grid">${card.repeat(3)}</div><div class="wf-grid">${card.repeat(cols)}</div></div></div></div>`;
+}
+// o: { feed, per, hover: null|'shorts'|'grid' }
+function popupHTML(o) {
+  const f = FEEDS[o.feed], s = f.stat;
+  let win;
+  if (o.hover) {
+    win = `<div class="pp-win pic">${wireframeHTML(o.per)}<p class="pp-cap">${esc(FEATURES.find(x => x.id === o.hover).caption)}</p></div>`;
+  } else {
+    const [hl, sub] = feedCopy(s);
+    const sorted = f.channels.map(c => c.count).sort((a, b) => b - a), shown = sorted.slice(0, MAX_BARS);
+    const bars = shown.map((n, i) => `<i class="${!s.varied && i < s.loopCount ? 'top' : ''}" style="height:${n / sorted[0] * 100}%"></i>`).join('')
+      + (sorted.length > shown.length ? `<span class="pp-more">+${sorted.length - shown.length} more</span>` : '');
+    win = `<div class="pp-win"><div><p class="pp-hl">${esc(hl)}</p><p class="pp-sub">${esc(sub)}</p></div>
+      <div class="pp-bars${shown.length > DENSE_BARS ? ' dense' : ''}">${bars}</div><span class="pp-compare">${PP_ICONS.compare}Hold to compare</span></div>`;
+  }
+  const sw = on => `<span class="tg-sw${on ? ' on' : ''}"><span class="track"></span></span>`;
+  const row = (id, label, ctl) => `<div class="pp-row${o.hover === id ? ' hov' : ''}"><span class="pp-label">${label}</span>${ctl}</div>`;
+  const step = `<span class="pp-step"><span class="${o.per <= 3 ? 'dis' : ''}">−</span><output>${o.per}</output><span>+</span></span>`;
+  const dots = Object.entries(PALETTES).map(([k, [c]]) => `<span class="${k === ACCENT ? 'on' : ''}" style="--dot:${c}"></span>`).join('');
+  return `<div class="pp">
+    <div class="pp-head"><span class="pp-brand">${markSVG()}${wordSVG()}</span><span class="pp-where">your home feed</span><span class="pp-pause">${PP_ICONS.pause}</span></div>
+    ${win}
+    <div>${row('shorts', 'Hide Shorts', sw(true))}${row('grid', 'Videos per row', step)}${row('promos', 'Hide promos', sw(true))}${row('thumbs', 'Hide thumbnails', sw(false))}${row('miniplayer', 'Keep playing', sw(true))}${row('channelBar', 'Channel bar', sw(true))}</div>
+    <div class="pp-prefs"><div class="pp-row"><span class="pp-label">Colour</span><span class="pp-dots">${dots}</span></div>
+      <div class="pp-row"><span class="pp-label">Theme</span><span class="pp-sel">System<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div></div>
+    <div class="pp-foot"><span><b>1,234</b> Shorts hidden</span><span class="sg">Suggest a feature${PP_ICONS.ext}</span></div>
+  </div>`;
+}
+
+// ── The five shots (draft copy) ──
+const SHOTS = [
+  { h: 'Shorts, gone.', s: 'The Shorts shelf and the Shorts tab disappear. A real off-switch.', page: { page: 'home', feed: 'varied', per: 4 }, popup: { feed: 'varied', per: 4, hover: 'shorts' } },
+  { h: 'See the loop.', s: 'The channel bar shows which channels fill your feed.', page: { page: 'home', feed: 'loop', per: 4, open: true } },
+  { h: 'What your feed is made of.', s: 'Open BYTE to see which channels take up your Home feed.', page: { page: 'home', feed: 'loop', per: 4 }, popup: { feed: 'loop', per: 4 } },
+  { h: 'More videos per row.', s: 'Pick how many fit, from a few to a lot.', page: { page: 'home', feed: 'varied', per: 6 }, popup: { feed: 'varied', per: 6, hover: 'grid' } },
+  { h: 'No promos. Keeps playing.', s: 'Banners go away, and your video keeps going while you browse.', page: { page: 'home', feed: 'varied', per: 4, from: 12, mini: true } },
+];
+
+function windowHTML(w, h, shot, popupOpen) {
+  return `<div class="win-bar"><span class="win-dots"><i></i><i></i><i></i></span>
+      <span class="win-url">${icon('lock', '')}<span>youtube.com</span></span>
+      <span class="win-ext${popupOpen ? ' on' : ''}">${markSVG('')}</span></div>
+    ${pageHTML(shot, w, h - 44)}`;
+}
+
+function style1(shot) {
+  const L = 80, T = 180, W = 1120, H = 800 - T;
+  const p = popupFor(shot);
+  const pop = p ? `<div class="abs" style="left:${L + W - 280}px;top:${T + 48}px">${popupHTML(p)}</div>` : '';
+  return `<div class="abs" style="left:${L}px;top:52px;width:780px"><p class="cap-h">${esc(shot.h)}</p><p class="cap-s">${esc(shot.s)}</p></div>
+    <div class="win" style="left:${L}px;top:${T}px;width:${W}px;height:${H}px">${windowHTML(W, H, shot, !!p)}</div>${pop}${isSplit(shot) ? baHTML(L + W / 2, T + 44 + 64) : ''}`;
+}
+function style2(shot) {
+  const p = popupFor(shot);
+  const pop = p ? `<div class="abs" style="right:14px;top:6px;z-index:10">${popupHTML(p)}</div>` : '';
+  return `${pageHTML(shot, 1280, 800)}${pop}${isSplit(shot) ? baHTML(640, 64) : ''}
+    <div class="chipcap">${markSVG()}<div><p class="cap-h">${esc(shot.h)}</p><p class="cap-s">${esc(shot.s)}</p></div></div>`;
+}
+function style3(shot) {
+  const S = .6, LX = 1280 - 1474 * S - 26, LY = 156;
+  const p = popupFor(shot);
+  const pop = p ? `<div class="pop-float" style="left:${1280 - 320 * .8 - 40}px;top:92px;transform:scale(.8)">${popupHTML(p)}</div>` : '';
+  const ba = isSplit(shot) ? baHTML(LX + (105 + 30 + 602) * S, LY - 70) : '';
+  return `<div class="abs" style="left:72px;top:0;bottom:0;width:340px;display:flex;flex-direction:column;justify-content:center"><p class="cap-h">${esc(shot.h)}</p><p class="cap-s">${esc(shot.s)}</p></div>
+    <div class="lap" style="left:${LX}px;top:${LY}px;transform:scale(${S})"><div class="lap-shadow"></div><div class="lap-base"></div><div class="lap-hinge"></div>
+      <div class="lap-lid"><span class="lap-cam"></span><div class="lap-screen"><div class="win" style="left:0;top:0;width:1204px;height:753px;border-radius:0;box-shadow:none">${windowHTML(1204, 753, shot, !!p)}</div></div></div></div>${pop}${ba}`;
+}
+const STYLES = { 1: style1, 2: style2, 3: style3 };
+const shotHTML = (st, i) => `<div class="cv shot art st${st}" data-canvas="shot" inert>${STYLES[st](SHOTS[i])}</div>`;
+
+// ── Fit: scale a fixed canvas to its host's width (or a fixed scale), never stretch ──
+const qs = (s, el = document) => el.querySelector(s), qsa = (s, el = document) => [...el.querySelectorAll(s)];
+function fitOne(host) {
+  const cv = host.firstElementChild;
+  if (!cv) return;
+  const w = +host.dataset.w, fixed = host.dataset.scale;
+  const s = fixed ? +fixed : Math.min(1, host.clientWidth / w);
+  cv.style.transform = `scale(${s})`;
+  const capEl = host.dataset.cap && document.getElementById(host.dataset.cap);
+  if (capEl) capEl.textContent = fixed && +fixed === .5 && w === 1280 ? '640 × 400, about the size the store gallery shows' : `shown at ${Math.round(s * 100)}%`;
+}
+const ro = new ResizeObserver(es => es.forEach(e => fitOne(e.target)));
+const fitHost = (w, h, inner, extra = '') => `<div class="fit" data-w="${w}" data-h="${h}" ${extra}>${inner}</div>`;
+function observe(root) { qsa('.fit', root).forEach(h => { ro.observe(h); fitOne(h); }); }
+
+// ── Section A ──
+const gal = { 1: 0, 2: 0, 3: 0 }, store = { 1: false, 2: false, 3: false };
+function renderGallery(st) {
+  const el = qs(`[data-gal="${st}"]`);
+  const i = gal[st];
+  el.innerHTML = `<div class="gal-main${store[st] ? ' store' : ''}">${fitHost(1280, 800, shotHTML(st, i), `data-cap="cap-${st}"${store[st] ? ' data-scale=".5"' : ''} data-main`)}
+      <p class="gal-cap"><b>Shot ${i + 1} of 5</b><span>1280 × 800</span><span id="cap-${st}"></span></p></div>
+    <div class="gal-thumbs" role="group" aria-label="Style ${st} shots">${SHOTS.map((s, k) =>
+      `<button type="button" class="thumb" data-act="pick" data-style="${st}" data-i="${k}" aria-pressed="${k === i}" aria-label="Shot ${k + 1}: ${esc(s.h)}"><span class="no">${k + 1}</span>${fitHost(1280, 800, shotHTML(st, k))}</button>`).join('')}</div>`;
+  observe(el);
+}
+function pick(st, i) {
+  gal[st] = i;
+  const main = qs(`[data-gal="${st}"] [data-main]`);
+  main.innerHTML = shotHTML(st, i);
+  fitOne(main);
+  qs(`[data-gal="${st}"] .gal-cap b`).textContent = `Shot ${i + 1} of 5`;
+  qsa(`[data-gal="${st}"] .thumb`).forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
+}
+function setStore(st, on) {
+  store[st] = on;
+  const host = qs(`[data-gal="${st}"] [data-main]`);
+  host.parentElement.classList.toggle('store', on);
+  if (on) host.dataset.scale = '.5'; else delete host.dataset.scale;
+  fitOne(host);
+}
+
+// ── Section B: tiles ──
+// Mark and wordmark sized on whole pixels per unit, so the pixel art stays crisp.
+const lockup = (mark, unit, gap) => `<span class="lock" style="gap:${gap}px">${markSVG('mk', `width:${mark}px;height:${mark}px`)}${wordSVG('wm', `width:${27 * unit}px;height:${12 * unit}px`)}</span>`;
+const TAG = 'Hide Shorts for YouTube';
+function cropHTML(scale, x, y) {
+  return `<div class="crop" style="left:${x}px;top:${y}px;transform:scale(${scale})">${ytHTML({ ...SHOTS[1].page, w: 1280, h: 800 })}</div>`;
+}
+function tileHTML(kind, big) {
+  if (!big) {
+    if (kind === 3) {
+      return `<div class="cv tile t-crop" data-canvas="tile" inert>${cropHTML(.62, -72 * .62 + 4, -56 * .62 - 4)}<div class="scrim-b"></div>
+        <div class="abs" style="left:28px;bottom:24px">${lockup(32, 4, 10)}<p class="tag" style="font-size:24px;line-height:30px;margin-top:10px">${TAG}</p></div></div>`;
+    }
+    return `<div class="cv tile ${kind === 1 ? 't-ink' : 't-acc'}" data-canvas="tile" inert>
+      <div class="abs" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px">${lockup(64, 7, 14)}<p class="tag" style="font-size:26px;line-height:32px">${TAG}</p></div></div>`;
+  }
+  if (kind === 3) {
+    return `<div class="cv marq t-crop" data-canvas="marq" inert>${cropHTML(1, 300, -56)}<div class="scrim-l"></div>
+      <div class="abs" style="left:88px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center">${lockup(64, 7, 14)}<p class="tag" style="font-size:40px;line-height:48px;margin-top:26px">${TAG}</p><p class="tag-s" style="font-size:22px;line-height:30px;margin-top:8px;max-width:330px">See which channels fill your feed.</p></div></div>`;
+  }
+  return `<div class="cv marq ${kind === 1 ? 't-ink' : 't-acc'}" data-canvas="marq" inert>
+    <div class="abs" style="left:110px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center">${lockup(96, 10, 22)}<p class="tag" style="font-size:44px;line-height:52px;margin-top:34px">${TAG}</p><p class="tag-s" style="font-size:24px;line-height:32px;margin-top:8px">And see which channels fill your feed.</p></div>
+    <div class="abs" style="right:150px;top:64px" data-yt-force>${popupHTML({ feed: 'loop', per: 4 })}</div></div>`;
+}
+function renderTiles() {
+  [1, 2, 3].forEach(k => {
+    qs(`[data-tile="${k}"]`).innerHTML = `<div class="tiles">
+        <div><span class="tcap"><b>440 × 280</b> · 1×</span>${fitHost(440, 280, tileHTML(k, false), 'data-scale="1" style="width:440px;aspect-ratio:440/280"')}</div>
+        <div><span class="tcap"><b>440 × 280</b> · 2×, as on a sharp screen</span>${fitHost(440, 280, tileHTML(k, false), 'data-scale="2" style="width:880px;aspect-ratio:440/280"')}</div></div>
+      <div class="mq"><span class="tcap"><b>Marquee 1400 × 560</b> · <span id="mq-${k}"></span></span>${fitHost(1400, 560, tileHTML(k, true), `data-cap="mq-${k}"`)}</div>`;
+    observe(qs(`[data-tile="${k}"]`));
+  });
+}
+
+function renderCopyList() {
+  qs('[data-copylist]').innerHTML = SHOTS.map((s, i) => `<li><span class="n">Shot ${i + 1}${i === 0 ? '<span class="draft">Draft copy</span>' : ''}</span><b>${esc(s.h)}</b>${esc(s.s)}</li>`).join('');
+}
+
+// ── State ──
+const state = { yt: 'dark' };
+try { if (matchMedia('(prefers-color-scheme: light)').matches) state.yt = 'light'; } catch (e) {}
+const params = new URLSearchParams(location.search);
+if (params.get('theme') === 'light' || params.get('theme') === 'dark') state.yt = params.get('theme');
+if (PALETTES[params.get('accent')]) ACCENT = params.get('accent');
+if (params.get('shot1') === 'plain') SHOT1 = 'plain';
+function applyShot1() { qsa('[data-act="s1mode"]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === SHOT1)); }
+['1', '2', '3'].forEach(st => { const v = params.get(`shot${st}`); if (v >= 1 && v <= 5) gal[st] = v - 1; if (params.get('store') === st || params.get('store') === 'all') store[st] = true; });
+
+function applyTheme() {
+  document.documentElement.dataset.yt = state.yt;
+  qsa('[data-act="theme"]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === state.yt));
+}
+function applyAccent() {
+  const [a, on] = PALETTES[ACCENT];
+  document.documentElement.style.setProperty('--byte-accent', a);
+  document.documentElement.style.setProperty('--on-accent', on);
+  qsa('[data-act="accent"]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === ACCENT));
+  qsa('.pp-dots').forEach(d => [...d.children].forEach((s, i) => s.classList.toggle('on', Object.keys(PALETTES)[i] === ACCENT)));
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.matches('input')) return;
+  const act = b.dataset.act;
+  if (act === 'theme') { state.yt = b.dataset.v; applyTheme(); }
+  else if (act === 'accent') { ACCENT = b.dataset.v; applyAccent(); }
+  else if (act === 'pick') pick(+b.dataset.style, +b.dataset.i);
+  else if (act === 's1mode') { SHOT1 = b.dataset.v; applyShot1(); [1, 2, 3].forEach(renderGallery); applyAccent(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.act === 'store') setStore(+t.dataset.style, t.checked);
+});
+
+applyTheme();
+applyShot1();
+renderCopyList();
+[1, 2, 3].forEach(renderGallery);
+renderTiles();
+applyAccent();
+qsa('input[data-act="store"]').forEach(i => { i.checked = store[i.dataset.style]; });
+})();
+</script>
+</body>
+</html>

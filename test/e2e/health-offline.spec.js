@@ -175,7 +175,7 @@ test('Report links to a prefilled issue with no page data, and sends no referrer
   const u = new URL(href);
   expect(`${u.origin}${u.pathname}`).toBe('https://github.com/souvikmishra/byte/issues/new');
   const body = u.searchParams.get('body');
-  for (const part of ['(channelBar)', 'grid-found', 'Page: subscriptions', '1.3.0', 'Browser: Chrome']) expect(body).toContain(part);
+  for (const part of ['(channelBar)', 'grid-found', 'Page: subscriptions', '1.0.0', 'Browser: Chrome']) expect(body).toContain(part);
   expect(decodeURIComponent(href)).not.toMatch(/youtube\.com|northbound|Most relevant|Picked video|@/);
   expect(errors).toEqual([]);
 });

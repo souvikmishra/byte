@@ -163,21 +163,21 @@ test('browserFamily: from the user agent, coarse', () => {
 });
 
 test('reportURL: a prefilled GitHub issue with only feature, check, page kind, version and browser', () => {
-  const url = Core.reportURL({ feature: 'channelBar', check: 'grid-found', page: 'home', version: '1.3.0', browser: 'Chrome' });
+  const url = Core.reportURL({ feature: 'channelBar', check: 'grid-found', page: 'home', version: '1.0.0', browser: 'Chrome' });
   const u = new URL(url);
   assert.equal(`${u.origin}${u.pathname}`, 'https://github.com/souvikmishra/byte/issues/new');
   assert.deepEqual([...u.searchParams.keys()], ['title', 'body']);
   const title = u.searchParams.get('title');
   const body = u.searchParams.get('body');
   assert.match(title, /Channel bar/);
-  for (const part of ['Channel bar (channelBar)', 'grid-found', 'Page: home', '1.3.0', 'Chrome']) {
+  for (const part of ['Channel bar (channelBar)', 'grid-found', 'Page: home', '1.0.0', 'Chrome']) {
     assert.ok(body.includes(part), `body has ${part}`);
   }
 });
 
 test('reportURL: nothing personal gets in, whatever the caller passes', () => {
   const url = Core.reportURL({
-    feature: 'channelBar', check: 'grid-found', page: 'home', version: '1.3.0', browser: 'Chrome',
+    feature: 'channelBar', check: 'grid-found', page: 'home', version: '1.0.0', browser: 'Chrome',
     url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', channel: '/@SomeCreator', title: 'My secret video',
   });
   const text = decodeURIComponent(url);
@@ -185,7 +185,7 @@ test('reportURL: nothing personal gets in, whatever the caller passes', () => {
   assert.doesNotMatch(text, /dQw4w9WgXcQ|SomeCreator|secret|@/);
   // Unknown or odd values become "unknown" instead of passing through.
   const odd = decodeURIComponent(Core.reportURL({
-    feature: 'channelBar', check: 'https://www.youtube.com/@me', page: '/watch?v=abc', version: '1.3.0 <b>', browser: 'Chrome/@me',
+    feature: 'channelBar', check: 'https://www.youtube.com/@me', page: '/watch?v=abc', version: '1.0.0 <b>', browser: 'Chrome/@me',
   }));
   assert.doesNotMatch(odd, /youtube\.com|@me|watch|abc|<b>/);
   assert.match(odd, /unknown/);

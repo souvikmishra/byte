@@ -1,4 +1,4 @@
-# Store listing: BYTE 1.3.0
+# Store listing: BYTE 1.0.0
 
 Copy-paste source for the Chrome Web Store and Firefox Add-ons forms. **Draft for the owner's review.** Store fields don't render Markdown: paste the text inside each block as is. Bullets use "•".
 

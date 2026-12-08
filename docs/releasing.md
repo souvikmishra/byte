@@ -4,15 +4,15 @@ How to ship a version to the Chrome Web Store and Firefox Add-ons (AMO). The sto
 
 ## Every release
 
-1. **Merge** the work to `main` through a PR (Greptile and CodeRabbit have reviewed the head commit; there is no CI yet, so the checks in step 3 are the gate). Merge or squash, never rebase-merge, because rebased commits lose their signatures.
-2. **Bump** `manifest.json` `version` (patch for fixes, minor for features). Each store rejects a version it has already seen.
+1. **Bump** `manifest.json` `version` (patch for fixes, minor for features) in a commit on the release branch. Each store rejects a version it has already seen.
+2. **Merge** the work, bump included, to `main` through a PR (Greptile and CodeRabbit have reviewed the head commit; there is no CI yet, so the checks in step 3 are the gate). Merge or squash, never rebase-merge, because rebased commits lose their signatures. Then `git checkout main && git pull`, and check `git status` is clean and `manifest.json` has the new version: steps 3–5 use this commit.
 3. **Check** on `main`:
    - `npm test`: all pass
    - `npm run lint`: 0 errors and the 3 known warnings listed in AGENTS.md
    - `npm run e2e` once (live YouTube; mind the rate limit)
    - the manual list in AGENTS.md ("Also by hand before a release")
 4. **Build**: `npm run build` writes `web-ext-artifacts/byte-<version>.zip`. The same zip goes to both stores. It should hold only `manifest.json`, `background.js`, `content.js`, `lib/`, `popup/`, `icons/` and `LICENSE`: check with `unzip -l`.
-5. **Tag**: `git tag -s v<version> -m "BYTE <version>" && git push origin v<version>`.
+5. **Tag** the merged commit that holds the bump (the one the zip was built from): `git tag -s v<version> -m "BYTE <version>" && git push origin v<version>`.
 6. **Upload**:
    - **Chrome**: [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → BYTE → Package → Upload new package. Update the store listing if features changed, then Submit for review. Leave "publish automatically after approval" on unless the release should wait for a launch day.
    - **Firefox**: [AMO Developer Hub](https://addons.mozilla.org/developers/) → BYTE → Upload New Version. Compatibility: **Firefox (desktop) only**, not Android. The source code question is **No**: nothing is minified or bundled. Add release notes in plain words.

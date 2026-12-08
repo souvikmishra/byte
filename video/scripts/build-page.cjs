@@ -63,7 +63,32 @@ out = {
   },
   copy: { feed: feedCopy(F.stat), stat: F.stat },
   mark24: MARK24,
-};`, ctx);
+};
+// Round 7 (storyboard v2): a watch page, a search and its results. The playing
+// video is the feed's own card (as the film's mini player); the results are
+// invented titles from the page's own channels and thumbnail maker.
+{
+  const vd = v => ({ title: v.title, ch: v.ch.name, photo: v.ch.photo, thumb: v.thumb, dur: v.dur, views: v.views, age: v.age });
+  const playing = videos.slice(0, 36).find(x => x.title === PLAYING.title);
+  const results = [
+    ['Juniper Bakes', 'Sourdough starter from scratch, day by day'],
+    ['Second Breakfast', 'Why my starter smelled like nail polish (and the fix)'],
+    ['Northbound Kitchen', 'A week of sourdough: what actually matters'],
+    ['Copper & Clay', 'Feeding a starter on a schedule that fits work'],
+  ].map(([n, t], i) => vd(makeVideo(CH[n], rng(301 + i), () => t)));
+  const shorts = ['Sourdough scoring in 30 seconds', 'Is my starter ready? The float test', 'Starter jar, day 7', 'One fold, three loaves', 'Rye or white for a starter?']
+    .map((title, i) => ({ title, views: ['5.1M views', '742K views', '1.3M views', '208K views', '96K views'][i], thumb: (SHORTS.find(s => s.title === title) || { thumb: thumbCSS(hash(title) ^ 7919) }).thumb }));
+  // Keep playing's hover picture: the page's wireframe plus the popup's corner player (popup/wireframe.js).
+  const mini = popupHTML({ feed: 'loop', per: 4, hover: 'miniplayer' }).replace('<div class="wf"', '<div class="wf has-mp"');
+  out.r7 = {
+    playing: vd(playing),
+    upNext: videos.slice(14, 30).filter(v => v !== playing).slice(0, 7).map(vd),
+    results, shorts,
+    popup: { idle: popupHTML({ feed: 'loop', per: 4 }), shorts: popupHTML({ feed: 'loop', per: 4, hover: 'shorts' }), miniplayer: mini },
+    compare: PP_ICONS.compare,
+    allOn: popupHTML({ feed: 'loop', per: 6 }),
+  };
+}`, ctx);
 
 const out = ctx.out;
 out.css = css;

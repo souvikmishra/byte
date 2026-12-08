@@ -38,7 +38,7 @@ const lastAt = <T extends { t: number }>(list: T[], now: number) => {
 const settle = (v: number) => (Math.abs(1 - v) < 0.003 ? 1 : v); // land on exactly 1 so pixel art is crisp
 
 // ─────────────────────────── Page state, as a function of time ───────────────────────────
-const perAt = (s: Script, now: number) => lastAt(s.per, now)?.per ?? 4;
+const perAt = (s: Script, now: number) => lastAt(s.per, now)?.per ?? s.per0 ?? 4;
 
 // The Shorts shelf (a full-width row inside the rich grid, so it only fades and lifts while the grid FLIPs).
 function shelfAt(s: Script, now: number) {
@@ -123,7 +123,7 @@ const YouTube: React.FC = () => {
   const shelf = shelfAt(s, now);
   // Videos-per-row FLIP: from the previous layout's rects to this one's, scaled by the width ratio (Core.flipDelta).
   const perEv = lastAt(s.per, now);
-  const prevPer = perEv ? (s.per[s.per.indexOf(perEv) - 1]?.per ?? 4) : per;
+  const prevPer = perEv ? (s.per[s.per.indexOf(perEv) - 1]?.per ?? s.per0 ?? 4) : per;
   const flipT = perEv ? prog(now, perEv.t, MS.flip) : 1;
   // Promo shelf: fades and lifts, then the rows below FLIP up.
   const pr = s.promoHide;
@@ -179,7 +179,7 @@ const YouTube: React.FC = () => {
               <Measurer onDone={done} />
               <div className={`bb${bp > 0 ? ' open' : ''}`}>
                 <style>{`.bb .bb-row .chev-i { transform: rotate(${180 * bp}deg) !important; }`}</style>
-                <div dangerouslySetInnerHTML={{ __html: P.barRow }} />
+                {s.bar !== false && <div dangerouslySetInnerHTML={{ __html: P.barRow }} />}
                 {bp > 0 && m && (
                   <div style={{ height: m.panelH * bp, overflow: 'hidden', opacity: panelOp, translate: `0px ${-4 * (1 - bp)}px`, scale: String(0.98 + 0.02 * bp) }}
                     dangerouslySetInnerHTML={{ __html: P.barPanel }} />
@@ -214,7 +214,7 @@ const YouTube: React.FC = () => {
   );
 };
 
-const Laptop: React.FC<{ popupOpen: boolean }> = ({ popupOpen }) => (
+const Laptop: React.FC<{ popupOpen: boolean; screen?: React.ReactNode }> = ({ popupOpen, screen }) => (
   <>
     <div className="lap-shadow" />
     <div className="lap-base" />
@@ -228,7 +228,7 @@ const Laptop: React.FC<{ popupOpen: boolean }> = ({ popupOpen }) => (
             <span className="win-url" dangerouslySetInnerHTML={{ __html: `${P.icons.lock}<span>youtube.com</span>` }} />
             <span className={`win-ext${popupOpen ? ' on' : ''}`} dangerouslySetInnerHTML={{ __html: P.mark24 }} />
           </div>
-          <YouTube />
+          {screen ?? <YouTube />}
         </div>
       </div>
     </div>
@@ -246,9 +246,10 @@ const tagPopup = (html: string, per: number) => {
     .replace(/<output>\d+<\/output>/, `<output>${per}</output>`);
 };
 const switchOn = (s: Script, key: string, now: number) => {
-  const fixed: Record<string, number> = { thumbs: 0, mini: 1, bar: 1 }; // Hide thumbnails off; Keep playing and Channel bar on (install defaults)
-  if (key in fixed) return fixed[key];
+  // Hide thumbnails off; Keep playing and Channel bar on (install defaults), unless the script says otherwise.
+  const fixed: Record<string, number> = { thumbs: 0, mini: 1, bar: 1, ...s.fixed };
   const evs = (s.switches as any)[key] as { t: number; on: boolean }[] | undefined;
+  if (!evs?.length) return fixed[key] ?? 0;
   let v = 0;
   for (const e of evs ?? []) if (e.t <= now) v = e.on ? prog(now, e.t, 0.15) : 1 - prog(now, e.t, 0.15); // --snap 150ms
   return v;
@@ -280,7 +281,7 @@ const Popup: React.FC = () => {
   const sameKind = !!prev && prev.key.startsWith('grid') && cur.key.startsWith('grid');
   const curOp = !prev ? 1 : sameKind ? interpolate(now, [cur.t, cur.t + 4 * fr], [0, 1], clamp) : interpolate(now, [cur.t + 3 * fr, cur.t + 7 * fr], [0, 1], clamp);
   const prevOp = !prev ? 0 : sameKind ? 1 : interpolate(now, [cur.t, cur.t + 3 * fr], [1, 0], clamp);
-  const html = (key: string) => tagPopup(P.popup[key] ?? P.popup.idle, per);
+  const html = (key: string) => tagPopup(s.popupFor?.(key) ?? P.popup[key] ?? P.popup.idle, per);
 
   // Row hover wash.
   const hv = lastAt(s.rowHover, now)!;
@@ -296,15 +297,16 @@ const Popup: React.FC = () => {
   }
   const clip = 'inset(50px 12px calc(100% - 218px) 12px round 12px)'; // pp-head 50px; pp-win 168px, 12px side margins
   const opacity = interpolate(now, [inT, inT + 0.23, outT, outT + 0.27], [0, 1, 1, 0], clamp);
+  const pop = s.pop ?? POP;
   const tx = now < outT
     ? interpolate(now, [inT, inT + 0.33], [36, 0], { ...clamp, easing: EASE })
     : interpolate(now, [outT, outT + 0.27], [0, 30], { ...clamp, easing: Easing.in(Easing.cubic) });
   return (
     <div style={{
-      position: 'absolute', left: POP.x, top: POP.y, width: 320, transformOrigin: '0 0', scale: String(POP.s), opacity, translate: `${tx}px 0px`,
+      position: 'absolute', left: pop.x, top: pop.y, width: 320, transformOrigin: '0 0', scale: String(pop.s), opacity, translate: `${tx}px 0px`,
       // The popup is taller than the frame at 2x: it fades out right under the Channel bar row,
       // so the rows below (Colour, Theme) never show half-dimmed.
-      WebkitMaskImage: 'linear-gradient(#000 0, #000 438px, transparent 449px)',
+      WebkitMaskImage: `linear-gradient(#000 0, #000 ${(s.popMask ?? 449) - 11}px, transparent ${s.popMask ?? 449}px)`,
     }}>
       <style>{css}</style>
       <div className="pp-base" dangerouslySetInnerHTML={{ __html: html('idle') }} />
@@ -415,6 +417,7 @@ const BASE_CSS = `${P.css}
 .win-ext svg { width: 16px; height: 16px; }
 .yt-grid { row-gap: 40px; }
 .per6 .yt-grid { row-gap: 24px; }
+.wf.has-mp::after { content: ''; position: absolute; right: 8px; bottom: 6px; width: 34%; height: 40%; border-radius: 5px; background: linear-gradient(#C6F135, #C6F135) 9px calc(100% - 7px) / 36% 2px no-repeat, #141416; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .sh-shelf.in-grid { grid-column: 1 / -1; padding: 4px 0 0; }
 .cap { position: absolute; display: flex; align-items: center; height: 84px; padding: 0 38px; border-radius: 42px; white-space: nowrap;
   background: #18181b; color: #f4f4f5; font: 650 44px/1 var(--sys); letter-spacing: -.015em;
@@ -435,7 +438,7 @@ const BASE_CSS = `${P.css}
 .promo-x { position: absolute; right: 16px; top: 12px; font: 400 22px/1 var(--yt-font); color: var(--yt-text2); }
 `;
 
-export const Stage: React.FC<{ script: Script }> = ({ script }) => {
+export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; children?: React.ReactNode }> = ({ script, screen, children }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const now = frame / fps;
@@ -446,12 +449,13 @@ export const Stage: React.FC<{ script: Script }> = ({ script }) => {
       <AbsoluteFill data-yt="dark" className="art" style={{ background: 'linear-gradient(160deg, #222226, #121214)', fontFamily: 'var(--sys)', WebkitFontSmoothing: 'antialiased' }}>
         <style>{BASE_CSS}</style>
         <div className="lap" style={{ left: 0, top: 0, translate: `${lap.x}px ${lap.y}px`, scale: String(lap.s) }}>
-          <Laptop popupOpen={popupOpen} />
+          <Laptop popupOpen={popupOpen} screen={screen} />
         </div>
         <Captions />
         <Popup />
         <Cursor />
         <EndCard />
+        {children}
         <Sfx />
       </AbsoluteFill>
     </ScriptCtx.Provider>

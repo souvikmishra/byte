@@ -44,6 +44,10 @@ Intermediate files go to `out/`, which is git-ignored. Where each output is uplo
 - BYTE's motion uses the durations and curve in `lib/core.js` `MOTION`, played at 2x length (`SLOW` in `script.ts`) so it reads on video.
 - The popup is shown at exactly 2x, so its 24px logo lands on a 48px grid. The end card logo is `logoSVG(96)`, on whole pixels.
 
+## Design review round 7
+
+`src/r7/` holds the storyboard v2 scenes (a watch page, the search, its results, the stopped player) and the `R7` composition: three caption treatments on the same moments. `node scripts/review7.cjs` renders its stills and clips into `out/r7/` and writes `design/reviews/2026-12-08-round-7-film-captions.html` with them embedded (`node scripts/review7.cjs page` rewrites the page only).
+
 ## Sounds
 
 `public/sfx/` holds four WAVs from [sensory-ui](https://github.com/shadcn-labs/sensory-ui)'s `soft` pack (MIT, see `public/sfx/LICENSE-sensory-ui.txt`). Each one is the pack's Web Audio synth, rendered offline at 48 kHz.

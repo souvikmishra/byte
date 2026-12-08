@@ -7,7 +7,8 @@
 // arrivals fade in for SHOW_MS 260; the channel bar unfolds in UNFOLD_MS 280.
 // All on cubic-bezier(.2,.8,.2,1). The film plays every one of them at SLOW x
 // length so it reads on video. Order, curve and keyframes are BYTE's.
-export const SLOW = 2;
+// Storyboard v2: 1.3x (the v1 film was rendered at 2x; its FILM timeline was tuned for that).
+export const SLOW = 1.3;
 export const MS = { hide: 0.2 * SLOW, flip: 0.3 * SLOW, show: 0.26 * SLOW, unfold: 0.28 * SLOW, fold: 0.2 * SLOW };
 // The page reacts to a popup click on the next storage event: a few frames here.
 export const REACT = 0.1;
@@ -26,7 +27,8 @@ export const L = {
 // Popup at exactly 2x, so its 24px logo lands on a 48px pixel grid.
 export const POP = { x: 1240, y: 72, s: 2 };
 
-export type WindowId = 'idle' | 'shorts' | 'grid' | 'promos';
+export type WindowId = 'idle' | 'shorts' | 'grid' | 'promos' | 'miniplayer';
+export type SwitchKey = 'shorts' | 'promos' | 'thumbs' | 'mini' | 'bar';
 export type Caption = { text: string; in: number; out: number; cx: number; bottom?: boolean };
 export type CursorKey = { t: number; x: number; y: number };
 export type Script = {
@@ -35,7 +37,7 @@ export type Script = {
   popup: [number, number][];                 // visible windows [in, out]
   window: { t: number; id: WindowId }[];      // the popup's top panel: stats, or the hovered feature's picture
   rowHover: { t: number; row: number }[];     // -1 = none
-  switches: Partial<Record<'shorts' | 'promos', { t: number; on: boolean }[]>>;
+  switches: Partial<Record<SwitchKey, { t: number; on: boolean }[]>>;
   shorts: { t: number; hidden: boolean }[];   // page transitions start (t = popup click + REACT)
   per: { t: number; per: number }[];          // videos per row changes (FLIP starts at t)
   promoHide: number | null;
@@ -47,6 +49,14 @@ export type Script = {
   captions: Caption[];
   sfx: { t: number; file: string; volume: number }[];
   endCard: number | null;
+  // Optional (round 7 reviews): switch states that don't change, the popup's
+  // placement and fade line, its markup per window, and the page's channel bar.
+  fixed?: Partial<Record<SwitchKey, number>>;
+  pop?: { x: number; y: number; s: number };
+  popMask?: number;                        // unscaled popup px where its bottom fade ends
+  popupFor?: (key: string) => string | undefined;
+  bar?: boolean;                           // the channel bar on the page (default on)
+  per0?: number;                           // videos per row before any change (default 4)
 };
 
 // The promo shelf sits after this many videos: two full rows at 6 per row, so it

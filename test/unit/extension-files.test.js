@@ -388,9 +388,12 @@ test('a page-load reset never lands after a failure the new page reported meanwh
   assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
 });
 
-// PRIVACY.md promises that nothing leaves the browser. Shipped code must not
+// PRIVACY.md promises that BYTE sends nothing anywhere. Shipped code must not
 // gain a network call or a remote script; the only links out are ones the
-// user clicks (the GitHub report link, opened in a new tab).
+// user clicks (the GitHub report links, opened in a new tab). The one request
+// BYTE can cause is an image load PRIVACY.md describes: the channel bar's
+// <img> for a channel photo, at an address taken from YouTube's own page
+// (card images or ytInitialData), which may not have loaded yet.
 test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
   const shipped = [
     'background.js', 'content.js', 'lib/core.js', 'lib/mark.js',

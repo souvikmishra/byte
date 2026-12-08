@@ -1,6 +1,6 @@
 # BYTE privacy policy
 
-_Last updated: 7 December 2026_
+_Last updated: 8 December 2026_
 
 **Short version: BYTE collects nothing. Everything it does stays in your browser.**
 
@@ -8,7 +8,7 @@ BYTE has no servers, no accounts, no analytics and no ads. It never sends anythi
 
 ## What BYTE reads
 
-BYTE runs only on youtube.com. To do its job it reads the YouTube page you have open: which items are Shorts or promos, how the video grid is laid out, and which channel each video on your Home or Subscriptions feed comes from (for the channel bar and the popup's feed summary). For the channel bar's pictures it reads the channel-photo addresses that are already in the YouTube page you're on (in the page's own feed data and its card images). It doesn't download anything extra or send anything anywhere, and it forgets the photos when you leave the page.
+BYTE runs only on youtube.com. To do its job it reads the YouTube page you have open: which items are Shorts or promos, how the video grid is laid out, and which channel each video on your Home or Subscriptions feed comes from (for the channel bar and the popup's feed summary). For the channel bar's pictures it reads the channel-photo addresses that are already in the YouTube page you're on (in the page's own feed data and its card images). If the bar shows a photo YouTube hasn't loaded yet (for a card further down the feed), your browser loads it from the address in YouTube's page (YouTube's own image servers), just as it would when you scroll to that card. BYTE sends nothing anywhere. It keeps those addresses only in the open YouTube page's memory (they stay while you move between YouTube pages in that tab) and never saves them: closing or reloading the tab clears them.
 
 ## What BYTE stores, and where
 
@@ -23,7 +23,7 @@ None of this is sent anywhere. Removing BYTE deletes all of it.
 
 ## Links you choose to open
 
-The popup's "Suggest a feature" and "Report a problem" links open a page on GitHub in a new tab. "Report a problem" pre-fills the issue with the BYTE feature, the check that failed, the kind of page (for example "home"), BYTE's version and your browser family (for example "Chrome"). It never includes addresses, video or channel names, or anything about you. Nothing is sent unless you choose to submit the issue on GitHub, under GitHub's own privacy policy.
+The popup's "Suggest a feature" and "Report a problem" links, and the "Report" link in BYTE's on-page notice, open a page on GitHub in a new tab. The report links pre-fill the issue with the BYTE feature, the check that failed, the kind of page (for example "home"), BYTE's version and your browser family (for example "Chrome"). They never include addresses, video or channel names, or anything about you. Those pre-filled fields are part of the link, so GitHub receives them when the link opens, under GitHub's own privacy policy. No issue is created unless you choose to submit it.
 
 ## Permissions
 

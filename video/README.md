@@ -1,0 +1,71 @@
+# BYTE launch film
+
+A [Remotion](https://www.remotion.dev) project that makes BYTE's 24-second launch film, its poster, and the README GIF. Dev-only: it has its own `package.json`, and `web-ext-config.cjs` keeps the whole folder out of the extension zip.
+
+## Setup
+
+```sh
+cd video
+npm install
+```
+
+## Preview
+
+```sh
+npm run studio
+```
+
+Opens Remotion Studio in the browser with two compositions: `ByteFilm` (the film) and `HideShortsLoop` (the GIF's source). Edits to `src/` reload live.
+
+## Render
+
+```sh
+npm run render          # everything below
+npm run render:film     # design/store/film/byte-launch-1080p.mp4
+npm run render:poster   # design/store/film/poster.png
+npm run render:gif      # design/store/readme-hide-shorts.gif
+```
+
+From the repo root, `npm run film` does the same as `npm run render`. Rendering takes about a minute on an M-series Mac.
+
+`scripts/render.cjs` uses only Remotion and the ffmpeg that comes with it (`npx remotion ffmpeg`):
+
+- **Film:** H.264 at CRF 18, yuv420p tagged BT.709, AAC 48 kHz. The audio is padded and both streams are cut at exactly 24.0 s.
+- **Poster:** the last frame (the end card), saved as RGB with no alpha, like the other store images.
+- **GIF:** `HideShortsLoop` scaled to 960 wide at 15 fps, with one `palettegen` palette for the whole loop. The script stops if the GIF is over 3 MB.
+
+Intermediate files go to `out/`, which is git-ignored. Where each output is uploaded is in `design/store/README.md`.
+
+## How it's built
+
+- `scripts/build-page.cjs` runs first, before `studio` and every render. It builds the YouTube page and the BYTE popup from the approved store-images review page, `design/reviews/2026-12-08-round-5-store-images.html`. It runs that page's own generator functions and CSS (the "loop" feed: 48 videos, 20 channels), and takes the logo from `lib/mark.js`. Its output is `src/gen/page.json`, which is git-ignored.
+- `src/script.ts` is the timeline: what happens when, in seconds, for the film (`FILM`) and the loop (`LOOP`). Change timings here.
+- `src/Stage.tsx` draws the laptop, the page, the popup, cursor, captions, end card and sounds from a script. It measures the real grid layouts at 4, 5 and 6 per row so the FLIP lands where the page would.
+- BYTE's motion uses the durations and curve in `lib/core.js` `MOTION`, played at 2x length (`SLOW` in `script.ts`) so it reads on video.
+- The popup is shown at exactly 2x, so its 24px logo lands on a 48px grid. The end card logo is `logoSVG(96)`, on whole pixels.
+
+## Sounds
+
+`public/sfx/` holds four WAVs from [sensory-ui](https://github.com/shadcn-labs/sensory-ui)'s `soft` pack (MIT, see `public/sfx/LICENSE-sensory-ui.txt`). Each one is the pack's Web Audio synth, rendered offline at 48 kHz.
+
+To remake them:
+
+```sh
+git clone https://github.com/shadcn-labs/sensory-ui /tmp/sensory-ui
+git -C /tmp/sensory-ui checkout d82a67d34d5ab6e86eabf1a196d4ed55e6f3eebb
+node scripts/render-sfx.mjs /tmp/sensory-ui
+```
+
+This needs the repo root's dev dependencies (`npm install` there, for Playwright's Chromium). A re-render sounds the same and has the same peaks, but isn't byte-identical: Chromium varies the inaudible tail from run to run. The film uses one sound per beat:
+
+| Beat | Sound | Volume |
+|---|---|---|
+| 2 | Hide Shorts toggle: `interaction.toggle` | 0.5 |
+| 3 | channel bar chevron: `overlay.open` | 0.3 |
+| 4 | each + click: `interaction.tap` (two taps) | 0.8 |
+| 5 | Hide promos toggle: `interaction.toggle` | 0.5 |
+| 6 | end card: `notification.success` | 0.22 |
+
+## Credits
+
+`remotion.config.ts`, `tsconfig.json` and `src/index.ts` come from Every's Remotion launch-video starter (MIT).

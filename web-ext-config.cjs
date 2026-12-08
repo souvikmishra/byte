@@ -13,6 +13,7 @@ module.exports = {
     'icons.yaml',
     'scripts',
     'test',
+    'video',
     'test-results',
     'playwright-report',
     'web-ext-artifacts',

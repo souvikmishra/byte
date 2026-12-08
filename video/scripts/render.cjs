@@ -1,0 +1,76 @@
+// Renders the launch film, its poster and the README GIF into design/store/.
+//
+//   node scripts/render.cjs all | film | poster | gif
+//
+// Uses only Remotion and the ffmpeg that ships with it (`npx remotion ffmpeg`),
+// so nothing else needs installing. Intermediate files go to out/ (git-ignored).
+'use strict';
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const VIDEO = path.join(__dirname, '..');
+const STORE = path.join(VIDEO, '..', 'design', 'store');
+const OUT = path.join(VIDEO, 'out');
+const FPS = 30;
+const FILM_SECONDS = 24;
+const LOOP_SECONDS = 7;
+const GIF = { width: 960, fps: 15, maxBytes: 3 * 1024 * 1024 };
+
+const run = (args, opts = {}) => execFileSync('npx', args, { cwd: VIDEO, stdio: opts.quiet ? 'pipe' : 'inherit', encoding: 'utf8' });
+const remotion = (...args) => run(['remotion', ...args, '--log=warn']);
+const ffmpeg = (...args) => run(['remotion', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', ...args]);
+const rel = f => path.relative(path.join(VIDEO, '..'), f);
+const size = f => `${(fs.statSync(f).size / 1024 / 1024).toFixed(2)} MB`;
+
+function film() {
+  const raw = path.join(OUT, 'film-raw.mp4');
+  const dest = path.join(STORE, 'film', 'byte-launch-1080p.mp4');
+  // bt709 makes Remotion tag the stream yuv420p (tv range); without it the
+  // JPEG frames come out as full-range yuvj420p, which some players mishandle.
+  remotion('render', 'ByteFilm', raw, '--codec=h264', '--crf=18', '--pixel-format=yuv420p', '--color-space=bt709',
+    '--audio-codec=aac', '--audio-bitrate=192k');
+  // The audio track can end a little early or late: pad it with silence and
+  // cut both streams at exactly 24.0 s. faststart so it plays while loading.
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  ffmpeg('-i', raw, '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy',
+    '-af', `apad,atrim=0:${FILM_SECONDS},asetpts=N/SR/TB`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+    '-t', String(FILM_SECONDS), '-movflags', '+faststart', dest);
+  console.log(`${rel(dest)}  ${size(dest)}`);
+}
+
+function poster() {
+  const raw = path.join(OUT, 'poster-raw.png');
+  const dest = path.join(STORE, 'film', 'poster.png');
+  // The end card, last frame. Store images must be RGB with no alpha.
+  remotion('still', 'ByteFilm', raw, `--frame=${FILM_SECONDS * FPS - 1}`, '--image-format=png');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  ffmpeg('-i', raw, '-pix_fmt', 'rgb24', dest);
+  console.log(`${rel(dest)}  ${size(dest)}`);
+}
+
+function gif() {
+  const raw = path.join(OUT, 'loop-raw.mp4');
+  const dest = path.join(STORE, 'readme-hide-shorts.gif');
+  // Near-lossless intermediate; the GIF's palette is the real quality limit.
+  remotion('render', 'HideShortsLoop', raw, '--codec=h264', '--crf=8', '--pixel-format=yuv420p', '--color-space=bt709', '--muted');
+  // One palette for the whole loop (stats_mode=diff favours what moves), then
+  // only changed rectangles are re-dithered, which keeps the file small.
+  // Remotion's ffmpeg has no fps filter, so -r halves the frame rate on output.
+  const filter = `scale=${GIF.width}:-1:flags=lanczos,split[a][b];` +
+    `[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`;
+  ffmpeg('-i', raw, '-filter_complex', filter, '-r', String(GIF.fps), '-t', String(LOOP_SECONDS), '-loop', '0', dest);
+  const bytes = fs.statSync(dest).size;
+  console.log(`${rel(dest)}  ${size(dest)}`);
+  if (bytes > GIF.maxBytes) throw new Error(`GIF is ${size(dest)}, over the 3 MB budget`);
+}
+
+const what = process.argv[2] || 'all';
+const jobs = { film, poster, gif };
+if (what !== 'all' && !jobs[what]) {
+  console.error('Usage: node scripts/render.cjs all | film | poster | gif');
+  process.exit(1);
+}
+fs.mkdirSync(OUT, { recursive: true });
+execFileSync(process.execPath, [path.join(__dirname, 'build-page.cjs')], { cwd: VIDEO, stdio: 'inherit' });
+for (const [name, job] of Object.entries(jobs)) if (what === 'all' || what === name) job();

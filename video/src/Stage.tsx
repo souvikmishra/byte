@@ -1,0 +1,461 @@
+import React, { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import {
+  AbsoluteFill,
+  Easing,
+  Sequence,
+  continueRender,
+  delayRender,
+  interpolate,
+  interpolateColors,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import { Audio } from '@remotion/media';
+import page from './gen/page.json';
+import { L, Layout, MS, POP, PROMO_AT, SCREEN, Script, WindowId } from './script';
+
+const P = page as any;
+const EASE = Easing.bezier(0.2, 0.8, 0.2, 1); // MOTION.EASE = popup.css --ease
+const CAM = Easing.bezier(0.65, 0, 0.35, 1);
+const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const ScriptCtx = createContext<Script | null>(null);
+
+// Time in seconds at the current frame.
+const useNow = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return { now: frame / fps, frame, fps, f: (s: number) => s * fps };
+};
+const useScript = () => useContext(ScriptCtx)!;
+const prog = (now: number, t: number, dur: number, ease = EASE) => interpolate(now, [t, t + dur], [0, 1], { ...clamp, easing: ease });
+const lastAt = <T extends { t: number }>(list: T[], now: number) => {
+  let hit: T | null = null;
+  for (const e of list) if (e.t <= now) hit = e;
+  return hit;
+};
+const settle = (v: number) => (Math.abs(1 - v) < 0.003 ? 1 : v); // land on exactly 1 so pixel art is crisp
+
+// ─────────────────────────── Page state, as a function of time ───────────────────────────
+const perAt = (s: Script, now: number) => lastAt(s.per, now)?.per ?? 4;
+
+// The Shorts shelf (a full-width row inside the rich grid, so it only fades and lifts while the grid FLIPs).
+function shelfAt(s: Script, now: number) {
+  const e = lastAt(s.shorts, now);
+  if (!e) return { present: true, opacity: 1, ty: 0, flipT: 1, dir: 0 };
+  if (e.hidden) {
+    if (now < e.t + MS.hide) { const p = prog(now, e.t, MS.hide); return { present: true, opacity: 1 - p, ty: -4 * p, flipT: 1, dir: 0 }; }
+    return { present: false, opacity: 0, ty: 0, flipT: prog(now, e.t + MS.hide, MS.flip), dir: 1 };
+  }
+  // Shown again: commit at once, FLIP the grid down, fade the shelf in (SHOW_MS).
+  const p = prog(now, e.t, MS.show);
+  return { present: true, opacity: p, ty: -4 * (1 - p), flipT: prog(now, e.t, MS.flip), dir: -1 };
+}
+
+// ─────────────────────────── Measuring (once per tab) ───────────────────────────
+type Rect = { x: number; y: number; w: number };
+type Measure = { r4: Rect[]; r5: Rect[]; r6: Rect[]; shelfDy: number; promoDy: number; panelH: number; promoTop: number };
+const rectsOf = (el: HTMLElement | null): Rect[] =>
+  el ? [...el.querySelectorAll<HTMLElement>('[data-i]')].map(c => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth })) : [];
+
+const Promo: React.FC<{ style?: React.CSSProperties }> = ({ style }) => (
+  // A generic membership-style banner: invented, no brand, no red.
+  <div className="promo" style={style}>
+    <div className="promo-art"><i /><i /><i /></div>
+    <div className="promo-txt">
+      <div className="promo-h">More from the channels you love</div>
+      <div className="promo-p">Members get bonus videos, badges and early access. First month free.</div>
+      <div className="promo-btns"><span className="promo-b on">Join</span><span className="promo-b">Not now</span></div>
+    </div>
+    <span className="promo-x">×</span>
+  </div>
+);
+
+// Grid children in DOM order: row 1, the Shorts shelf, more videos, the promo shelf (before PROMO_AT), the rest.
+const GridItems: React.FC<{ shelf: boolean; promo: boolean; card?: (i: number) => React.CSSProperties; shelfStyle?: React.CSSProperties; promoStyle?: React.CSSProperties }> = ({ shelf, promo, card, shelfStyle, promoStyle }) => {
+  const items: React.ReactNode[] = [];
+  P.cards.forEach((html: string, i: number) => {
+    if (i === 4 && shelf) items.push(<section key="shelf" className="sh-shelf in-grid" style={shelfStyle} dangerouslySetInnerHTML={{ __html: P.shelf }} />);
+    if (i === PROMO_AT && promo) items.push(<Promo key="promo" style={promoStyle} />);
+    items.push(<div key={i} data-i={i} style={card?.(i)} dangerouslySetInnerHTML={{ __html: html }} />);
+  });
+  return <>{items}</>;
+};
+
+const Measurer: React.FC<{ onDone: (m: Measure) => void }> = ({ onDone }) => {
+  const g4s = useRef<HTMLDivElement>(null), g4 = useRef<HTMLDivElement>(null), g5 = useRef<HTMLDivElement>(null);
+  const g6 = useRef<HTMLDivElement>(null), g6n = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const r4s = rectsOf(g4s.current), r4 = rectsOf(g4.current), r6 = rectsOf(g6.current), r6n = rectsOf(g6n.current);
+    onDone({
+      r4, r5: rectsOf(g5.current), r6,
+      shelfDy: r4s[4].y - r4[4].y,
+      promoDy: r6[PROMO_AT].y - r6n[PROMO_AT].y,
+      panelH: panel.current?.offsetHeight ?? 0,
+      promoTop: (g6.current?.querySelector<HTMLElement>('.promo')?.offsetTop) ?? 0,
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const grid = (ref: React.RefObject<HTMLDivElement>, per: number, shelf: boolean, promo: boolean) => (
+    <div className={per === 6 ? 'per6' : ''}>
+      <div ref={ref} className="yt-grid" style={{ position: 'relative', ['--per-row' as any]: per }}>
+        <GridItems shelf={shelf} promo={promo} />
+      </div>
+    </div>
+  );
+  return (
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 0, visibility: 'hidden', pointerEvents: 'none' }} aria-hidden>
+      {grid(g4s, 4, true, true)}{grid(g4, 4, false, true)}{grid(g5, 5, false, true)}{grid(g6, 6, false, true)}{grid(g6n, 6, false, false)}
+      <div className="bb"><div ref={panel} dangerouslySetInnerHTML={{ __html: P.barPanel }} /></div>
+    </div>
+  );
+};
+
+// ─────────────────────────── The YouTube copy ───────────────────────────
+const YouTube: React.FC = () => {
+  const s = useScript();
+  const { now } = useNow();
+  const [m, setM] = useState<Measure | null>(null);
+  const [handle] = useState(() => delayRender('measure page'));
+  const done = (v: Measure) => { setM(v); continueRender(handle); };
+
+  const per = perAt(s, now);
+  const shelf = shelfAt(s, now);
+  // Videos-per-row FLIP: from the previous layout's rects to this one's, scaled by the width ratio (Core.flipDelta).
+  const perEv = lastAt(s.per, now);
+  const prevPer = perEv ? (s.per[s.per.indexOf(perEv) - 1]?.per ?? 4) : per;
+  const flipT = perEv ? prog(now, perEv.t, MS.flip) : 1;
+  // Promo shelf: fades and lifts, then the rows below FLIP up.
+  const pr = s.promoHide;
+  const promoPresent = pr === null || now < pr + MS.hide;
+  const promoP = pr === null ? 0 : prog(now, pr, MS.hide);
+  const promoFlip = pr === null || now < pr + MS.hide ? 1 : prog(now, pr + MS.hide, MS.flip);
+  // Scroll target: the promo shelf's top lands s.scroll.y px under the chips (bar row 46px + the open panel above the grid).
+  const scrollTo = s.scroll && m ? 46 + (s.barOpen !== null && s.barClose === null ? m.panelH : 0) + m.promoTop - s.scroll.y : 0;
+  const scrollY = s.scroll ? interpolate(now, [s.scroll.from, s.scroll.to], [0, scrollTo], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
+  // Channel bar panel: Core.expandKeyframes over UNFOLD_MS (box 0 → full, opacity 0 until 40%, then in);
+  // folding is Core.collapseKeyframes over FOLD_MS (opacity gone by 60%, box → 0).
+  const folding = s.barClose !== null && now >= s.barClose;
+  const bp = s.barOpen === null ? 0 : folding ? 1 - prog(now, s.barClose!, MS.fold) : prog(now, s.barOpen, MS.unfold);
+  const panelOp = folding ? Math.max(0, 1 - (1 - bp) / 0.6) : bp < 0.4 ? 0 : (bp - 0.4) / 0.6;
+  const mini = s.mini === null ? 0 : prog(now, s.mini, 0.3, Easing.out(Easing.cubic));
+
+  const rects: Record<number, Rect[]> = m ? { 4: m.r4, 5: m.r5, 6: m.r6 } : {};
+  const card = (i: number): React.CSSProperties => {
+    if (!m) return {};
+    let dx = 0, dy = 0, sc = 1;
+    if (flipT < 1 && rects[prevPer] && rects[per]) {
+      const b = rects[prevPer][i], a = rects[per][i], k = 1 - flipT;
+      dx = (b.x - a.x) * k; dy = (b.y - a.y) * k; sc = 1 + (b.w / a.w - 1) * k;
+    }
+    if (i >= 4 && shelf.dir !== 0) dy += shelf.dir * m.shelfDy * (1 - shelf.flipT);
+    if (i >= PROMO_AT && !promoPresent) dy += m.promoDy * (1 - promoFlip);
+    if (!dx && !dy && sc === 1) return {};
+    return { translate: `${dx}px ${dy}px`, scale: String(sc), transformOrigin: '0 0' };
+  };
+  const shorts = P.icons;
+  const tab = (() => {
+    const e = lastAt(s.shorts, now);
+    if (!e) return { present: true, opacity: 1, sc: 1 };
+    if (e.hidden) { const p = prog(now, e.t, MS.hide); return { present: now < e.t + MS.hide, opacity: 1 - p, sc: 1 - 0.04 * p }; }
+    const p = prog(now, e.t, MS.show); return { present: true, opacity: p, sc: 0.96 + 0.04 * p };
+  })();
+
+  return (
+    <div className={`yt${per === 6 ? ' per6' : ''}`} style={{ width: SCREEN.w, height: SCREEN.h - SCREEN.bar, ['--per-row' as any]: per }}>
+      <div dangerouslySetInnerHTML={{ __html: P.mast }} />
+      <div className="yt-body">
+        <nav className="yt-mini">
+          <div className="m-item on" dangerouslySetInnerHTML={{ __html: `${shorts.home}Home` }} />
+          {/* A narrow target: BYTE fades it (scale .96); the items below snap at commit, as in BYTE (no FLIP outside the grid). */}
+          {tab.present && <div className="m-item" style={{ opacity: tab.opacity, scale: String(tab.sc) }} dangerouslySetInnerHTML={{ __html: `${shorts.short}Shorts` }} />}
+          <div className="m-item" dangerouslySetInnerHTML={{ __html: `${shorts.subs}Subscriptions` }} />
+          <div className="m-item" dangerouslySetInnerHTML={{ __html: `${shorts.you}You` }} />
+        </nav>
+        <main className="yt-main">
+          <div dangerouslySetInnerHTML={{ __html: P.chips }} />
+          <div style={{ position: 'relative', height: SCREEN.h - SCREEN.bar - 112, overflow: 'hidden' }}>
+            <div style={{ translate: `0px ${-scrollY}px` }}>
+              <Measurer onDone={done} />
+              <div className={`bb${bp > 0 ? ' open' : ''}`}>
+                <style>{`.bb .bb-row .chev-i { transform: rotate(${180 * bp}deg) !important; }`}</style>
+                <div dangerouslySetInnerHTML={{ __html: P.barRow }} />
+                {bp > 0 && m && (
+                  <div style={{ height: m.panelH * bp, overflow: 'hidden', opacity: panelOp, translate: `0px ${-4 * (1 - bp)}px`, scale: String(0.98 + 0.02 * bp) }}
+                    dangerouslySetInnerHTML={{ __html: P.barPanel }} />
+                )}
+              </div>
+              <div className={per === 6 ? 'per6' : ''}>
+                <div className="yt-grid" style={{ position: 'relative' }}>
+                  <GridItems
+                    shelf={shelf.present}
+                    promo={promoPresent}
+                    card={card}
+                    shelfStyle={{ opacity: shelf.opacity, translate: `0px ${shelf.ty}px` }}
+                    promoStyle={{ opacity: 1 - promoP, translate: `0px ${-4 * promoP}px` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+      {mini > 0 && (() => {
+        // Playing: the progress bar runs and the picture drifts, so it reads as video, not a still.
+        const t = Math.max(0, now - (s.mini ?? 0));
+        return (
+          <div style={{ opacity: mini, translate: `0px ${16 * (1 - mini)}px` }}>
+            <style>{`.yt-mp .mp-vid { background-size: 116% auto !important; background-position: ${(10 + 11 * t).toFixed(2)}% 50% !important; }`}</style>
+            <div dangerouslySetInnerHTML={{ __html: P.miniPlayer.replace('width:38%', `width:${(38 + 3 * t).toFixed(2)}%`) }} />
+          </div>
+        );
+      })()}
+    </div>
+  );
+};
+
+const Laptop: React.FC<{ popupOpen: boolean }> = ({ popupOpen }) => (
+  <>
+    <div className="lap-shadow" />
+    <div className="lap-base" />
+    <div className="lap-hinge" />
+    <div className="lap-lid">
+      <span className="lap-cam" />
+      <div className="lap-screen">
+        <div className="win" style={{ left: 0, top: 0, width: SCREEN.w, height: SCREEN.h, borderRadius: 0, boxShadow: 'none' }}>
+          <div className="win-bar">
+            <span className="win-dots"><i /><i /><i /></span>
+            <span className="win-url" dangerouslySetInnerHTML={{ __html: `${P.icons.lock}<span>youtube.com</span>` }} />
+            <span className={`win-ext${popupOpen ? ' on' : ''}`} dangerouslySetInnerHTML={{ __html: P.mark24 }} />
+          </div>
+          <YouTube />
+        </div>
+      </div>
+    </div>
+  </>
+);
+
+// ─────────────────────────── The popup (2x) ───────────────────────────
+// Every switch and row is tagged so the frame can drive it; labels and numbers are the review page's.
+const SWITCHES = ['shorts', 'promos', 'thumbs', 'mini', 'bar'];
+const tagPopup = (html: string, per: number) => {
+  let r = 0, k = 0;
+  return html
+    .replace(/<div class="pp-row( hov)?"/g, () => `<div class="pp-row" data-r="${r++}"`)
+    .replace(/<span class="tg-sw( on)?">/g, () => `<span class="tg-sw sw-${SWITCHES[k++]}">`)
+    .replace(/<output>\d+<\/output>/, `<output>${per}</output>`);
+};
+const switchOn = (s: Script, key: string, now: number) => {
+  const fixed: Record<string, number> = { thumbs: 0, mini: 1, bar: 1 }; // Hide thumbnails off; Keep playing and Channel bar on (install defaults)
+  if (key in fixed) return fixed[key];
+  const evs = (s.switches as any)[key] as { t: number; on: boolean }[] | undefined;
+  let v = 0;
+  for (const e of evs ?? []) if (e.t <= now) v = e.on ? prog(now, e.t, 0.15) : 1 - prog(now, e.t, 0.15); // --snap 150ms
+  return v;
+};
+const windowKey = (id: WindowId, per: number) => (id === 'grid' ? `grid${per}` : id);
+
+const Popup: React.FC = () => {
+  const s = useScript();
+  const { now } = useNow();
+  const fr = 1 / 30;
+  const win = s.popup.find(([a, b]) => now >= a - 0.01 && now < b + 0.4);
+  if (!win) return null;
+  const [inT, outT] = win;
+  const per = perAt(s, now);
+  // The top panel: the stats, or the hovered feature's picture. Old fades out (3 frames), then new fades in (4).
+  const changes: { t: number; key: string }[] = [];
+  for (const e of s.window) changes.push({ t: e.t, key: windowKey(e.id, perAt(s, e.t)) });
+  for (const p of s.per) {
+    const id = lastAt(s.window, p.t)?.id;
+    if (id === 'grid') changes.push({ t: p.t, key: windowKey('grid', p.per) });
+  }
+  changes.sort((a, b) => a.t - b.t);
+  let cur = changes[0], prev: typeof cur | null = null;
+  for (const c of changes) {
+    if (c.t > now) break;
+    if (c.key !== cur.key) { prev = cur; cur = c; }
+  }
+  // Same picture with new columns (grid4 → grid5): the new one fades in over the old. Otherwise old out, then new in.
+  const sameKind = !!prev && prev.key.startsWith('grid') && cur.key.startsWith('grid');
+  const curOp = !prev ? 1 : sameKind ? interpolate(now, [cur.t, cur.t + 4 * fr], [0, 1], clamp) : interpolate(now, [cur.t + 3 * fr, cur.t + 7 * fr], [0, 1], clamp);
+  const prevOp = !prev ? 0 : sameKind ? 1 : interpolate(now, [cur.t, cur.t + 3 * fr], [1, 0], clamp);
+  const html = (key: string) => tagPopup(P.popup[key] ?? P.popup.idle, per);
+
+  // Row hover wash.
+  const hv = lastAt(s.rowHover, now)!;
+  const hvPrev = s.rowHover[s.rowHover.indexOf(hv) - 1];
+  const hIn = interpolate(now, [hv.t, hv.t + 3 * fr], [0, 1], clamp);
+  let css = '.pp-base .pp-win > * { opacity: 0 !important; }\n';
+  if (hv.row >= 0) css += `.pp-base .pp-row[data-r="${hv.row}"] { background: color-mix(in srgb, var(--pp-wash) ${(hIn * 100).toFixed(1)}%, transparent); }\n`;
+  if (hvPrev && hvPrev.row >= 0 && hvPrev.row !== hv.row) css += `.pp-base .pp-row[data-r="${hvPrev.row}"] { background: color-mix(in srgb, var(--pp-wash) ${((1 - hIn) * 100).toFixed(1)}%, transparent); }\n`;
+  for (const k of SWITCHES) {
+    const v = switchOn(s, k, now);
+    css += `.pp .sw-${k} .track { background: ${interpolateColors(v, [0, 1], ['#3a3a40', '#C6F135'])} !important; }
+.pp .sw-${k} .track::after { transform: translateX(${(12 * v).toFixed(3)}px) !important; background: ${interpolateColors(v, [0, 1], ['#e4e4e7', '#141414'])} !important; }\n`;
+  }
+  const clip = 'inset(50px 12px calc(100% - 218px) 12px round 12px)'; // pp-head 50px; pp-win 168px, 12px side margins
+  const opacity = interpolate(now, [inT, inT + 0.23, outT, outT + 0.27], [0, 1, 1, 0], clamp);
+  const tx = now < outT
+    ? interpolate(now, [inT, inT + 0.33], [36, 0], { ...clamp, easing: EASE })
+    : interpolate(now, [outT, outT + 0.27], [0, 30], { ...clamp, easing: Easing.in(Easing.cubic) });
+  return (
+    <div style={{
+      position: 'absolute', left: POP.x, top: POP.y, width: 320, transformOrigin: '0 0', scale: String(POP.s), opacity, translate: `${tx}px 0px`,
+      // The popup is taller than the frame at 2x: it fades out right under the Channel bar row,
+      // so the rows below (Colour, Theme) never show half-dimmed.
+      WebkitMaskImage: 'linear-gradient(#000 0, #000 438px, transparent 449px)',
+    }}>
+      <style>{css}</style>
+      <div className="pp-base" dangerouslySetInnerHTML={{ __html: html('idle') }} />
+      {prev && prevOp > 0 && <div style={{ position: 'absolute', inset: 0, clipPath: clip, opacity: prevOp }} dangerouslySetInnerHTML={{ __html: html(prev.key) }} />}
+      <div style={{ position: 'absolute', inset: 0, clipPath: clip, opacity: curOp }} dangerouslySetInnerHTML={{ __html: html(cur.key) }} />
+    </div>
+  );
+};
+
+// ─────────────────────────── Cursor, captions, end card ───────────────────────────
+const Cursor: React.FC = () => {
+  const s = useScript();
+  const { now } = useNow();
+  const w = s.cursor.show.find(([a, b]) => now >= a && now <= b);
+  if (!w) return null;
+  const keys = s.cursor.keys.filter(k => k.t >= w[0] - 0.001 && k.t <= w[1] + 0.001);
+  const ts = keys.map(k => k.t);
+  const x = interpolate(now, ts, keys.map(k => k.x), { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const y = interpolate(now, ts, keys.map(k => k.y), { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const click = s.cursor.clicks.find(c => Math.abs(now - c) < 0.15);
+  const press = click === undefined ? 1 : interpolate(now, [click - 0.07, click, click + 0.1], [1, 0.86, 1], clamp);
+  return (
+    <svg width={34} height={50} viewBox="0 0 17 25" style={{
+      position: 'absolute', left: 0, top: 0, translate: `${x}px ${y}px`, scale: String(press), transformOrigin: '2px 2px',
+      opacity: interpolate(now, [w[0], w[0] + 0.1, w[1] - 0.15, w[1]], [0, 1, 1, 0], clamp), filter: 'drop-shadow(0 3px 6px rgba(0,0,0,.45))',
+    }}>
+      <path d="M1.5 1.5v19.2l4.6-4.4 3.1 7.2 3.3-1.4-3.1-7.1h6.4z" fill="#fff" stroke="#111" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  );
+};
+
+const Captions: React.FC = () => {
+  const s = useScript();
+  const { now, fps } = useNow();
+  return (
+    <>
+      {s.captions.filter(c => now >= c.in && now < c.out + 0.25).map(c => {
+        const pop = settle(spring({ frame: Math.round((now - c.in) * fps), fps, config: { damping: 12, stiffness: 170, mass: 0.7 } }));
+        const fade = interpolate(now, [c.out, c.out + 0.2], [1, 0], clamp);
+        return (
+          <div key={c.text} style={{ position: 'absolute', left: Math.round(c.cx), top: c.bottom ? 1080 - 52 - 84 : 52, width: 0 }}>
+            <div className="cap" style={{ translate: '-50% 0', opacity: Math.min(1, pop * 1.6) * fade, scale: String(0.88 + 0.12 * pop) }}>{c.text}</div>
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
+const EndCard: React.FC = () => {
+  const s = useScript();
+  const { now, fps } = useNow();
+  if (s.endCard === null || now < s.endCard) return null;
+  const rise = (delay: number, dist: number) => {
+    const t = now - s.endCard! - delay;
+    const v = spring({ frame: Math.round(t * fps), fps, config: { damping: 14, stiffness: 140, mass: 0.8 } });
+    return { opacity: interpolate(t, [0, 0.23], [0, 1], clamp), translate: `0px ${Math.round((1 - v) * dist)}px` };
+  };
+  return (
+    // Integer top (96 + 48 + 2×112 + 28 + 50 = 446 tall, centred), no scale: the logo stays on the pixel grid.
+    <div style={{ position: 'absolute', left: 120, top: 317, width: 700 }}>
+      <div style={{ height: 96, marginBottom: 48, ...rise(0, 16) }} dangerouslySetInnerHTML={{ __html: P.logo[96] }} />
+      <p className="cap-h" style={{ fontSize: 104, lineHeight: '112px', color: '#f4f4f5', ...rise(0.07, 40) }}>Hide Shorts<br />for YouTube</p>
+      <p className="cap-s" style={{ fontSize: 40, lineHeight: '50px', marginTop: 28, color: '#b5b5ba', ...rise(0.17, 26) }}>Free for Chrome and Firefox</p>
+    </div>
+  );
+};
+
+const Sfx: React.FC = () => {
+  const s = useScript();
+  const { fps } = useVideoConfig();
+  return (
+    <>
+      {s.sfx.map((e, i) => (
+        <Sequence key={i} from={Math.round(e.t * fps)} name={`sfx ${e.file}`}>
+          <Audio src={staticFile(`sfx/${e.file}`)} volume={e.volume} />
+        </Sequence>
+      ))}
+    </>
+  );
+};
+
+// ─────────────────────────── Stage ───────────────────────────
+const camera = (s: Script, now: number): Layout => {
+  const k = s.camera;
+  let l = k[0].l;
+  for (let i = 0; i < k.length - 1; i++) {
+    const a = k[i], b = k[i + 1];
+    if (now >= b.t) { l = b.l; continue; }
+    if (now >= a.t) {
+      const p = interpolate(now, [a.t, b.t], [0, 1], { ...clamp, easing: CAM });
+      l = { x: a.l.x + (b.l.x - a.l.x) * p, y: a.l.y + (b.l.y - a.l.y) * p, s: a.l.s + (b.l.s - a.l.s) * p };
+    }
+    break;
+  }
+  const last = k[k.length - 1];
+  if (s.endCard !== null && now > last.t) {
+    // A slow 1.5% push-in on the end hold, about the laptop's centre.
+    const push = interpolate(now, [last.t, s.duration], [0, 0.015], clamp);
+    const s1 = l.s * (1 + push);
+    l = { x: l.x - (1474 * (s1 - l.s)) / 2, y: l.y - (873 * (s1 - l.s)) / 2, s: s1 };
+  }
+  return l;
+};
+
+const BASE_CSS = `${P.css}
+*, *::before, *::after { transition: none !important; animation: none !important; }
+.win-ext svg { width: 16px; height: 16px; }
+.yt-grid { row-gap: 40px; }
+.per6 .yt-grid { row-gap: 24px; }
+.sh-shelf.in-grid { grid-column: 1 / -1; padding: 4px 0 0; }
+.cap { position: absolute; display: flex; align-items: center; height: 84px; padding: 0 38px; border-radius: 42px; white-space: nowrap;
+  background: #18181b; color: #f4f4f5; font: 650 44px/1 var(--sys); letter-spacing: -.015em;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 14px 36px -10px rgba(0,0,0,.7); }
+/* A generic membership-style promo shelf (invented; no brand, no red) */
+.promo { grid-column: 1 / -1; position: relative; display: flex; gap: 24px; height: 116px; border-radius: 12px; overflow: hidden; background: var(--yt-raised); }
+.promo-art { position: relative; flex: none; width: 206px; background: linear-gradient(135deg, #3b2f6b, #1f5b63); }
+.promo-art i { position: absolute; border-radius: 50%; }
+.promo-art i:nth-child(1) { width: 84px; height: 84px; left: 24px; top: 16px; background: #8b7bd8; opacity: .55; }
+.promo-art i:nth-child(2) { width: 58px; height: 58px; left: 100px; top: 44px; background: #5fc4c0; opacity: .6; }
+.promo-art i:nth-child(3) { width: 28px; height: 28px; left: 158px; top: 20px; background: #f1d98a; opacity: .8; }
+.promo-txt { align-self: center; min-width: 0; }
+.promo-h { font: 500 20px/28px var(--yt-font); color: var(--yt-text); }
+.promo-p { margin-top: 4px; font: 400 14px/20px var(--yt-font); color: var(--yt-text2); }
+.promo-btns { display: flex; gap: 8px; margin-top: 10px; }
+.promo-b { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: 18px; font: 500 14px/1 var(--yt-font); color: var(--yt-text); }
+.promo-b.on { background: #f1f1f1; color: #0f0f0f; }
+.promo-x { position: absolute; right: 16px; top: 12px; font: 400 22px/1 var(--yt-font); color: var(--yt-text2); }
+`;
+
+export const Stage: React.FC<{ script: Script }> = ({ script }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const now = frame / fps;
+  const lap = camera(script, now);
+  const popupOpen = script.popup.some(([a, b]) => now >= a && now < b + 0.2);
+  return (
+    <ScriptCtx.Provider value={script}>
+      <AbsoluteFill data-yt="dark" className="art" style={{ background: 'linear-gradient(160deg, #222226, #121214)', fontFamily: 'var(--sys)', WebkitFontSmoothing: 'antialiased' }}>
+        <style>{BASE_CSS}</style>
+        <div className="lap" style={{ left: 0, top: 0, translate: `${lap.x}px ${lap.y}px`, scale: String(lap.s) }}>
+          <Laptop popupOpen={popupOpen} />
+        </div>
+        <Captions />
+        <Popup />
+        <Cursor />
+        <EndCard />
+        <Sfx />
+      </AbsoluteFill>
+    </ScriptCtx.Provider>
+  );
+};
+
+export { L };

@@ -117,7 +117,7 @@ I draft everything in `docs/launch/`, and you post and reply. It's built for som
 - `npm run build`, then install that zip:
   - **Chrome/Brave:** drag it into `chrome://extensions`. The permission list shows only youtube.com access.
   - **Firefox:** load it from `about:debugging`. It loads, and the content script and popup work.
-- Asset check: `sips -g pixelWidth -g pixelHeight -g hasAlpha design/store/*.png` matches every required size, with no transparency.
+- Asset check: `sips -g pixelWidth -g pixelHeight -g hasAlpha design/store/*/*.png design/store/chrome/light/*.png` matches every required size, with no transparency (`npm run store-assets` also stops on a wrong size or a non-opaque pixel).
 - **Manual:** your Phase 0 checklist, plus a final click-through on the installed **store** builds (not unpacked) in Brave and Firefox before the friends' messages go out.
 
 ## Order and rough timing

@@ -27,6 +27,25 @@ Every logo is `logoSVG` / `logoMarkSVG` from `lib/mark.js` at a height that is a
 
 The popup in the shots, marquee and social preview is the review pages' own copy (`popupHTML` and the `.pp` styles in rounds 5 and 6), drawn from `popup/` as built in December 2026. It isn't the live `popup/popup.html`, so a popup change doesn't reach these images by itself.
 
+## Launch film and README GIF
+
+| File | Format | Where it goes |
+|---|---|---|
+| `film/byte-launch-1080p.mp4` | 1920 × 1080, 30 fps, 24 s, H.264 (yuv420p) + AAC 48 kHz, about 9 MB | **X**: upload the file itself with the launch post. **YouTube**: upload it to the BYTE channel; its link is what the two fields below take. **Chrome Web Store** → Store listing → **YouTube video URL** (the store takes a YouTube link, not a file). **Product Hunt** → the launch's gallery → **YouTube video** link. |
+| `film/poster.png` | 1920 × 1080 PNG, RGB, no alpha | The film's end card. The YouTube upload's custom thumbnail, and a still for anywhere that wants an image beside the video (Product Hunt gallery, X card). |
+| `readme-hide-shorts.gif` | 960 × 540, 15 fps, 7 s loop, under 3 MB | The top of the repository `README.md`. Beat 2 of the film (Hide Shorts on, then off again) as a seamless loop. |
+
+The film runs six beats: the feed as a loop (Shorts shelf, repeating channels), Hide Shorts, the channel bar unfolding, videos per row 4 → 5 → 6, a promo leaving while the mini player keeps playing, and the end card ("Hide Shorts for YouTube", "Free for Chrome and Firefox"). BYTE's own motion (order, curve and keyframes from `lib/core.js` `MOTION`) plays at twice its real length so it reads on video. The page and popup are the round 5 review page's copies, like the shots above; the channels are made up, and the promo is a generic membership-style banner.
+
+They are made by the Remotion project in `video/` (dev-only, its own `package.json`), not by `npm run store-assets`:
+
+```sh
+npm --prefix video install   # once
+npm run film                 # all three; `npm --prefix video run render:film` (or :poster, :gif) for one
+```
+
+See `video/README.md` for previewing and editing the film.
+
 ## Regenerate
 
 ```sh

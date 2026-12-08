@@ -55,3 +55,16 @@ test('committed brand SVGs match lib/mark.js', () => {
   assert.deepEqual(fs.readdirSync(dir).filter(f => f.endsWith('.svg')).sort(), Object.keys(expected).sort());
   for (const [name, svg] of Object.entries(expected)) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), svg, name);
 });
+
+// The logo (brand files, store images, store icon) is the popup's header:
+// if the popup's mark size, wordmark size or gap changes, Mark.LOGO follows.
+test('Mark.LOGO is the popup header (mark 24px on a 24-cell grid, 8px gap, wordmark 24px)', () => {
+  const root = path.join(__dirname, '..', '..');
+  const js = fs.readFileSync(path.join(root, 'popup', 'popup.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'popup', 'popup.css'), 'utf8');
+  assert.equal(+js.match(/const MARK_PX = (\d+)/)[1], Mark.LOGO.mark);
+  assert.equal(+js.match(/const WORDMARK_PX = (\d+)/)[1], Mark.LOGO.word);
+  assert.equal(Mark.gridSizeFor(Mark.LOGO.mark), Mark.LOGO.grid);
+  assert.equal(+css.match(/\.brand \{[^}]*gap: (\d+)px/)[1], Mark.LOGO.gap);
+  assert.match(Mark.logoSVG(24, '#C6F135', '#18181B'), /viewBox="0 0 86 24"/);
+});

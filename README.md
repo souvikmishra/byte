@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/brand/wordmark-ink.svg" alt="BYTE" height="48">
+  <img src="design/brand/logo-lime-on-light.svg" alt="BYTE" height="48">
 </p>
 
 <p align="center"><b>Hide Shorts for YouTube, and see what your feed is made of.</b><br>

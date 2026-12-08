@@ -37,11 +37,18 @@ function encodePng(width, height, rgba) {
 
 const ROOT = path.join(__dirname, '..');
 
-// design/brand/: the mark in every accent, and the wordmark in ink and white.
-// `require`d by test/unit/icons.test.js to check the committed files.
+// design/brand/: the logo (the popup's header: Mark.logoSVG) in every accent
+// for dark and light backgrounds, its mark alone, and the wordmark in ink and
+// white. Scale these files; never redraw the logo. `require`d by
+// test/unit/icons.test.js to check the committed files.
+const INK = { light: '#18181B', dark: '#F4F4F5' }; // popup.css --ink
 function brandAssets() {
   const files = {};
-  for (const p of Core.PALETTES) files[`mark-${p.id}.svg`] = Mark.markSVG(128, p.accent) + '\n';
+  for (const p of Core.PALETTES) {
+    files[`mark-${p.id}.svg`] = Mark.logoMarkSVG(128, p.accent) + '\n';
+    files[`logo-${p.id}-on-dark.svg`] = Mark.logoSVG(96, p.accent, INK.dark) + '\n';
+    files[`logo-${p.id}-on-light.svg`] = Mark.logoSVG(96, p.accent, INK.light) + '\n';
+  }
   files['wordmark-ink.svg'] = Mark.wordmarkSVG(48, '#141414') + '\n';
   files['wordmark-white.svg'] = Mark.wordmarkSVG(48, '#FFFFFF') + '\n';
   return files;

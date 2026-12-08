@@ -6,7 +6,7 @@ A Chrome + Firefox (MV3) extension that cleans up YouTube: it hides Shorts, sets
 - `manifest.json`: MV3 manifest. The `browser_specific_settings.gecko` section is for Firefox; keep both browsers working.
 - `content.js`: everything that runs on the page. One IIFE, injected at `document_start` on `*.youtube.com`, after `lib/core.js` and `lib/mark.js`.
 - `lib/core.js`: pure logic (selector lists, settings defaults, CSS builders) shared by `content.js`, the popup, `background.js` and the unit tests.
-- `lib/mark.js`: bite-mark and bitten-E wordmark geometry; shared by `content.js` (the notice's mark), the popup, `background.js` and the icon generator. Ships.
+- `lib/mark.js`: bite-mark and bitten-E wordmark geometry, and the logo (`LOGO`, `logoSVG`: the popup header, the only logo used outside the extension); shared by `content.js` (the notice's mark), the popup, `background.js` and the icon generator. Ships.
 - `background.js`: service worker; sets storage defaults on install, paints the toolbar icon in the chosen accent (`chrome.action.setIcon`), and sets the per-tab outline icon while a health check failed on that tab (`HEALTH` messages from `content.js`). Loads `lib/core.js` + `lib/mark.js` (`importScripts` in Chrome, `background.scripts` in Firefox).
 - `popup/`: the toolbar popup (`popup.html/.css/.js`); `popup/wireframe.js` draws its lo-fi YouTube picture and loads before `popup.js`.
 - `design/`: the design system, dev-only (ignored by web-ext). `design/README.md` indexes it: brand rules, palettes and tokens, `brand/` (mark and wordmark SVGs), `ui-icons/` (the popup's pixel icons; DNA in the root `icons.yaml`, draw-icons skill), `screenshots/popup/` and `screenshots/page/`. Put new design assets here, not elsewhere.

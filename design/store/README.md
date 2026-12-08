@@ -23,7 +23,9 @@ The store icon (128 × 128) isn't here: it is `icons/icon128.png`, generated fro
 - **GitHub social preview:** the marquee's own pieces (logo, line, popup), re-placed for 1280 × 640, with the whole popup showing.
 - **Product Hunt thumbnail:** the logo's 24-cell mark at 144px (6px a cell) on ink.
 
-Every logo is `logoSVG` / `logoMarkSVG` from `lib/mark.js` at a height that is a multiple of 24, placed on whole pixels, so it stays sharp.
+Every logo is `logoSVG` / `logoMarkSVG` from `lib/mark.js` at a height that is a multiple of 24, placed on whole pixels, so it stays sharp. The thumbnail calls `lib/mark.js` directly. The other images take the logo from the review pages, which embed its geometry as the `<symbol id="logo">` and `<symbol id="mark24">` in rounds 5 and 6 (plus `REF_LOGO_48` in round 5). `npm test` fails when those differ from `lib/mark.js`.
+
+The popup in the shots, marquee and social preview is the review pages' own copy (`popupHTML` and the `.pp` styles in rounds 5 and 6), drawn from `popup/` as built in December 2026. It isn't the live `popup/popup.html`, so a popup change doesn't reach these images by itself.
 
 ## Regenerate
 
@@ -33,4 +35,9 @@ npm run store-assets
 
 `scripts/store-assets.js` opens the two review pages in Playwright's Chromium through their address options (dark or light, lime, logo 1, shot N), shows one canvas at 1:1, screenshots exactly that element at device scale 1, and re-encodes it as RGB. It stops with an error if a size is off, a pixel isn't opaque, a logo sits at a fractional position, or a page logs an error or makes a network request. The review pages aren't changed.
 
-The type is the system font, so run it on macOS to match the reviews. Run it again after changing the review pages, the popup, or `lib/mark.js`. This folder is dev-only: `design/` is excluded from the extension zip.
+The type is the system font, so run it on macOS to match the reviews. Run it again after changing the review pages, the popup, or `lib/mark.js`, after these steps:
+
+- **`lib/mark.js` changed:** run `node scripts/generate-icons.js`, then replace the two `<symbol>`s' contents in both review pages with the new `Mark.logoSVG(24, …)` and `Mark.logoMarkSVG(24, …)` groups (keep the `style="fill:var(--logo-mark)"` / `var(--logo-word)` on each `<g>` in place of `fill`), and `REF_LOGO_48` in round 5 with `Mark.logoSVG(48, …)`, its two `fill` values replaced by `__MARK_HEX__` and `__WORD_HEX__`. `npm test` passes once they match.
+- **The popup changed visibly:** update `popupHTML` and the `.pp` styles in both review pages to match (compare with `npm run screenshots`).
+
+This folder is dev-only: `design/` is excluded from the extension zip.

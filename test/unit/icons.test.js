@@ -68,3 +68,32 @@ test('Mark.LOGO is the popup header (mark 24px on a 24-cell grid, 8px gap, wordm
   assert.equal(+css.match(/\.brand \{[^}]*gap: (\d+)px/)[1], Mark.LOGO.gap);
   assert.match(Mark.logoSVG(24, '#C6F135', '#18181B'), /viewBox="0 0 86 24"/);
 });
+
+// The store images are rendered from design review pages that embed the logo
+// as <symbol>s (#logo, #mark24) recoloured by CSS, plus round 5's proof-row
+// reference (REF_LOGO_48). Their geometry must be lib/mark.js's current
+// output, or the store images keep an old logo after lib/mark.js changes.
+test('logos embedded in the store-image review pages match lib/mark.js', () => {
+  const reviews = path.join(__dirname, '..', '..', 'design', 'reviews');
+  // [{ transform, rects }] per <g>; a <svg> with no <g> is one group.
+  const groups = svg => {
+    const gs = [...svg.matchAll(/<g\b([^>]*)>(.*?)<\/g>/g)];
+    if (!gs.length) return [{ transform: '', rects: svg.match(/<svg\b[^>]*>(.*?)<\/svg>/)[1] }];
+    return gs.map(m => ({ transform: (m[1].match(/transform="([^"]*)"/) || [])[1] || '', rects: m[2] }));
+  };
+  const logo = groups(Mark.logoSVG(24, ACCENT, '#18181B'));
+  const mark = groups(Mark.logoMarkSVG(24, ACCENT));
+  for (const file of ['2026-12-08-round-5-store-images.html', '2026-12-08-round-6-promo-tile-type.html']) {
+    const html = fs.readFileSync(path.join(reviews, file), 'utf8');
+    const symbol = id => html.match(new RegExp(`<symbol id="${id}" viewBox="([^"]*)">(.*?)</symbol>`));
+    const s = symbol('logo'), m = symbol('mark24');
+    assert.ok(s && m, `${file}: #logo and #mark24 symbols`);
+    assert.equal(s[1], Mark.logoSVG(24, ACCENT, '#18181B').match(/viewBox="([^"]*)"/)[1], `${file}: #logo viewBox`);
+    assert.deepEqual(groups(s[2]), logo, `${file}: #logo`);
+    assert.equal(m[1], `0 0 ${Mark.LOGO.grid} ${Mark.LOGO.grid}`, `${file}: #mark24 viewBox`);
+    assert.deepEqual(groups(m[2]), mark, `${file}: #mark24`);
+  }
+  const round5 = fs.readFileSync(path.join(reviews, '2026-12-08-round-5-store-images.html'), 'utf8');
+  const ref = round5.match(/const REF_LOGO_48 = `([^`]*)`/)[1];
+  assert.equal(ref.replace('__MARK_HEX__', ACCENT).replace('__WORD_HEX__', '#18181B'), Mark.logoSVG(48, ACCENT, '#18181B'), 'round 5 REF_LOGO_48');
+});

@@ -13,7 +13,6 @@ const VIDEO = path.join(__dirname, '..');
 const STORE = path.join(VIDEO, '..', 'design', 'store');
 const OUT = path.join(VIDEO, 'out');
 const FPS = 30;
-const FILM_SECONDS = 24;
 const LOOP_SECONDS = 7;
 const GIF = { width: 960, fps: 15, maxBytes: 3 * 1024 * 1024 };
 
@@ -22,8 +21,18 @@ const remotion = (...args) => run(['remotion', ...args, '--log=warn']);
 const ffmpeg = (...args) => run(['remotion', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', ...args]);
 const rel = f => path.relative(path.join(VIDEO, '..'), f);
 const size = f => `${(fs.statSync(f).size / 1024 / 1024).toFixed(2)} MB`;
+// The film's length comes from its composition (src/film/Film.tsx sums the cut list).
+let filmFrames = null;
+function filmFramesOf() {
+  if (filmFrames) return filmFrames;
+  const list = run(['remotion', 'compositions'], { quiet: true });
+  const m = list.match(/^ByteFilm\s+\d+\s+\d+x\d+\s+(\d+)/m);
+  if (!m) throw new Error('ByteFilm not found in `remotion compositions`');
+  return (filmFrames = Number(m[1]));
+}
 
 function film() {
+  const seconds = (filmFramesOf() / FPS).toFixed(3);
   const raw = path.join(OUT, 'film-raw.mp4');
   const dest = path.join(STORE, 'film', 'byte-launch-1080p.mp4');
   // bt709 makes Remotion tag the stream yuv420p (tv range); without it the
@@ -31,11 +40,11 @@ function film() {
   remotion('render', 'ByteFilm', raw, '--codec=h264', '--crf=18', '--pixel-format=yuv420p', '--color-space=bt709',
     '--audio-codec=aac', '--audio-bitrate=192k');
   // The audio track can end a little early or late: pad it with silence and
-  // cut both streams at exactly 24.0 s. faststart so it plays while loading.
+  // cut both streams at exactly the film's length. faststart so it plays while loading.
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   ffmpeg('-i', raw, '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy',
-    '-af', `apad,atrim=0:${FILM_SECONDS},asetpts=N/SR/TB`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
-    '-t', String(FILM_SECONDS), '-movflags', '+faststart', dest);
+    '-af', `apad,atrim=0:${seconds},asetpts=N/SR/TB`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+    '-t', seconds, '-movflags', '+faststart', dest);
   console.log(`${rel(dest)}  ${size(dest)}`);
 }
 
@@ -43,7 +52,7 @@ function poster() {
   const raw = path.join(OUT, 'poster-raw.png');
   const dest = path.join(STORE, 'film', 'poster.png');
   // The end card, last frame. Store images must be RGB with no alpha.
-  remotion('still', 'ByteFilm', raw, `--frame=${FILM_SECONDS * FPS - 1}`, '--image-format=png');
+  remotion('still', 'ByteFilm', raw, `--frame=${filmFramesOf() - 1}`, '--image-format=png');
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   ffmpeg('-i', raw, '-pix_fmt', 'rgb24', dest);
   console.log(`${rel(dest)}  ${size(dest)}`);

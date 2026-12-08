@@ -1,6 +1,6 @@
 # BYTE launch film
 
-A [Remotion](https://www.remotion.dev) project that makes BYTE's 24-second launch film, its poster, and the README GIF. Dev-only: it has its own `package.json`, and `web-ext-config.cjs` keeps the whole folder out of the extension zip.
+A [Remotion](https://www.remotion.dev) project that makes BYTE's 22-second launch film, its poster, and the README GIF. Dev-only: it has its own `package.json`, and `web-ext-config.cjs` keeps the whole folder out of the extension zip.
 
 ## Setup
 
@@ -15,7 +15,9 @@ npm install
 npm run studio
 ```
 
-Opens Remotion Studio in the browser with two compositions: `ByteFilm` (the film) and `HideShortsLoop` (the GIF's source). Edits to `src/` reload live.
+Opens Remotion Studio in the browser with three compositions: `ByteFilm` (the film), `HideShortsLoop` (the GIF's source) and `R7` (the round 7 review). Edits to `src/` reload live.
+
+For audit stills without the Studio, `node scripts/stills.cjs <dir> <composition> name=seconds ...` writes JPEGs to `out/<dir>/`.
 
 ## Render
 
@@ -30,7 +32,7 @@ From the repo root, `npm run film` does the same as `npm run render`. Rendering 
 
 `scripts/render.cjs` uses only Remotion and the ffmpeg that comes with it (`npx remotion ffmpeg`):
 
-- **Film:** H.264 at CRF 18, yuv420p tagged BT.709, AAC 48 kHz. The audio is padded and both streams are cut at exactly 24.0 s.
+- **Film:** H.264 at CRF 18, yuv420p tagged BT.709, AAC 48 kHz. The audio is padded and both streams are cut at exactly the film's length, read from the `ByteFilm` composition (`npx remotion compositions`).
 - **Poster:** the last frame (the end card), saved as RGB with no alpha, like the other store images.
 - **GIF:** `HideShortsLoop` scaled to 960 wide at 15 fps, with one `palettegen` palette for the whole loop. The script stops if the GIF is over 3 MB.
 
@@ -39,9 +41,12 @@ Intermediate files go to `out/`, which is git-ignored. Where each output is uplo
 ## How it's built
 
 - `scripts/build-page.cjs` runs first, before `studio` and every render. It builds the YouTube page and the BYTE popup from the approved store-images review page, `design/reviews/2026-12-08-round-5-store-images.html`. It runs that page's own generator functions and CSS (the "loop" feed: 48 videos, 20 channels), and takes the logo from `lib/mark.js`. Its output is `src/gen/page.json`, which is git-ignored.
-- `src/script.ts` is the timeline: what happens when, in seconds, for the film (`FILM`) and the loop (`LOOP`). Change timings here.
-- `src/Stage.tsx` draws the laptop, the page, the popup, cursor, captions, end card and sounds from a script. It measures the real grid layouts at 4, 5 and 6 per row so the FLIP lands where the page would.
-- BYTE's motion uses the durations and curve in `lib/core.js` `MOTION`, played at 2x length (`SLOW` in `script.ts`) so it reads on video.
+- `src/film/Film.tsx` is the film: its cut list (`SEGMENTS`, the film's length is their sum) and the timeline of each scene, in seconds. Change timings here. It also holds `HideShortsLoop`, the Hide Shorts beat as a 7 s loop.
+- `src/film/parts.tsx` has the type (title cards, the callout with its leader line to the popup row, the end card) and the popup's extra faces: paused, "Keep playing is on" on the watch page, the watch page header.
+- `src/film/picture.ts` redraws the popup's hover picture frame by frame: `popup/wireframe.js`'s markup and preview loop (outline at 450 ms, change at 1150 ms, restart at 3200 ms, restart on a setting change), with `popup.css`'s transitions computed, because the film turns CSS transitions off.
+- `src/script.ts` has the shared layouts (laptop framings, the popup's place at 2x), row positions and the `Script` type.
+- `src/Stage.tsx` draws the laptop, the page, the popup, the cursor and sounds from a script. It measures the real grid layouts (4, 5 and 6 per row, and without thumbnails) so each FLIP lands where the page would, and draws BYTE's real hover highlight (`Core.HIGHLIGHT_SELECTORS`: a dashed outline, nothing revealed).
+- BYTE's motion uses the durations and curve in `lib/core.js` `MOTION`, played at 1.3x length (`SLOW` in `script.ts`) so it reads on video.
 - The popup is shown at exactly 2x, so its 24px logo lands on a 48px grid. The end card logo is `logoSVG(96)`, on whole pixels.
 
 ## Design review round 7
@@ -60,15 +65,19 @@ git -C /tmp/sensory-ui checkout d82a67d34d5ab6e86eabf1a196d4ed55e6f3eebb
 node scripts/render-sfx.mjs /tmp/sensory-ui
 ```
 
-This needs the repo root's dev dependencies (`npm install` there, for Playwright's Chromium). A re-render sounds the same and has the same peaks, but isn't byte-identical: Chromium varies the inaudible tail from run to run. The film uses one sound per beat:
+This needs the repo root's dev dependencies (`npm install` there, for Playwright's Chromium). A re-render sounds the same and has the same peaks, but isn't byte-identical: Chromium varies the inaudible tail from run to run. The film uses at most one sound per beat (times in film seconds):
 
-| Beat | Sound | Volume |
-|---|---|---|
-| 2 | Hide Shorts toggle: `interaction.toggle` | 0.5 |
-| 3 | channel bar chevron: `overlay.open` | 0.3 |
-| 4 | each + click: `interaction.tap` (two taps) | 0.8 |
-| 5 | Hide promos toggle: `interaction.toggle` | 0.5 |
-| 6 | end card: `notification.success` | 0.22 |
+| Time | Beat | Sound | Volume |
+|---|---|---|---|
+| 6.30 | Resume (pause button) | `interaction.toggle` | 0.5 |
+| 8.20 | the mini player appears | `overlay.open` | 0.3 |
+| 11.65 | Hide Shorts on | `interaction.toggle` | 0.5 |
+| 13.25, 13.75 | Videos per row, each + click | `interaction.tap` | 0.8 |
+| 16.25 | Hide thumbnails on | `interaction.toggle` | 0.5 |
+| 17.90 | Channel bar on | `interaction.toggle` | 0.5 |
+| 19.50 | end card | `notification.success` | 0.22 |
+
+Hide promos on and Hide thumbnails off are silent.
 
 ## Credits
 

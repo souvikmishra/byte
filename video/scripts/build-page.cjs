@@ -60,6 +60,9 @@ out = {
     grid5: popupHTML({ feed: 'loop', per: 5, hover: 'grid' }),
     grid6: popupHTML({ feed: 'loop', per: 6, hover: 'grid' }),
     promos: popupHTML({ feed: 'loop', per: 6, hover: 'promos' }),
+    thumbs: popupHTML({ feed: 'loop', per: 6, hover: 'thumbs' }),
+    channelBar: popupHTML({ feed: 'loop', per: 6, hover: 'channelBar' }),
+    miniplayer: popupHTML({ feed: 'loop', per: 6, hover: 'miniplayer' }),
   },
   copy: { feed: feedCopy(F.stat), stat: F.stat },
   mark24: MARK24,
@@ -92,6 +95,30 @@ out = {
 
 const out = ctx.out;
 out.css = css;
+// Hide thumbnails: BYTE hides the thumbnail and appends the video's length to
+// the last metadata row (content.js injectDurations), in the copy's own separator.
+out.cardsNoThumb = out.cards.map(h => {
+  const dur = (h.match(/<span class="vc-dur">([^<]+)<\/span>/) || [])[1];
+  const i = h.lastIndexOf('</div></div></div></div>');
+  if (!dur || i < 0) throw new Error('card markup changed: no duration or metadata row');
+  return h.slice(0, i) + ' · ' + dur + h.slice(i);
+});
+// The popup's real hover picture (popup/wireframe.js builds it, popup.css styles it): its CSS,
+// renamed .wf → .rwf so the round 5 page's simplified .wf rules don't touch it. Dark theme values.
+{
+  const pc = fs.readFileSync(path.join(REPO, 'popup', 'popup.css'), 'utf8');
+  const a = pc.indexOf('/* ── Wireframe'), b = pc.indexOf('/* ── Setting rows');
+  if (a < 0 || b < 0) throw new Error('popup.css: wireframe section markers not found');
+  out.wireframeCSS = `.rwf { --b1: #2a2a2e; --b2: #34343a; --b3: #44444c; --ink: #f4f4f5; --accent: ${ACCENT}; --ease: cubic-bezier(.2, .8, .2, 1); }\n`
+    + pc.slice(a, b).replace(/\.wf\b/g, '.rwf').replace(/\.wf-/g, '.rwf-');
+}
+// The popup's play icon (shown on the pause button while BYTE is paused), from popup/popup.html.
+{
+  const ph = fs.readFileSync(path.join(REPO, 'popup', 'popup.html'), 'utf8');
+  const m = ph.match(/<svg class="icon icon-play"[\s\S]*?<\/svg>/);
+  if (!m) throw new Error('popup.html: icon-play not found');
+  out.playIcon = m[0].replace('class="icon icon-play"', 'class="pp-ico"');
+}
 out.logo = {};
 for (const h of [48, 72, 96]) out.logo[h] = Mark.logoSVG(h, ACCENT, WORD);
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

@@ -10,30 +10,14 @@ import page from '../gen/page.json';
 import { Stage } from '../Stage';
 import { Layout, REACT, Script } from '../script';
 import { Results, SCENE_CSS, Watch, QUERY } from './Scenes';
+import { Callout, Card, EndCardType, FACE, Logo, TYPE_CSS } from '../film/parts';
 
 const P = page as any;
-const R = P.r7;
 export type Tr = 'split' | 'cards' | 'callouts';
 export type Props = { tr: Tr; shot: string; clip?: boolean };
 
-const INK = '#141416', WHITE = '#F4F4F5', GREY = '#9F9FA8', LIME = '#C6F135';
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
-
-// ── The popup's faces (real copy from lib/core.js pageCopy and FEATURES) ──
-const setWhere = (h: string, w: string) => h.replace('<span class="pp-where">your home feed</span>', `<span class="pp-where">${w}</span>`);
-const textFace = (h: string, hl: string, sub: string) => h.replace(/<div class="pp-win">[\s\S]*?Hold to compare<\/span><\/div>/,
-  `<div class="pp-win"><div><p class="pp-hl" style="font-size:15px;font-weight:600;letter-spacing:0">${hl}</p><p class="pp-sub" style="max-width:250px">${sub}</p></div><span class="pp-compare">${R.compare}Hold to compare</span></div>`);
-const FACE = {
-  // Watch page, Keep playing off, the cursor on its row: the feature's picture.
-  keepHover: setWhere(R.popup.miniplayer, ''),
-  // Watch page, Keep playing on (pageCopy: status.page === 'watch' && miniplayer).
-  keepOn: textFace(setWhere(R.popup.idle, ''), 'Keep playing is on', 'Search or browse; this video keeps playing in the corner.'),
-  shortsHover: R.popup.shorts,
-  // Watch page header (no "your home feed"); only its header and rows show under a hover face.
-  watchIdle: setWhere(R.popup.idle, ''),
-  allOn: R.allOn,
-};
 
 // Popup geometry (unscaled): head 50, window 168 + 8, rows 36px from y 226.
 const rowY = (r: number) => 244 + 36 * r;
@@ -44,7 +28,7 @@ const OFF = { shorts: 0, promos: 0, thumbs: 0, mini: 0, bar: 0 };
 const script = (o: Partial<Script>): Script => ({
   duration: 3, camera: [{ t: 0, l: { x: 28, y: 191, s: 0.8 } }], popup: [[-1, 99]], window: [{ t: 0, id: 'idle' }],
   rowHover: [{ t: 0, row: -1 }], switches: {}, shorts: [], per: [], promoHide: null, barOpen: null, barClose: null,
-  mini: null, scroll: null, cursor: { show: [], keys: [], clicks: [] }, captions: [], sfx: [], endCard: null,
+  mini: null, scroll: null, cursor: { show: [], keys: [], clicks: [] }, captions: [], sfx: [],
   fixed: OFF, bar: false, popMask: 449, ...o,
 });
 
@@ -67,9 +51,6 @@ const POP = {
 };
 
 // ── Text overlays ──
-const Logo: React.FC<{ h: 48 | 72 | 96; style?: React.CSSProperties }> = ({ h, style }) => (
-  <div style={{ height: h, ...style }} dangerouslySetInnerHTML={{ __html: P.logo[h] }} />
-);
 const fadeIn = (now: number, t0: number, d = 0.25) => ({
   opacity: interpolate(now, [t0, t0 + d], [0, 1], clamp),
   translate: `0px ${Math.round(12 * (1 - interpolate(now, [t0, t0 + d], [0, 1], { ...clamp, easing: EASE })))}px`,
@@ -86,28 +67,6 @@ const SplitCol: React.FC<{ head: string; sub: string; style?: React.CSSPropertie
   </>
 );
 
-// 2 · Title cards: full-screen ink, huge white words, the accent once at most.
-const Card: React.FC<{ kicker?: string; kickerLime?: boolean; lines: string[] }> = ({ kicker, kickerLime, lines }) => (
-  <AbsoluteFill style={{ background: INK, justifyContent: 'center', paddingLeft: 168 }}>
-    {kicker && <p className="t-h" style={{ fontSize: 56, lineHeight: '64px', color: kickerLime ? LIME : GREY, marginBottom: 20 }}>{kicker}</p>}
-    {lines.map(l => <p key={l} className="t-h" style={{ fontSize: 168, lineHeight: '176px', letterSpacing: '-.035em' }}>{l}</p>)}
-  </AbsoluteFill>
-);
-
-// 3 · Callouts: a label pinned beside the switch being flipped.
-const Callout: React.FC<{ pop: Layout; row: number; name: string; words: string; style?: React.CSSProperties }> = ({ pop, row, name, words, style }) => {
-  const y = pop.y + rowY(row) * pop.s;
-  return (
-    <div style={{ position: 'absolute', right: 1920 - pop.x + 24, top: y, translate: '0 -50%', display: 'flex', alignItems: 'center', gap: 0, ...style }}>
-      <div style={{ padding: '22px 34px 26px', borderRadius: 24, background: 'rgba(20,20,22,.94)', boxShadow: '0 0 0 1px rgba(255,255,255,.14), 0 24px 60px -12px rgba(0,0,0,.8)' }}>
-        <p className="t-h" style={{ fontSize: 44, lineHeight: '52px', color: LIME }}>{name}</p>
-        <p className="t-h" style={{ fontSize: 72, lineHeight: '80px', whiteSpace: 'nowrap', marginTop: 4 }}>{words}</p>
-      </div>
-      <span style={{ width: 24, height: 2, background: 'rgba(255,255,255,.5)' }} />
-    </div>
-  );
-};
-
 // End cards. Copy: owner's v2 line.
 const END_H = ['Hide Shorts', 'for YouTube,', 'and much more.'];
 const EndLeft: React.FC<{ size?: number }> = ({ size = 88 }) => (
@@ -117,19 +76,7 @@ const EndLeft: React.FC<{ size?: number }> = ({ size = 88 }) => (
     <p className="t-s" style={{ fontSize: 40, lineHeight: '50px', marginTop: 28 }}>Free for Chrome and Firefox</p>
   </div>
 );
-const EndCardType: React.FC = () => (
-  <AbsoluteFill style={{ background: INK, justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
-    <Logo h={96} style={{ marginBottom: 56 }} />
-    <p className="t-h" style={{ fontSize: 120, lineHeight: '132px', letterSpacing: '-.03em' }}>Hide Shorts for YouTube,</p>
-    <p className="t-h" style={{ fontSize: 120, lineHeight: '132px', letterSpacing: '-.03em' }}>and much more.</p>
-    <p className="t-s" style={{ fontSize: 44, lineHeight: '54px', marginTop: 36 }}>Free for Chrome and Firefox</p>
-  </AbsoluteFill>
-);
-
-const R7_CSS = `${SCENE_CSS}
-.t-h { margin: 0; color: ${WHITE}; font-family: var(--sys); font-weight: 680; letter-spacing: -.025em; }
-.t-s { margin: 0; color: ${GREY}; font-family: var(--sys); font-weight: 450; letter-spacing: -.005em; }
-`;
+const R7_CSS = `${SCENE_CSS}${TYPE_CSS}`;
 
 // ── The shots ──
 export const Round7: React.FC<Props> = ({ tr, shot, clip = false }) => {

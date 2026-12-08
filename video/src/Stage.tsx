@@ -14,7 +14,7 @@ import {
 } from 'remotion';
 import { Audio } from '@remotion/media';
 import page from './gen/page.json';
-import { L, Layout, MS, POP, PROMO_AT, SCREEN, Script, WindowId } from './script';
+import { Layout, MS, POP, PROMO_AT, SCREEN, Script, WindowId } from './script';
 
 const P = page as any;
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1); // MOTION.EASE = popup.css --ease
@@ -55,7 +55,7 @@ function shelfAt(s: Script, now: number) {
 
 // ─────────────────────────── Measuring (once per tab) ───────────────────────────
 type Rect = { x: number; y: number; w: number };
-type Measure = { r4: Rect[]; r5: Rect[]; r6: Rect[]; shelfDy: number; promoDy: number; panelH: number; promoTop: number };
+type Measure = { r4: Rect[]; r5: Rect[]; r6: Rect[]; r6n: Rect[]; r6t: Rect[]; shelfDy: number; promoDy: number; panelH: number; promoTop: number; barH: number };
 const rectsOf = (el: HTMLElement | null): Rect[] =>
   el ? [...el.querySelectorAll<HTMLElement>('[data-i]')].map(c => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth })) : [];
 
@@ -73,9 +73,9 @@ const Promo: React.FC<{ style?: React.CSSProperties }> = ({ style }) => (
 );
 
 // Grid children in DOM order: row 1, the Shorts shelf, more videos, the promo shelf (before PROMO_AT), the rest.
-const GridItems: React.FC<{ shelf: boolean; promo: boolean; card?: (i: number) => React.CSSProperties; shelfStyle?: React.CSSProperties; promoStyle?: React.CSSProperties }> = ({ shelf, promo, card, shelfStyle, promoStyle }) => {
+const GridItems: React.FC<{ shelf: boolean; promo: boolean; noThumbs?: boolean; card?: (i: number) => React.CSSProperties; shelfStyle?: React.CSSProperties; promoStyle?: React.CSSProperties }> = ({ shelf, promo, noThumbs, card, shelfStyle, promoStyle }) => {
   const items: React.ReactNode[] = [];
-  P.cards.forEach((html: string, i: number) => {
+  (noThumbs ? P.cardsNoThumb : P.cards).forEach((html: string, i: number) => {
     if (i === 4 && shelf) items.push(<section key="shelf" className="sh-shelf in-grid" style={shelfStyle} dangerouslySetInnerHTML={{ __html: P.shelf }} />);
     if (i === PROMO_AT && promo) items.push(<Promo key="promo" style={promoStyle} />);
     items.push(<div key={i} data-i={i} style={card?.(i)} dangerouslySetInnerHTML={{ __html: html }} />);
@@ -85,34 +85,47 @@ const GridItems: React.FC<{ shelf: boolean; promo: boolean; card?: (i: number) =
 
 const Measurer: React.FC<{ onDone: (m: Measure) => void }> = ({ onDone }) => {
   const g4s = useRef<HTMLDivElement>(null), g4 = useRef<HTMLDivElement>(null), g5 = useRef<HTMLDivElement>(null);
-  const g6 = useRef<HTMLDivElement>(null), g6n = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
+  const g6 = useRef<HTMLDivElement>(null), g6n = useRef<HTMLDivElement>(null), g6t = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const r4s = rectsOf(g4s.current), r4 = rectsOf(g4.current), r6 = rectsOf(g6.current), r6n = rectsOf(g6n.current);
     onDone({
-      r4, r5: rectsOf(g5.current), r6,
+      r4, r5: rectsOf(g5.current), r6, r6n, r6t: rectsOf(g6t.current),
+      barH: bar.current?.offsetHeight ?? 0,
       shelfDy: r4s[4].y - r4[4].y,
       promoDy: r6[PROMO_AT].y - r6n[PROMO_AT].y,
       panelH: panel.current?.offsetHeight ?? 0,
       promoTop: (g6.current?.querySelector<HTMLElement>('.promo')?.offsetTop) ?? 0,
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const grid = (ref: React.RefObject<HTMLDivElement>, per: number, shelf: boolean, promo: boolean) => (
-    <div className={per === 6 ? 'per6' : ''}>
+  const grid = (ref: React.RefObject<HTMLDivElement>, per: number, shelf: boolean, promo: boolean, noThumbs = false) => (
+    <div className={`${per === 6 ? 'per6' : ''}${noThumbs ? ' no-thumbs' : ''}`}>
       <div ref={ref} className="yt-grid" style={{ position: 'relative', ['--per-row' as any]: per }}>
-        <GridItems shelf={shelf} promo={promo} />
+        <GridItems shelf={shelf} promo={promo} noThumbs={noThumbs} />
       </div>
     </div>
   );
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 0, visibility: 'hidden', pointerEvents: 'none' }} aria-hidden>
-      {grid(g4s, 4, true, true)}{grid(g4, 4, false, true)}{grid(g5, 5, false, true)}{grid(g6, 6, false, true)}{grid(g6n, 6, false, false)}
+      {grid(g4s, 4, true, true)}{grid(g4, 4, false, true)}{grid(g5, 5, false, true)}{grid(g6, 6, false, true)}{grid(g6n, 6, false, false)}{grid(g6t, 6, false, false, true)}
       <div className="bb"><div ref={panel} dangerouslySetInnerHTML={{ __html: P.barPanel }} /></div>
+      <div ref={bar} className="bb"><div dangerouslySetInnerHTML={{ __html: P.barRow }} /></div>
     </div>
   );
 };
 
+// The popup's hover outline (content.js applyHighlight, Core.buildHighlightCSS: outline only, so
+// what BYTE hides stays hidden), on the copy's stand-ins for Core.HIGHLIGHT_SELECTORS.
+const HIGHLIGHT: Record<string, string> = {
+  shorts: '.yt .sh-shelf.in-grid, .yt .m-shorts',
+  grid: '.yt .yt-grid > [data-i]',
+  promos: '.yt .promo',
+  thumbs: '.yt .yt-grid .vc-thumb',
+  channelBar: '.yt .bb .bb-row', // the bar's row: .bb's own box runs to the scroll box's clipped edges
+};
+
 // ─────────────────────────── The YouTube copy ───────────────────────────
-const YouTube: React.FC = () => {
+export const YouTube: React.FC = () => {
   const s = useScript();
   const { now } = useNow();
   const [m, setM] = useState<Measure | null>(null);
@@ -139,6 +152,19 @@ const YouTube: React.FC = () => {
   const bp = s.barOpen === null ? 0 : folding ? 1 - prog(now, s.barClose!, MS.fold) : prog(now, s.barOpen, MS.unfold);
   const panelOp = folding ? Math.max(0, 1 - (1 - bp) / 0.6) : bp < 0.4 ? 0 : (bp - 0.4) / 0.6;
   const mini = s.mini === null ? 0 : prog(now, s.mini, 0.3, Easing.out(Easing.cubic));
+  // Channel bar switched on: BYTE inserts it above the grid's contents; inside the FLIPping grid it
+  // fades in lifting 4px (SHOW_MS) while the cards FLIP down from where they were (FLIP_MS).
+  const barOn = s.bar !== false && (s.barShow === undefined || now >= s.barShow);
+  const barIn = s.barShow === undefined ? 1 : prog(now, s.barShow, MS.show);
+  const barFlip = s.barShow === undefined ? 1 : prog(now, s.barShow, MS.flip);
+  // Hide thumbnails: the thumbnails fade lifting 4px (HIDE_MS), then BYTE commits (titles only, the
+  // length added to the metadata row) and the cards FLIP up without scaling. Showing them again
+  // commits at once (the thumbnails are inside moving cards, so they don't fade) and the cards FLIP down.
+  const th = lastAt(s.thumbs ?? [], now);
+  const noThumbs = !!th && th.hidden && now >= th.t + MS.hide;
+  const thumbOp = th && th.hidden && !noThumbs ? 1 - prog(now, th.t, MS.hide) : 1;
+  const thumbFlip = !th ? 1 : th.hidden ? (noThumbs ? prog(now, th.t + MS.hide, MS.flip) : 1) : prog(now, th.t, MS.flip);
+  const hl = lastAt(s.highlight ?? [], now)?.f ?? null;
 
   const rects: Record<number, Rect[]> = m ? { 4: m.r4, 5: m.r5, 6: m.r6 } : {};
   const card = (i: number): React.CSSProperties => {
@@ -150,6 +176,10 @@ const YouTube: React.FC = () => {
     }
     if (i >= 4 && shelf.dir !== 0) dy += shelf.dir * m.shelfDy * (1 - shelf.flipT);
     if (i >= PROMO_AT && !promoPresent) dy += m.promoDy * (1 - promoFlip);
+    if (th && thumbFlip < 1) {
+      const [b, a] = th.hidden ? [m.r6n[i], m.r6t[i]] : [m.r6t[i], m.r6n[i]];
+      dx += (b.x - a.x) * (1 - thumbFlip); dy += (b.y - a.y) * (1 - thumbFlip);
+    }
     if (!dx && !dy && sc === 1) return {};
     return { translate: `${dx}px ${dy}px`, scale: String(sc), transformOrigin: '0 0' };
   };
@@ -168,7 +198,7 @@ const YouTube: React.FC = () => {
         <nav className="yt-mini">
           <div className="m-item on" dangerouslySetInnerHTML={{ __html: `${shorts.home}Home` }} />
           {/* A narrow target: BYTE fades it (scale .96); the items below snap at commit, as in BYTE (no FLIP outside the grid). */}
-          {tab.present && <div className="m-item" style={{ opacity: tab.opacity, scale: String(tab.sc) }} dangerouslySetInnerHTML={{ __html: `${shorts.short}Shorts` }} />}
+          {tab.present && <div className="m-item m-shorts" style={{ opacity: tab.opacity, scale: String(tab.sc) }} dangerouslySetInnerHTML={{ __html: `${shorts.short}Shorts` }} />}
           <div className="m-item" dangerouslySetInnerHTML={{ __html: `${shorts.subs}Subscriptions` }} />
           <div className="m-item" dangerouslySetInnerHTML={{ __html: `${shorts.you}You` }} />
         </nav>
@@ -177,19 +207,24 @@ const YouTube: React.FC = () => {
           <div style={{ position: 'relative', height: SCREEN.h - SCREEN.bar - 112, overflow: 'hidden' }}>
             <div style={{ translate: `0px ${-scrollY}px` }}>
               <Measurer onDone={done} />
-              <div className={`bb${bp > 0 ? ' open' : ''}`}>
-                <style>{`.bb .bb-row .chev-i { transform: rotate(${180 * bp}deg) !important; }`}</style>
-                {s.bar !== false && <div dangerouslySetInnerHTML={{ __html: P.barRow }} />}
-                {bp > 0 && m && (
-                  <div style={{ height: m.panelH * bp, overflow: 'hidden', opacity: panelOp, translate: `0px ${-4 * (1 - bp)}px`, scale: String(0.98 + 0.02 * bp) }}
-                    dangerouslySetInnerHTML={{ __html: P.barPanel }} />
-                )}
-              </div>
-              <div className={per === 6 ? 'per6' : ''}>
+              {barOn && (
+                <div className={`bb${bp > 0 ? ' open' : ''}`} style={barIn < 1 ? { opacity: barIn, translate: `0px ${-4 * (1 - barIn)}px` } : undefined}>
+                  <style>{`.bb .bb-row .chev-i { transform: rotate(${180 * bp}deg) !important; }`}</style>
+                  <div dangerouslySetInnerHTML={{ __html: P.barRow }} />
+                  {bp > 0 && m && (
+                    <div style={{ height: m.panelH * bp, overflow: 'hidden', opacity: panelOp, translate: `0px ${-4 * (1 - bp)}px`, scale: String(0.98 + 0.02 * bp) }}
+                      dangerouslySetInnerHTML={{ __html: P.barPanel }} />
+                  )}
+                </div>
+              )}
+              {hl && HIGHLIGHT[hl] && <style>{`${HIGHLIGHT[hl]} { outline: 2px dashed #C6F135 !important; outline-offset: 2px !important; }`}</style>}
+              {thumbOp < 1 && <style>{`.yt-grid .vc-thumb { opacity: ${thumbOp.toFixed(3)}; translate: 0px ${(-4 * (1 - thumbOp)).toFixed(2)}px; }`}</style>}
+              <div className={`${per === 6 ? 'per6' : ''}${noThumbs ? ' no-thumbs' : ''}`} style={barFlip < 1 && m ? { translate: `0px ${-m.barH * (1 - barFlip)}px` } : undefined}>
                 <div className="yt-grid" style={{ position: 'relative' }}>
                   <GridItems
                     shelf={shelf.present}
                     promo={promoPresent}
+                    noThumbs={noThumbs}
                     card={card}
                     shelfStyle={{ opacity: shelf.opacity, translate: `0px ${shelf.ty}px` }}
                     promoStyle={{ opacity: 1 - promoP, translate: `0px ${-4 * promoP}px` }}
@@ -282,6 +317,11 @@ const Popup: React.FC = () => {
   const curOp = !prev ? 1 : sameKind ? interpolate(now, [cur.t, cur.t + 4 * fr], [0, 1], clamp) : interpolate(now, [cur.t + 3 * fr, cur.t + 7 * fr], [0, 1], clamp);
   const prevOp = !prev ? 0 : sameKind ? 1 : interpolate(now, [cur.t, cur.t + 3 * fr], [1, 0], clamp);
   const html = (key: string) => tagPopup(s.popupFor?.(key) ?? P.popup[key] ?? P.popup.idle, per);
+  const face = (key: string) => { const h = s.picture?.(key, now); return h ? tagPopup(h, per) : html(key); };
+  const bases = s.base ?? [{ t: 0, key: 'idle' }];
+  const bCur = lastAt(bases, now) ?? bases[0];
+  const baseNow = { key: bCur.key, prev: bases[bases.indexOf(bCur) - 1]?.key as string | undefined };
+  const baseIn = prog(now, bCur.t, 0.15);
 
   // Row hover wash.
   const hv = lastAt(s.rowHover, now)!;
@@ -309,9 +349,11 @@ const Popup: React.FC = () => {
       WebkitMaskImage: `linear-gradient(#000 0, #000 ${(s.popMask ?? 449) - 11}px, transparent ${s.popMask ?? 449}px)`,
     }}>
       <style>{css}</style>
-      <div className="pp-base" dangerouslySetInnerHTML={{ __html: html('idle') }} />
-      {prev && prevOp > 0 && <div style={{ position: 'absolute', inset: 0, clipPath: clip, opacity: prevOp }} dangerouslySetInnerHTML={{ __html: html(prev.key) }} />}
-      <div style={{ position: 'absolute', inset: 0, clipPath: clip, opacity: curOp }} dangerouslySetInnerHTML={{ __html: html(cur.key) }} />
+      {/* The header and rows. A change (Resume: the rows undim, the play button turns back into pause) cross-fades over --snap 150ms. */}
+      {baseNow.prev && baseIn < 1 && <div className="pp-base" dangerouslySetInnerHTML={{ __html: html(baseNow.prev) }} />}
+      <div className="pp-base" style={baseNow.prev && baseIn < 1 ? { position: 'absolute', inset: 0, opacity: baseIn } : undefined} dangerouslySetInnerHTML={{ __html: html(baseNow.key) }} />
+      {prev && prevOp > 0 && <div style={{ position: 'absolute', inset: 0, clipPath: clip, opacity: prevOp }} dangerouslySetInnerHTML={{ __html: face(prev.key) }} />}
+      <div style={{ position: 'absolute', inset: 0, clipPath: clip, opacity: curOp }} dangerouslySetInnerHTML={{ __html: face(cur.key) }} />
     </div>
   );
 };
@@ -356,25 +398,6 @@ const Captions: React.FC = () => {
   );
 };
 
-const EndCard: React.FC = () => {
-  const s = useScript();
-  const { now, fps } = useNow();
-  if (s.endCard === null || now < s.endCard) return null;
-  const rise = (delay: number, dist: number) => {
-    const t = now - s.endCard! - delay;
-    const v = spring({ frame: Math.round(t * fps), fps, config: { damping: 14, stiffness: 140, mass: 0.8 } });
-    return { opacity: interpolate(t, [0, 0.23], [0, 1], clamp), translate: `0px ${Math.round((1 - v) * dist)}px` };
-  };
-  return (
-    // Integer top (96 + 48 + 2×112 + 28 + 50 = 446 tall, centred), no scale: the logo stays on the pixel grid.
-    <div style={{ position: 'absolute', left: 120, top: 317, width: 700 }}>
-      <div style={{ height: 96, marginBottom: 48, ...rise(0, 16) }} dangerouslySetInnerHTML={{ __html: P.logo[96] }} />
-      <p className="cap-h" style={{ fontSize: 104, lineHeight: '112px', color: '#f4f4f5', ...rise(0.07, 40) }}>Hide Shorts<br />for YouTube</p>
-      <p className="cap-s" style={{ fontSize: 40, lineHeight: '50px', marginTop: 28, color: '#b5b5ba', ...rise(0.17, 26) }}>Free for Chrome and Firefox</p>
-    </div>
-  );
-};
-
 const Sfx: React.FC = () => {
   const s = useScript();
   const { fps } = useVideoConfig();
@@ -402,23 +425,18 @@ const camera = (s: Script, now: number): Layout => {
     }
     break;
   }
-  const last = k[k.length - 1];
-  if (s.endCard !== null && now > last.t) {
-    // A slow 1.5% push-in on the end hold, about the laptop's centre.
-    const push = interpolate(now, [last.t, s.duration], [0, 0.015], clamp);
-    const s1 = l.s * (1 + push);
-    l = { x: l.x - (1474 * (s1 - l.s)) / 2, y: l.y - (873 * (s1 - l.s)) / 2, s: s1 };
-  }
   return l;
 };
 
 const BASE_CSS = `${P.css}
+${P.wireframeCSS}
 *, *::before, *::after { transition: none !important; animation: none !important; }
 .win-ext svg { width: 16px; height: 16px; }
 .yt-grid { row-gap: 40px; }
 .per6 .yt-grid { row-gap: 24px; }
 .wf.has-mp::after { content: ''; position: absolute; right: 8px; bottom: 6px; width: 34%; height: 40%; border-radius: 5px; background: linear-gradient(#C6F135, #C6F135) 9px calc(100% - 7px) / 36% 2px no-repeat, #141416; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .sh-shelf.in-grid { grid-column: 1 / -1; padding: 4px 0 0; }
+.no-thumbs .vc-thumb { display: none; }
 .cap { position: absolute; display: flex; align-items: center; height: 84px; padding: 0 38px; border-radius: 42px; white-space: nowrap;
   background: #18181b; color: #f4f4f5; font: 650 44px/1 var(--sys); letter-spacing: -.015em;
   box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 14px 36px -10px rgba(0,0,0,.7); }
@@ -454,7 +472,6 @@ export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; childre
         <Captions />
         <Popup />
         <Cursor />
-        <EndCard />
         {children}
         <Sfx />
       </AbsoluteFill>
@@ -462,4 +479,3 @@ export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; childre
   );
 };
 
-export { L };

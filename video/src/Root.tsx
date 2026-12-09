@@ -4,9 +4,9 @@ import { Round7, Props as R7Props } from './r7/Round7';
 
 export const RemotionRoot: React.FC = () => (
   <>
-    {/* The launch film (storyboard v2), 16:9. */}
+    {/* The launch film (storyboard v3), 16:9. */}
     <Composition id="ByteFilm" component={Film} durationInFrames={FILM_FRAMES} fps={30} width={1920} height={1080} />
-    {/* README GIF source: the film's Hide Shorts beat as a seamless loop (rendered at 1080p, scaled to 960 wide). */}
+    {/* README GIF source: the film's Hide Shorts beat (beat 8) as a seamless loop (rendered at 1080p, scaled to 960 wide). */}
     <Composition id="HideShortsLoop" component={Loop} durationInFrames={LOOP.duration * 30} fps={30} width={1920} height={1080} />
     {/* Design review round 7 (caption treatments for storyboard v2): stills and short clips. */}
     <Composition id="R7" component={Round7 as React.FC<R7Props>} durationInFrames={90} fps={30} width={1920} height={1080}

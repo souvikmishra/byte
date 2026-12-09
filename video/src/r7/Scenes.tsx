@@ -1,19 +1,30 @@
 // Storyboard v2's new YouTube scenes, in the round 5 copy's style (no logo, no
 // red, made-up channels): a watch page, the search box being typed into, and
-// the results page with YouTube's mini player.
+// the results page with YouTube's mini player. Storyboard v3 passes `data`
+// (page.json v3: the sourdough tutorial and the flour search), a playing clock,
+// and `fly`: the video moving from the player into the mini player.
 import React from 'react';
+import { Easing, interpolate } from 'remotion';
 import page from '../gen/page.json';
-import { SCREEN } from '../script';
+import { RECT, SCREEN } from '../script';
 
 const P = page as any;
 const R = P.r7;
-type V = { title: string; ch: string; photo: string; thumb: string; dur: string; views: string; age: string };
+type V = { title: string; ch: string; photo: string; thumb: string; dur: string; views: string; age: string; desc?: string };
+export type SceneData = { playing: V; upNext: V[]; results: V[]; shorts: { title: string; views: string; thumb: string }[]; miniPlayer?: string; query?: string };
+export const V3: SceneData = P.v3;
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const durSec = (d: string) => d.split(':').reduce((a, b) => a * 60 + Number(b), 0);
+export const clockText = clock;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
 export const QUERY = 'sourdough starter';
 
-const mast = (query: string, caret: boolean) => P.mast.replace('<span class="in">Search</span>',
-  query ? `<span class="in" style="color:var(--yt-text)">${esc(query)}${caret ? '<i class="caret"></i>' : ''}</span>` : '<span class="in">Search</span>');
+// focus: YouTube's focused search box (its border turns blue; the empty box shows the caret).
+const mast = (query: string, caret: boolean, focus = false) => P.mast.replace('<span class="in">Search</span>',
+  query || focus
+    ? `<span class="in${focus ? ' focus' : ''}" style="color:var(--yt-text)">${esc(query)}${caret ? '<i class="caret"></i>' : ''}</span>`
+    : '<span class="in">Search</span>');
 
 const Ico: React.FC<{ d: string; className?: string }> = ({ d, className }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden dangerouslySetInnerHTML={{ __html: d }} />
@@ -30,19 +41,23 @@ const Thumb: React.FC<{ v: V; className: string }> = ({ v, className }) => (
 );
 
 // The watch page. `frozen` 0..1: the player stops (greys out, shows its play button).
-export const Watch: React.FC<{ query?: string; caret?: boolean; frozen?: number; played?: number }> = ({ query = '', caret = false, frozen = 0, played = 0.38 }) => {
-  const v: V = R.playing;
+// `at`: the playing video's time in seconds (v3); it drives the clock, the progress bar and a slow drift of the picture.
+export const Watch: React.FC<{ query?: string; caret?: boolean; focus?: boolean; frozen?: number; played?: number; at?: number; data?: SceneData }> = ({ query = '', caret = false, focus = false, frozen = 0, played = 0.38, at, data }) => {
+  const v: V = (data ?? R).playing;
+  const up: V[] = (data ?? R).upNext;
+  const fr = at === undefined ? played : at / durSec(v.dur);
+  const art: React.CSSProperties = at === undefined ? {} : { backgroundSize: '112% auto', backgroundPosition: `${(30 + 6 * (at % 60)).toFixed(2)}% 50%` };
   return (
     <div className="yt r7" style={{ width: SCREEN.w, height: SCREEN.h - SCREEN.bar, position: 'relative', overflow: 'hidden' }}>
-      <div dangerouslySetInnerHTML={{ __html: mast(query, caret) }} />
+      <div dangerouslySetInnerHTML={{ __html: mast(query, caret, focus) }} />
       <div className="w-body">
         <div className="w-pri">
           <div className="w-player">
-            <div className="w-art" style={{ background: v.thumb, filter: `grayscale(${frozen}) brightness(${1 - 0.45 * frozen})` }} />
-            <div className="w-prog"><i style={{ width: `${played * 100}%` }} /></div>
+            <div className="w-art" style={{ background: v.thumb, ...art, filter: `grayscale(${frozen}) brightness(${1 - 0.45 * frozen})` }} />
+            <div className="w-prog"><i style={{ width: `${fr * 100}%` }} /></div>
             <div className="w-ctl">
               <Ico d={frozen > 0.5 ? PLAY : PAUSE} /><Ico d={NEXT} /><Ico d={VOL} />
-              <span className="w-time">{`14:25 / ${v.dur}`}</span><span className="sp" /><Ico d={GEAR} /><Ico d={FULL} />
+              <span className="w-time">{`${at === undefined ? '14:25' : clock(at)} / ${v.dur}`}</span><span className="sp" /><Ico d={GEAR} /><Ico d={FULL} />
             </div>
             {frozen > 0 && <div className="w-big" style={{ opacity: frozen, scale: String(0.9 + 0.1 * frozen) }}><Ico d={PLAY} /></div>}
           </div>
@@ -55,7 +70,7 @@ export const Watch: React.FC<{ query?: string; caret?: boolean; frozen?: number;
           </div>
         </div>
         <div className="w-sec">
-          {(R.upNext as V[]).map(u => (
+          {up.map(u => (
             <div className="cc" key={u.title}>
               <Thumb v={u} className="cc-th" />
               <div style={{ minWidth: 0 }}><div className="cc-t">{u.title}</div><div className="cc-s">{u.ch}</div><div className="cc-s">{`${u.views} views · ${u.age}`}</div></div>
@@ -69,8 +84,12 @@ export const Watch: React.FC<{ query?: string; caret?: boolean; frozen?: number;
 
 // The search results. Hide Shorts is off, so YouTube's Shorts shelf shows; `mini` 0..1 brings in
 // YouTube's mini player (Keep playing), `t` seconds into it moves its progress and picture.
-export const Results: React.FC<{ query?: string; mini?: number; t?: number; shortsShelf?: boolean }> = ({ query = QUERY, mini = 0, t = 0, shortsShelf = true }) => {
-  const res: V[] = R.results;
+// v3: `fly` 0..1 moves the video from the watch page's player into the mini player (then its
+// title row fades in), and `at` is the playing video's time.
+export const Results: React.FC<{ query?: string; mini?: number; t?: number; shortsShelf?: boolean; data?: SceneData; fly?: number; at?: number }> = ({ query: q, mini = 0, t = 0, shortsShelf = true, data, fly, at = 0 }) => {
+  const D = data ?? R;
+  const res: V[] = D.results;
+  const query: string = q ?? D.query ?? QUERY;
   const item = (v: V) => (
     <div className="rr" key={v.title}>
       <Thumb v={v} className="rr-th" />
@@ -78,14 +97,14 @@ export const Results: React.FC<{ query?: string; mini?: number; t?: number; shor
         <div className="rr-t">{v.title}</div>
         <div className="rr-m">{`${v.views} views · ${v.age}`}</div>
         <div className="rr-c"><img src={v.photo} alt="" />{v.ch}</div>
-        <div className="rr-d">Everything I wish I'd known about starters, from the first feed to a loaf you'd serve to friends.</div>
+        <div className="rr-d">{v.desc ?? "Everything I wish I'd known about starters, from the first feed to a loaf you'd serve to friends."}</div>
       </div>
     </div>
   );
   const shelf = (
     <section className="sh-shelf r-shelf" key="shelf">
       <div className="sh-h">Shorts</div>
-      <div className="sh-row">{(R.shorts as { title: string; views: string; thumb: string }[]).map(s => (
+      <div className="sh-row">{(D.shorts as { title: string; views: string; thumb: string }[]).map(s => (
         <div className="sc" key={s.title}><span className="sc-thumb" style={{ background: s.thumb }} /><div className="sc-t">{s.title}</div><div className="sc-v">{s.views}</div></div>
       ))}</div>
     </section>
@@ -103,9 +122,13 @@ export const Results: React.FC<{ query?: string; mini?: number; t?: number; shor
         </nav>
         <main className="yt-main">
           <div className="yt-chips">{chips.map((c, i) => <span key={c} className={`chip${i ? '' : ' on'}`}>{c}</span>)}</div>
-          <div className="r-list">{[item(res[0]), shortsShelf ? shelf : null, item(res[1]), item(res[2])]}</div>
+          <div className="r-list">{data
+            // v3: two results, then the Shorts shelf, so the page reads as results, not Shorts.
+            ? [item(res[0]), item(res[1]), shortsShelf ? shelf : null, item(res[2])]
+            : [item(res[0]), shortsShelf ? shelf : null, item(res[1]), item(res[2])]}</div>
         </main>
       </div>
+      {fly !== undefined && <MiniFly data={D} fly={fly} at={at} />}
       {mini > 0 && (
         <div style={{ position: 'absolute', inset: 0, opacity: mini, translate: `0px ${16 * (1 - mini)}px` }}>
           <style>{`.yt-mp .mp-vid { background-size: 116% auto !important; background-position: ${(10 + 11 * t).toFixed(2)}% 50% !important; }`}</style>
@@ -116,7 +139,34 @@ export const Results: React.FC<{ query?: string; mini?: number; t?: number; shor
   );
 };
 
+// The video leaves the player for YouTube's mini player: the picture moves and shrinks from the
+// player's rect to the mini player's (0..0.8 of fly), then the mini player's title row fades in.
+const MiniFly: React.FC<{ data: SceneData; fly: number; at: number }> = ({ data, fly, at }) => {
+  const v = data.playing;
+  const p = Easing.bezier(0.2, 0.8, 0.2, 1)(Math.min(1, fly / 0.8));
+  const a = RECT.player, b = RECT.miniVid;
+  const lerp = (k: keyof typeof a) => a[k] + (b[k] - a[k]) * p;
+  const fr = at / durSec(v.dur);
+  const drift = `${(30 + 6 * (at % 60)).toFixed(2)}% 50%`;
+  if (fly < 0.8) {
+    return (
+      <div style={{ position: 'absolute', left: lerp('x'), top: lerp('y'), width: lerp('w'), height: lerp('h'), borderRadius: 12, overflow: 'hidden', zIndex: 5, boxShadow: '0 16px 40px -8px rgba(0,0,0,.6)' }}>
+        <div style={{ position: 'absolute', inset: 0, background: v.thumb, backgroundSize: '112% auto', backgroundPosition: drift }} />
+      </div>
+    );
+  }
+  const info = interpolate(fly, [0.8, 1], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const html = (data.miniPlayer ?? P.miniPlayer).replace('width:38%', `width:${(fr * 100).toFixed(2)}%`);
+  return (
+    <div>
+      <style>{`.yt-mp .mp-vid { background-size: 112% auto !important; background-position: ${drift} !important; } .yt-mp .mp-info { opacity: ${info.toFixed(3)}; }`}</style>
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
+};
+
 export const SCENE_CSS = `
+.r7 .yt-search .in.focus { border-color: #1c62b9; }
 .r7 .caret { display: inline-block; width: 1.5px; height: 20px; margin-left: 1px; background: var(--yt-text); vertical-align: -4px; }
 .r7 .sp { flex: 1; }
 .w-body { display: flex; gap: 24px; padding: 20px 24px 0; }

@@ -1,35 +1,56 @@
-// The launch film (storyboard v2) and the README GIF loop.
+// The launch film (storyboard v3) and the README GIF loop.
 //
-// Every popup and page state on screen is one BYTE can really be in. The
-// stored settings for the whole film: Keep playing on, Videos per row 4, every
-// other feature off. So:
-//   1. Paused, YouTube is untouched: a search from the watch page ends the video.
-//   2. Resume brings back what is on, which is Keep playing alone: the same
-//      search moves the video to YouTube's mini player, YouTube goes to Home
-//      first (content.js "Mini player on browse"), then the results load.
-//   3. On Home each feature is switched on in turn, so each change is BYTE's own
-//      animation, and the popup's hover outline (HIGHLIGHT) has something to outline.
+// The story: this is how it is (you search mid-tutorial and the video is gone),
+// see how easily it's solved (Keep playing), this is how it should be, then two
+// more features, the maker's line and the end card.
+//
+// Every popup and page state on screen is one BYTE can really be in. The stored
+// settings start with every feature off and Videos per row at 4, so:
+//   1. Without BYTE's Keep playing, a search from the watch page ends the video.
+//   2. Keep playing switched on, the same search moves the video into YouTube's
+//      mini player in the corner (BYTE presses YouTube's `i`; the trip through
+//      Home that YouTube makes first is cut, the results are what you land on).
+//   3. On Home, Hide Shorts and Videos per row are switched on in turn (Keep
+//      playing stays on), so each change is BYTE's own animation.
+//
+// Frame rules: one change at a time; the camera moves only between actions; a
+// callout comes after its change and holds 1.2s or more; outside a small focus
+// the frame dims; the cursor shows only while it acts (after a popup click it drifts
+// off and hides, and the hover outline goes before the page changes); 0.8s of hold
+// after a change. Act 1 (beats 2-3) has no BYTE: no toolbar icon.
 import React from 'react';
-import { AbsoluteFill, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Freeze, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import { Audio } from '@remotion/media';
 import page from '../gen/page.json';
-import { Stage, YouTube } from '../Stage';
-import { L, PLUS_X, POP, REACT, ROW, SWITCH_X, Script, pagePoint, popPoint, rowY } from '../script';
-import { Results, SCENE_CSS, Watch, QUERY } from '../r7/Scenes';
-import { CALLOUT, Card, EndCardType, FACE, TYPE_CSS, TimedCallout } from './parts';
+import { SPOT_T, Stage } from '../Stage';
+import {
+  L, MS, PLUS_X, POP, RECT, REACT, ROW, SWITCH_X, Script, SpotRect, TYPE_CPS,
+  keystrokes, pagePoint, pageSpot, popPoint, rng, rowY,
+} from '../script';
+import { Results, SCENE_CSS, V3, Watch, clockText } from '../r7/Scenes';
+import { CALLOUT, Card, EndCardType, FACE, GREY, INK, LIME, MakerCard, TYPE_CSS, TimedCallout, TimedSpotCallout, rise, setWhere } from './parts';
 import { Hover, Settings, makePicture } from './picture';
 
 const P = page as any;
 const FPS = 30;
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const SFX = {
   toggle: { file: 'soft-interaction.toggle.wav', volume: 0.5 },
   open: { file: 'soft-overlay.open.wav', volume: 0.3 },
   tap: { file: 'soft-interaction.tap.wav', volume: 0.8 },
+  enter: { file: 'soft-interaction.tap.wav', volume: 0.6 }, // Enter: a slightly firmer key
   success: { file: 'soft-notification.success.wav', volume: 0.22 },
 };
-// Stored settings: Keep playing on, the rest off (Videos per row has no off; it is 4).
-const STORED = { shorts: 0, promos: 0, thumbs: 0, mini: 1, bar: 0 };
+const KEY = 'soft-interaction.subtle.wav'; // sensory-ui's keyboard click (interaction.subtle)
+// One soft click per character, each a little louder or softer and higher or lower (seeded).
+// The click peaks 4 dB under the pack's tap, so 0.45-0.7 keeps it audible while Enter (tap at
+// 0.6) still lands about 3 dB firmer than the loudest key. Pitch is toneFrequency: Remotion
+// renders playbackRate as a pitch-keeping tempo change, which would not vary a click.
+const keySfx = (times: number[], seed: number) => {
+  const r = rng(seed);
+  return times.map(t => ({ t, file: KEY, volume: 0.45 + 0.25 * r(), tone: 0.95 + 0.13 * r() }));
+};
+// Stored settings: every feature off (Videos per row has no off; it is 4).
+const STORED = { shorts: 0, promos: 0, thumbs: 0, mini: 0, bar: 0 };
 
 const script = (o: Partial<Script>): Script => ({
   duration: 1, camera: [{ t: 0, l: L.side }], popup: [], window: [{ t: 0, id: 'idle' }], rowHover: [{ t: 0, row: -1 }],
@@ -38,153 +59,280 @@ const script = (o: Partial<Script>): Script => ({
   popupFor: k => FACE[k], ...o,
 });
 
-// ── The search, from the watch page (local seconds) ──
-// click: the cursor clicks the search box (the popup closes); typing runs from `type` to `typed`;
-// enter: the search. Paused: the results load and the video is gone. Keep playing: BYTE presses
-// YouTube's `i`, YouTube shows its mini player and goes Home first, then BYTE replays the search.
-type Search = { click: number; type: number; typed: number; enter: number };
-const NAV = 0.05;     // the page changes a frame or two after Enter
-const HOME_FOR = 0.3; // on Home with the mini player before the results (about 1.8s live, signed in)
-const SearchScreen: React.FC<{ keep: boolean; at: Search }> = ({ keep, at }) => {
-  const now = useCurrentFrame() / FPS;
-  const n = Math.round(interpolate(now, [at.type, at.typed], [0, QUERY.length], clamp));
-  const nav = at.enter + NAV;
-  if (now < nav) return <Watch query={QUERY.slice(0, n)} caret={now >= at.click} played={0.38 + 0.004 * now} />;
-  if (!keep) return <Results />;
-  if (now < nav + HOME_FOR) return <YouTube />;
-  return <Results mini={1} t={now - nav} />;
-};
-
-const SEARCH_BOX = { x: 520, y: 28 }; // in the masthead's search box, page px
-const RESUME = popPoint(POP, 294, 26); // the pause/resume button (popup head, right)
-// After the results load, the camera drifts to the page's bottom-right corner: empty
-// when paused, YouTube's mini player with Keep playing. Same move in both, for the contrast.
-const searchCamera = (at: Search, resultsAt: number, end: number) => [
-  { t: 0, l: L.side }, { t: at.click, l: L.side }, { t: at.click + 0.5, l: L.page },
-  { t: resultsAt + 0.15, l: L.page }, { t: end, l: L.corner },
-];
-
-// 1 · Paused. The popup says so; the search ends the video.
-const S1_AT: Search = { click: 1.1, type: 1.25, typed: 1.85, enter: 1.95 };
-const S1: Script = (() => {
-  const box = pagePoint(L.side, SEARCH_BOX.x, SEARCH_BOX.y);
-  const duration = 3.0;
-  return script({
-    duration,
-    camera: searchCamera(S1_AT, S1_AT.enter + NAV, duration),
-    popup: [[-1, S1_AT.click]],
-    base: [{ t: 0, key: 'paused' }], window: [{ t: 0, id: 'paused' }],
-    cursor: { show: [[0.55, S1_AT.click + 0.25]], keys: [{ t: 0.55, x: 1220, y: 560 }, { t: S1_AT.click - 0.07, ...box }, { t: S1_AT.click + 0.25, ...box }], clicks: [S1_AT.click] },
-  });
-})();
-
-// 2 · Resume (Keep playing comes back), the same search: it keeps playing.
-const S2_AT: Search = { click: 1.5, type: 1.65, typed: 2.2, enter: 2.3 };
-const RESUME_T = 0.45;
-const S2: Script = (() => {
-  const box = pagePoint(L.side, SEARCH_BOX.x, SEARCH_BOX.y);
-  const duration = 3.95;
-  return script({
-    duration,
-    camera: searchCamera(S2_AT, S2_AT.enter + NAV + HOME_FOR, duration - 0.2),
-    popup: [[-1, S2_AT.click]],
-    base: [{ t: 0, key: 'paused' }, { t: RESUME_T, key: 'watchIdle' }],
-    window: [{ t: 0, id: 'paused' }, { t: RESUME_T, id: 'keepOn' }],
-    mini: S2_AT.enter + NAV,
-    cursor: {
-      show: [[0.05, S2_AT.click + 0.25]],
-      keys: [{ t: 0.05, x: 1700, y: 420 }, { t: RESUME_T - 0.07, ...RESUME }, { t: RESUME_T + 0.45, ...RESUME }, { t: S2_AT.click - 0.07, ...box }, { t: S2_AT.click + 0.25, ...box }],
-      clicks: [RESUME_T, S2_AT.click],
-    },
-    sfx: [{ t: RESUME_T, ...SFX.toggle }, { t: S2_AT.enter + NAV, ...SFX.open }],
-  });
-})();
-
-// 3 · Home: each feature on in turn, with its callout. One framing for the whole tour.
+// A popup row as a focus (canvas px): the row's full width, a little taller than its 36px.
+const rowSpot = (r: number): SpotRect => ({ space: 'canvas', x: POP.x + 8 * POP.s, y: POP.y + (rowY(r) - 20) * POP.s, w: 304 * POP.s, h: 40 * POP.s, r: 20 });
 const sw = (r: number) => popPoint(POP, SWITCH_X, rowY(r));
+const PAGE_SPOT = pageSpot(RECT.screen, 0, 0);
 const PLUS = popPoint(POP, PLUS_X, rowY(ROW.grid));
-const T = {
-  hoverS: 0.55, clickS: 0.85, hoverG: 2.2, plus1: 2.45, plus2: 2.95, hoverP: 3.7, clickP: 3.95,
-  hoverT: 5.2, onT: 5.45, offT: 6.25, hoverK: 6.72, hoverB: 6.88, clickB: 7.1, end: 8.6,
+
+// ── The search, from the watch page (local seconds) ──
+// The query is the gag: halfway through a bread tutorial, a baking question.
+const Q = V3.query!;
+const CLOCK0 = 14 * 60 + 24;        // the tutorial's time when the shot starts (14:24)
+const FLY = 0.65;                   // the video's move into the mini player (0.8 of it), then its title row
+// keys: one character per time; paste: the whole query at once (the second search).
+type SearchAt = { keys: number[]; paste?: number; focus: number; nav: number };
+const SearchScreen: React.FC<{ keep: boolean; at: SearchAt }> = ({ keep, at }) => {
+  const now = useCurrentFrame() / FPS;
+  const n = at.paste !== undefined && now >= at.paste ? Q.length : at.keys.filter(k => k <= now + 1e-6).length;
+  const t = CLOCK0 + now;
+  if (now < at.nav) return <Watch data={V3} query={Q.slice(0, n)} focus={now >= at.focus} caret={now >= at.focus} at={t} />;
+  if (!keep) return <Results data={V3} />;
+  return <Results data={V3} fly={Math.min(1, (now - at.nav) / FLY)} at={t} />;
 };
-const CALLOUTS = [
-  { at: T.clickS, out: 2.2, row: ROW.shorts, name: 'Hide Shorts', words: 'Shorts, gone.' },
-  { at: 2.35, out: 3.65, row: ROW.grid, name: 'Videos per row', words: 'More per row.' },
-  { at: T.clickP, out: 5.15, row: ROW.promos, name: 'Hide promos', words: 'Banners, gone.' },
-  { at: T.onT, out: 6.75, row: ROW.thumbs, name: 'Hide thumbnails', words: 'Just titles.' },
-  { at: T.clickB, out: T.end + 1, row: ROW.bar, name: 'Channel bar', words: 'Who fills your feed.' },
-];
-const tourSettings = (t: number): Settings => ({
-  hideShorts: t >= T.clickS, hidePromos: t >= T.clickP, hideThumbs: t >= T.onT && t < T.offT, channelBar: t >= T.clickB,
-  gridColumns: t < T.plus1 ? 4 : t < T.plus2 ? 5 : 6,
-});
-// The cursor crosses Keep playing on its way down to Channel bar: a real, brief hover.
-const TOUR_HOVERS: Hover[] = [
-  { feature: 'shorts', from: T.hoverS, to: T.hoverG }, { feature: 'grid', from: T.hoverG, to: T.hoverP },
-  { feature: 'promos', from: T.hoverP, to: T.hoverT }, { feature: 'thumbs', from: T.hoverT, to: T.hoverK },
-  { feature: 'miniplayer', from: T.hoverK, to: T.hoverB }, { feature: 'channelBar', from: T.hoverB, to: 99 },
-];
-const ROW_OF: Record<string, number> = { shorts: ROW.shorts, grid: ROW.grid, promos: ROW.promos, thumbs: ROW.thumbs, miniplayer: ROW.keep, channelBar: ROW.bar };
-const TOUR: Script = script({
-  duration: T.end,
-  bar: true, // arrives at barShow
-  camera: [{ t: 0, l: L.tour }],
-  popup: [[0, 99]],
-  window: [{ t: 0, id: 'idle' }, ...TOUR_HOVERS.map(h => ({ t: h.from, id: h.feature }))],
-  rowHover: [{ t: 0, row: -1 }, ...TOUR_HOVERS.map(h => ({ t: h.from, row: ROW_OF[h.feature] }))],
-  highlight: TOUR_HOVERS.map(h => ({ t: h.from, f: h.feature })),
-  switches: { shorts: [{ t: T.clickS, on: true }], promos: [{ t: T.clickP, on: true }], bar: [{ t: T.clickB, on: true }], thumbs: [{ t: T.onT, on: true }, { t: T.offT, on: false }] },
-  popupFor: k => (k === 'idle' ? undefined : FACE[k]),
-  picture: makePicture(TOUR_HOVERS, { shorts: [T.clickS], grid: [T.plus1, T.plus2], promos: [T.clickP], thumbs: [T.onT, T.offT], channelBar: [T.clickB] }, tourSettings),
-  shorts: [{ t: T.clickS + REACT, hidden: true }],
-  per: [{ t: T.plus1 + REACT, per: 5 }, { t: T.plus2 + REACT, per: 6 }],
-  promoHide: T.clickP + REACT,
-  barShow: T.clickB + REACT,
-  thumbs: [{ t: T.onT + REACT, hidden: true }, { t: T.offT + REACT, hidden: false }],
+// Where the cursor clicks in the search box (page px): just inside its left end.
+const BOX_PT = { x: 330, y: 28 };
+// The corner callout: level with the mini player's slot, its box ending 110px short of it.
+const corner = pagePoint(L.page, RECT.mini.x, RECT.mini.y + RECT.mini.h / 2);
+const CORNER_TO = { x: corner.x - 12 * L.page.s, y: corner.y };
+const CORNER_RIGHT = corner.x - 110;
+
+// Beats 2 and 3 · Without Keep playing: watching, the search, the results; the video is gone.
+const B2 = (() => {
+  const camS = 0.8, camE = 1.4;                  // hold on the playing video, then to the search box
+  const spotIn = camE + 0.02;                    // dim all but the search box
+  const curIn = spotIn + 0.2;
+  const click = curIn + 0.43;
+  const type0 = click + 0.15;
+  const keys = keystrokes(Q, type0, TYPE_CPS, 11);
+  const enter = keys[keys.length - 1] + 0.3;
+  const out = enter + 0.15;                      // the dim lifts, the camera pulls back to the page
+  const nav = out + 0.6 + 0.15;                  // the results load once the camera is still
+  const ghost = nav + 0.8;                       // the empty corner, marked
+  const call = ghost + SPOT_T + 0.15;
+  const end = call + 2.0;
+  return { camS, camE, spotIn, curIn, click, type0, keys, enter, out, nav, ghost, call, end };
+})();
+const S1: Script = script({
+  duration: B2.end,
+  ext: false, // act 1: no BYTE
+  camera: [{ t: 0, l: L.player }, { t: B2.camS, l: L.player }, { t: B2.camE, l: L.search }, { t: B2.out, l: L.search }, { t: B2.out + 0.6, l: L.page }],
+  spot: [{ t: B2.spotIn, r: pageSpot(RECT.searchBox, 10, 30) }, { t: B2.out, r: null }, { t: B2.ghost, r: pageSpot(RECT.mini, 0, 12) }],
+  ghost: [{ t: B2.ghost, r: RECT.mini, fill: true, chip: ['Sourdough 101', `stopped at ${clockText(CLOCK0 + B2.nav)}`] }],
   cursor: {
-    show: [[0.2, T.end + 0.2]],
-    keys: [
-      { t: 0.2, x: 1700, y: 1110 }, { t: T.clickS - 0.07, ...sw(ROW.shorts) }, { t: 1.95, ...sw(ROW.shorts) },
-      { t: T.plus1 - 0.07, ...PLUS }, { t: 3.45, ...PLUS }, { t: T.clickP - 0.07, ...sw(ROW.promos) }, { t: 4.95, ...sw(ROW.promos) },
-      { t: T.onT - 0.07, ...sw(ROW.thumbs) }, { t: 6.55, ...sw(ROW.thumbs) }, { t: T.clickB - 0.07, ...sw(ROW.bar) }, { t: T.end + 0.2, ...sw(ROW.bar) },
-    ],
-    clicks: [T.clickS, T.plus1, T.plus2, T.clickP, T.onT, T.offT, T.clickB],
+    show: [[B2.curIn, B2.click + 0.3]],
+    keys: [{ t: B2.curIn, x: 1420, y: 820 }, { t: B2.click - 0.07, ...pagePoint(L.search, BOX_PT.x, BOX_PT.y) }, { t: B2.click + 0.3, ...pagePoint(L.search, BOX_PT.x, BOX_PT.y) }],
+    clicks: [B2.click],
   },
-  sfx: [{ t: T.clickS, ...SFX.toggle }, { t: T.plus1, ...SFX.tap }, { t: T.plus2, ...SFX.tap }, { t: T.onT, ...SFX.toggle }, { t: T.clickB, ...SFX.toggle }],
+  sfx: [...keySfx(B2.keys, 101), { t: B2.enter, ...SFX.enter }],
 });
+
+// Beat 6 · Keep playing on, the same search: the video moves into the corner and plays on.
+// After the switch the cursor clicks the search box (the popup closes), a cut to beat 2's close-up of
+// the box, where the same query is pasted (seen once already); Enter, and the camera pulls back to the
+// whole page while YouTube navigates, as in beat 2.
+const B6 = (() => {
+  const popIn = 0.1;
+  const spotRow = popIn + 0.35;                  // dim all but the Keep playing row
+  const curIn = spotRow + 0.1;
+  const hover = curIn + 0.4;                     // the cursor reaches the row: its hover picture
+  const click = hover + 0.6;
+  const exitPop = click + 0.17;                  // the cursor leaves the popup: the hover ends
+  const boxClick = click + 0.5;                  // back on the page: the popup closes
+  const cut = boxClick + 0.3;                    // the popup has gone: cut to the search box close-up
+  const paste = cut + 0.15;                      // the query is pasted in
+  const enter = paste + 0.55;
+  const out = enter + 0.15;                      // the dim lifts, the camera pulls back to the page
+  const nav = out + 0.6 + 0.15;                  // the video moves into the mini player once the camera is still
+  const spot = nav + FLY + 0.8;
+  const call = spot + SPOT_T + 0.15;
+  const end = call + 2.2;                        // the film's key moment: the longest hold
+  return { popIn, spotRow, curIn, hover, click, exitPop, boxClick, cut, paste, enter, out, nav, spot, call, end };
+})();
+const keepPicture = (() => {
+  const off: Settings = { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: 4 };
+  const pic = makePicture([{ feature: 'miniplayer', from: B6.hover, to: B6.exitPop }], { miniplayer: [B6.click] }, () => off);
+  return (k: string, now: number) => { const h = pic(k, now); return h && setWhere(h, ''); }; // the watch page has no "where"
+})();
+const S2: Script = script({
+  duration: B6.end,
+  camera: [{ t: 0, l: L.side }, { t: B6.cut - 0.001, l: L.side }, { t: B6.cut, l: L.search }, { t: B6.out, l: L.search }, { t: B6.out + 0.6, l: L.page }],
+  popup: [[B6.popIn, B6.boxClick]],
+  base: [{ t: 0, key: 'watchIdle' }],
+  window: [{ t: 0, id: 'nothing' }, { t: B6.hover, id: 'miniplayer' }, { t: B6.exitPop, id: 'keepOn' }],
+  rowHover: [{ t: 0, row: -1 }, { t: B6.hover, row: ROW.keep }, { t: B6.exitPop, row: -1 }],
+  switches: { mini: [{ t: B6.click, on: true }] },
+  picture: keepPicture,
+  spot: [
+    { t: B6.spotRow, r: rowSpot(ROW.keep) }, { t: B6.boxClick, r: pageSpot(RECT.searchBox, 10, 30) },
+    { t: B6.out, r: null }, { t: B6.spot, r: pageSpot(RECT.mini, 0, 12) },
+  ],
+  ghost: [{ t: B6.spot, r: RECT.mini, hairline: true }],
+  cursor: {
+    show: [[B6.curIn, B6.cut - 0.001]],
+    keys: [
+      { t: B6.curIn, x: 1640, y: 1060 }, { t: B6.hover, ...sw(ROW.keep) }, { t: B6.click + 0.05, ...sw(ROW.keep) },
+      { t: B6.boxClick - 0.07, ...pagePoint(L.side, BOX_PT.x, BOX_PT.y) }, { t: B6.cut, ...pagePoint(L.side, BOX_PT.x, BOX_PT.y) },
+    ],
+    clicks: [B6.click, B6.boxClick],
+  },
+  sfx: [{ t: B6.click, ...SFX.toggle }, { t: B6.enter, ...SFX.enter }, { t: B6.nav, ...SFX.open }],
+});
+
+// Beats 8 and 9 · Home: Hide Shorts, then Videos per row (Keep playing stays on from beat 6).
+// The focus is the page and the popup row being worked: both stay sharp, the rest of the popup
+// dims. The beat opens on the popup already open and the focus set. After each click the cursor
+// drifts off the row and hides, so the hover (its outline on the page) ends before the page changes:
+// no outline while the shelf leaves, the grid reflows or a callout is up.
+const LEAVE = 0.17;                              // the drifting cursor is off the row
+const PAGE_REACT = 0.25;                         // the page changes (the switch moves in 150ms; the stepper's number at once)
+const B8 = (() => {
+  const curIn = 0.1, hover = 0.5, click = hover + 0.6;
+  const leave1 = click + LEAVE;
+  const react = click + PAGE_REACT;              // the shelf fades (HIDE) and the grid FLIPs
+  const done = react + MS.hide + MS.flip;
+  const call = done + 0.15, callOut = call + 1.3;
+  // Beat 9: one + click, 4 → 5.
+  const cur2 = callOut + 0.05;                   // the cursor comes back as the callout fades
+  const hoverG = cur2 + 0.3;                     // it reaches the Videos per row row
+  const plus1 = hoverG + 0.6;
+  const leave2 = plus1 + LEAVE;
+  const flip1 = plus1 + PAGE_REACT;
+  const call2 = flip1 + MS.flip + 0.15;
+  const end = call2 + 1.8;
+  return { curIn, hover, click, leave1, react, done, call, callOut, cur2, hoverG, plus1, leave2, flip1, call2, end };
+})();
+// Where the cursor drifts to after a click: down and right, off the popup's right edge, and hides.
+const drift = (p: { x: number; y: number }) => ({ x: p.x + 96, y: p.y + 64 });
+const TOUR_HOVERS: Hover[] = [{ feature: 'shorts', from: B8.hover, to: B8.leave1 }, { feature: 'grid', from: B8.hoverG, to: B8.leave2 }];
+const tourSettings = (t: number): Settings => ({
+  hideShorts: t >= B8.click, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: t < B8.plus1 ? 4 : 5,
+});
+const AFTER_KEEP = { ...STORED, mini: 1 };
+const TOUR: Script = script({
+  duration: B8.end,
+  camera: [{ t: 0, l: L.tour }],
+  fixed: AFTER_KEEP,
+  promo: false, // the tour leaves promos out (the end card names them)
+  popup: [[-1, 99]],
+  window: [{ t: 0, id: 'idle' }, { t: B8.hover, id: 'shorts' }, { t: B8.leave1, id: 'idle' }, { t: B8.hoverG, id: 'grid' }, { t: B8.leave2, id: 'idle' }],
+  rowHover: [{ t: 0, row: -1 }, { t: B8.hover, row: ROW.shorts }, { t: B8.leave1, row: -1 }, { t: B8.hoverG, row: ROW.grid }, { t: B8.leave2, row: -1 }],
+  highlight: [{ t: B8.hover, f: 'shorts' }, { t: B8.leave1, f: null }, { t: B8.hoverG, f: 'grid' }, { t: B8.leave2, f: null }],
+  switches: { shorts: [{ t: B8.click, on: true }] },
+  popupFor: k => (k === 'idle' ? undefined : FACE[k]),
+  picture: makePicture(TOUR_HOVERS, { shorts: [B8.click], grid: [B8.plus1] }, tourSettings),
+  shorts: [{ t: B8.react, hidden: true }],
+  per: [{ t: B8.flip1, per: 5 }],
+  perLead: PAGE_REACT,
+  spot: [{ t: -1, r: [rowSpot(ROW.shorts), PAGE_SPOT] }, { t: B8.cur2, r: [rowSpot(ROW.grid), PAGE_SPOT] }],
+  cursor: {
+    show: [[B8.curIn, B8.click + 0.45], [B8.cur2, B8.plus1 + 0.45]],
+    keys: [
+      { t: B8.curIn, x: 1700, y: 1110 }, { t: B8.hover, ...sw(ROW.shorts) }, { t: B8.click + 0.05, ...sw(ROW.shorts) }, { t: B8.click + 0.3, ...drift(sw(ROW.shorts)) }, { t: B8.click + 0.45, ...drift(sw(ROW.shorts)) },
+      { t: B8.cur2, ...drift(sw(ROW.shorts)) }, { t: B8.hoverG, ...PLUS }, { t: B8.plus1 + 0.05, ...PLUS }, { t: B8.plus1 + 0.3, ...drift(PLUS) }, { t: B8.plus1 + 0.45, ...drift(PLUS) },
+    ],
+    clicks: [B8.click, B8.plus1],
+  },
+  sfx: [{ t: B8.click, ...SFX.toggle }, { t: B8.plus1, ...SFX.tap }],
+});
+const TOUR_CALLOUTS = [
+  { at: B8.call, out: B8.callOut, row: ROW.shorts, name: 'Hide Shorts', words: 'Shorts, gone.' },
+  { at: B8.call2, out: 99, row: ROW.grid, name: 'Videos per row', words: 'Fit more on screen.' },
+];
 
 type CalloutAt = { at: number; out: number; row: number; name: string; words: string };
 const TourCallouts: React.FC<{ list: CalloutAt[] }> = ({ list }) => {
   const now = useCurrentFrame() / FPS;
   return <>{list.map(c => <TimedCallout key={c.name} now={now} pop={POP} {...c} />)}</>;
 };
+const CornerCallout: React.FC<{ at: number; name?: string; words: string }> = ({ at, name, words }) => {
+  const now = useCurrentFrame() / FPS;
+  return <TimedSpotCallout now={now} at={at} name={name} words={words} right={CORNER_RIGHT} to={CORNER_TO} />;
+};
+
+// Beat 7 · How it is, and how it should be: act 1's frame, frozen on the empty corner and dimmed,
+// then 0.6s later beat 6's frame, live (the mini player playing on, its time ticking). Only one side
+// changes at a time: the left is still from the moment it lands. The callouts' type, on the cards' ink.
+const CMP = { k: 0.42, gap: 56, right: 0.6 };
+const PANEL = { w: Math.round(1920 * CMP.k), h: Math.round(1080 * CMP.k) };
+const LEFT_AT = B2.call + 0.4;               // S1, the ghost and its chip fully in
+const RIGHT_FROM = B6.end + 0.1;             // S2, the mini player in the corner, playing
+const Panel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div style={{ position: 'relative', width: PANEL.w, height: PANEL.h, overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 1px rgba(255,255,255,.12)' }}>
+    <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, transformOrigin: '0 0', scale: String(CMP.k) }}>{children}</div>
+  </div>
+);
+const Label: React.FC<{ name: string; words: string; lime?: boolean }> = ({ name, words, lime }) => (
+  <div style={{ marginTop: 32 }}>
+    <p className="t-h" style={{ fontSize: 56, lineHeight: '64px', color: lime ? LIME : GREY }}>{name}</p>
+    <p className="t-h" style={{ fontSize: 72, lineHeight: '80px', whiteSpace: 'nowrap', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{words}</p>
+  </div>
+);
+const Compare: React.FC = () => {
+  const now = useCurrentFrame() / FPS;
+  const stopped = clockText(CLOCK0 + B2.nav);
+  const playing = clockText(CLOCK0 + RIGHT_FROM + now);
+  const quiet = (s: Script): Script => ({ ...s, ext: false }); // the toolbar icon would be 7px here: left out
+  return (
+    <AbsoluteFill style={{ background: INK, alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ display: 'flex', gap: CMP.gap }}>
+        <div style={rise(now, 0, 0.22, 14)}>
+          <div style={{ opacity: 0.5 }}>
+            <Panel>
+              <Freeze frame={Math.round(LEFT_AT * FPS)}>
+                <Stage script={quiet(S1)} panel screen={<SearchScreen keep={false} at={{ keys: B2.keys, focus: B2.click, nav: B2.nav }} />} />
+              </Freeze>
+            </Panel>
+          </div>
+          <Label name="Without BYTE" words={`stopped at ${stopped}`} />
+        </div>
+        <div style={rise(now, CMP.right, 0.22, 14)}>
+          <Panel>
+            <Sequence from={-Math.round(RIGHT_FROM * FPS)} layout="none">
+              <Stage script={quiet(S2)} panel screen={<SearchScreen keep at={{ keys: [], paste: B6.paste, focus: B6.boxClick, nav: B6.nav }} />} />
+            </Sequence>
+          </Panel>
+          <Label name="With BYTE" words={`still playing · ${playing}`} lime />
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
 
 // ── The cut list (seconds) ──
 // Title cards line up with the screen's left edge in the shots around them.
-const CardAt: React.FC<{ lines: string[]; still?: boolean }> = ({ lines, still }) => {
+const CardAt: React.FC<{ lines: string[]; still?: boolean; size?: number }> = ({ lines, still, size }) => {
   const now = useCurrentFrame() / FPS;
-  return <Card lines={lines} left={CALLOUT.left} now={still ? undefined : now} />;
+  return <Card lines={lines} left={CALLOUT.left} size={size} now={still ? undefined : now} />;
 };
-const EndAt: React.FC = () => {
-  const now = useCurrentFrame() / FPS;
-  return <EndCardType now={now} />;
-};
+const MakerAt: React.FC = () => <MakerCard now={useCurrentFrame() / FPS} left={CALLOUT.left} />;
+const EndAt: React.FC = () => <EndCardType now={useCurrentFrame() / FPS} chips />;
 const SEGMENTS: { id: string; len: number; el: React.ReactNode }[] = [
   // The first frame is the thumbnail on X: the card is already up.
-  { id: 'without', len: 0.9, el: <CardAt lines={['YouTube,', 'without BYTE']} still /> },
-  { id: 'paused', len: S1.duration, el: <Stage script={S1} screen={<SearchScreen keep={false} at={S1_AT} />} /> },
-  { id: 'stops', len: 1.25, el: <CardAt lines={['Search, and', 'your video stops.']} /> },
-  { id: 'with', len: 0.7, el: <CardAt lines={['With BYTE']} /> },
-  { id: 'resume', len: S2.duration, el: <Stage script={S2} screen={<SearchScreen keep at={S2_AT} />} /> },
-  { id: 'keeps', len: 1.0, el: <CardAt lines={['It keeps', 'playing.']} /> },
-  { id: 'tour', len: TOUR.duration, el: <Stage script={TOUR}><TourCallouts list={CALLOUTS} /></Stage> },
-  { id: 'end', len: 2.6, el: <><EndAt /><Sequence from={3} name="sfx success"><Audio src={staticFile(`sfx/${SFX.success.file}`)} volume={SFX.success.volume} /></Sequence></> },
+  { id: 'tutorial', len: 1.4, el: <CardAt lines={["You're halfway", 'through a tutorial.']} still /> },
+  { id: 'search', len: S1.duration, el: <Stage script={S1} screen={<SearchScreen keep={false} at={{ keys: B2.keys, focus: B2.click, nav: B2.nav }} />}><CornerCallout at={B2.call} words="You only searched." /></Stage> },
+  { id: 'gone', len: 1.0, el: <CardAt lines={['Every single time.']} /> },
+  { id: 'with', len: 0.9, el: <CardAt lines={['With BYTE']} /> },
+  { id: 'keep', len: S2.duration, el: <Stage script={S2} screen={<SearchScreen keep at={{ keys: [], paste: B6.paste, focus: B6.boxClick, nav: B6.nav }} />}><CornerCallout at={B6.call} name="Keep playing" words="Keeps going in the corner." /></Stage> },
+  { id: 'compare', len: 2.0, el: <Compare /> },
+  { id: 'tour', len: TOUR.duration, el: <Stage script={TOUR}><TourCallouts list={TOUR_CALLOUTS} /></Stage> },
+  { id: 'maker', len: 2.8, el: <MakerAt /> },
+  { id: 'end', len: 4.0, el: <><EndAt /><Sequence from={3} name="sfx success"><Audio src={staticFile(`sfx/${SFX.success.file}`)} volume={SFX.success.volume} /></Sequence></> },
 ];
 export const BEATS = (() => {
   let t = 0;
   return SEGMENTS.map(s => { const b = { id: s.id, from: Math.round(t * FPS), frames: Math.round(s.len * FPS) }; t += s.len; return b; });
 })();
 export const FILM_FRAMES = BEATS[BEATS.length - 1].from + BEATS[BEATS.length - 1].frames;
+// The storyboard's beats in film seconds (segment start + the local split points), for stills and the README.
+export const TIMELINE = (() => {
+  const at = (id: string) => BEATS.find(b => b.id === id)!.from / FPS;
+  const end = (id: string) => { const b = BEATS.find(x => x.id === id)!; return (b.from + b.frames) / FPS; };
+  return [
+    { beat: 1, what: 'card: tutorial', from: at('tutorial'), to: end('tutorial') },
+    { beat: 2, what: 'watching, the search typed', from: at('search'), to: at('search') + B2.enter },
+    { beat: 3, what: 'results; the empty corner', from: at('search') + B2.enter, to: end('search') },
+    { beat: 4, what: 'card: every single time', from: at('gone'), to: end('gone') },
+    { beat: 5, what: 'card: With BYTE', from: at('with'), to: end('with') },
+    { beat: 6, what: 'Keep playing on, the same search, keeps going in the corner', from: at('keep'), to: end('keep') },
+    { beat: 7, what: 'without BYTE / with BYTE, side by side', from: at('compare'), to: end('compare') },
+    { beat: 8, what: 'Hide Shorts', from: at('tour'), to: at('tour') + B8.callOut + 0.2 },
+    { beat: 9, what: 'Videos per row', from: at('tour') + B8.callOut + 0.2, to: end('tour') },
+    { beat: 10, what: 'maker card', from: at('maker'), to: end('maker') },
+    { beat: 11, what: 'end card', from: at('end'), to: end('end') },
+  ];
+})();
+export const LOCAL = { B2, B6, B8 };
 
 const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <AbsoluteFill data-yt="dark" className="art" style={{ background: '#141416', fontFamily: 'var(--sys)', WebkitFontSmoothing: 'antialiased' }}>
@@ -201,28 +349,45 @@ export const Film: React.FC = () => (
   </Frame>
 );
 
-// ── README GIF: the Hide Shorts beat as a seamless loop (on, then off; last frame = first) ──
-const LT = { hover: 0.55, on: 1.1, off: 4.6, leave: 5.3 };
-const LOOP_HOVERS: Hover[] = [{ feature: 'shorts', from: LT.hover, to: LT.leave }];
+// ── README GIF: beat 8 as a seamless loop (on, then off; the last frame is the first) ──
+// The popup stays open; the page and the Hide Shorts row stay in focus, and the dim lifts before the end.
+const LT = (() => {
+  // Everything is settled (no dim, no cursor, the idle face) by about 6.5s, so the last frame is the first.
+  // As in beat 8: the hover outline shows 0.6s before each click, then the cursor drifts off and the
+  // outline goes before the page changes.
+  const spotRow = 0.2, curIn = 0.25, hover = 0.7, on = hover + 0.6, leave1 = on + LEAVE, hide = on + PAGE_REACT;
+  const call = hide + MS.hide + MS.flip + 0.15, callOut = call + 1.3;
+  const cur2 = callOut + 0.05, hover2 = cur2 + 0.3, off = hover2 + 0.6, leave2 = off + LEAVE, show = off + PAGE_REACT;
+  const spotOff = show + MS.flip + 0.8;
+  return { spotRow, curIn, hover, on, leave1, hide, call, callOut, cur2, hover2, off, leave2, show, spotOff };
+})();
+const LOOP_SECONDS = 7;
+const LOOP_HOVERS: Hover[] = [{ feature: 'shorts', from: LT.hover, to: LT.leave1 }, { feature: 'shorts', from: LT.hover2, to: LT.leave2 }];
 export const LOOP: Script = script({
-  duration: 7,
+  duration: LOOP_SECONDS,
   camera: [{ t: 0, l: L.tour }],
+  fixed: AFTER_KEEP,
+  promo: false,
   popup: [[-1, 99]],
-  window: [{ t: 0, id: 'idle' }, { t: LT.hover, id: 'shorts' }, { t: LT.leave, id: 'idle' }],
-  rowHover: [{ t: 0, row: -1 }, { t: LT.hover, row: ROW.shorts }, { t: LT.leave, row: -1 }],
-  highlight: [{ t: LT.hover, f: 'shorts' }, { t: LT.leave, f: null }],
+  window: [{ t: 0, id: 'idle' }, { t: LT.hover, id: 'shorts' }, { t: LT.leave1, id: 'idle' }, { t: LT.hover2, id: 'shorts' }, { t: LT.leave2, id: 'idle' }],
+  rowHover: [{ t: 0, row: -1 }, { t: LT.hover, row: ROW.shorts }, { t: LT.leave1, row: -1 }, { t: LT.hover2, row: ROW.shorts }, { t: LT.leave2, row: -1 }],
+  highlight: [{ t: LT.hover, f: 'shorts' }, { t: LT.leave1, f: null }, { t: LT.hover2, f: 'shorts' }, { t: LT.leave2, f: null }],
   switches: { shorts: [{ t: LT.on, on: true }, { t: LT.off, on: false }] },
   popupFor: k => (k === 'idle' ? undefined : FACE[k]),
   picture: makePicture(LOOP_HOVERS, { shorts: [LT.on, LT.off] }, t => ({ hideShorts: t >= LT.on && t < LT.off, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: 4 })),
-  shorts: [{ t: LT.on + REACT, hidden: true }, { t: LT.off + REACT, hidden: false }],
+  shorts: [{ t: LT.hide, hidden: true }, { t: LT.show, hidden: false }],
+  spot: [{ t: LT.spotRow, r: [rowSpot(ROW.shorts), PAGE_SPOT] }, { t: LT.spotOff, r: null }],
   cursor: {
-    show: [[0.15, 5.9]],
-    keys: [{ t: 0.15, x: 1700, y: 1110 }, { t: LT.on - 0.07, ...sw(ROW.shorts) }, { t: LT.off + 0.4, ...sw(ROW.shorts) }, { t: 5.9, x: 1700, y: 1110 }],
+    show: [[LT.curIn, LT.on + 0.45], [LT.cur2, LT.off + 0.45]],
+    keys: [
+      { t: LT.curIn, x: 1700, y: 1110 }, { t: LT.hover, ...sw(ROW.shorts) }, { t: LT.on + 0.05, ...sw(ROW.shorts) }, { t: LT.on + 0.3, ...drift(sw(ROW.shorts)) }, { t: LT.on + 0.45, ...drift(sw(ROW.shorts)) },
+      { t: LT.cur2, ...drift(sw(ROW.shorts)) }, { t: LT.hover2, ...sw(ROW.shorts) }, { t: LT.off + 0.05, ...sw(ROW.shorts) }, { t: LT.off + 0.3, ...drift(sw(ROW.shorts)) }, { t: LT.off + 0.45, ...drift(sw(ROW.shorts)) },
+    ],
     clicks: [LT.on, LT.off],
   },
 });
 export const Loop: React.FC = () => (
   <Frame>
-    <Stage script={LOOP}><TourCallouts list={[{ at: LT.on, out: LT.off, row: ROW.shorts, name: 'Hide Shorts', words: 'Shorts, gone.' }]} /></Stage>
+    <Stage script={LOOP}><TourCallouts list={[{ at: LT.call, out: LT.callOut, row: ROW.shorts, name: 'Hide Shorts', words: 'Shorts, gone.' }]} /></Stage>
   </Frame>
 );

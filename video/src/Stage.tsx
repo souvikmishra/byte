@@ -14,7 +14,8 @@ import {
 } from 'remotion';
 import { Audio } from '@remotion/media';
 import page from './gen/page.json';
-import { Layout, MS, POP, PROMO_AT, SCREEN, Script, WindowId } from './script';
+import { Layout, MS, POP, PROMO_AT, SCREEN, Script, SpotRect, WindowId } from './script';
+import { GhostSlot } from './film/parts';
 
 const P = page as any;
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1); // MOTION.EASE = popup.css --ease
@@ -83,7 +84,7 @@ const GridItems: React.FC<{ shelf: boolean; promo: boolean; noThumbs?: boolean; 
   return <>{items}</>;
 };
 
-const Measurer: React.FC<{ onDone: (m: Measure) => void }> = ({ onDone }) => {
+const Measurer: React.FC<{ onDone: (m: Measure) => void; promo?: boolean }> = ({ onDone, promo: hasPromo = true }) => {
   const g4s = useRef<HTMLDivElement>(null), g4 = useRef<HTMLDivElement>(null), g5 = useRef<HTMLDivElement>(null);
   const g6 = useRef<HTMLDivElement>(null), g6n = useRef<HTMLDivElement>(null), g6t = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null);
@@ -107,7 +108,7 @@ const Measurer: React.FC<{ onDone: (m: Measure) => void }> = ({ onDone }) => {
   );
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 0, visibility: 'hidden', pointerEvents: 'none' }} aria-hidden>
-      {grid(g4s, 4, true, true)}{grid(g4, 4, false, true)}{grid(g5, 5, false, true)}{grid(g6, 6, false, true)}{grid(g6n, 6, false, false)}{grid(g6t, 6, false, false, true)}
+      {grid(g4s, 4, true, hasPromo)}{grid(g4, 4, false, hasPromo)}{grid(g5, 5, false, hasPromo)}{grid(g6, 6, false, true)}{grid(g6n, 6, false, false)}{grid(g6t, 6, false, false, true)}
       <div className="bb"><div ref={panel} dangerouslySetInnerHTML={{ __html: P.barPanel }} /></div>
       <div ref={bar} className="bb"><div dangerouslySetInnerHTML={{ __html: P.barRow }} /></div>
     </div>
@@ -140,7 +141,7 @@ export const YouTube: React.FC = () => {
   const flipT = perEv ? prog(now, perEv.t, MS.flip) : 1;
   // Promo shelf: fades and lifts, then the rows below FLIP up.
   const pr = s.promoHide;
-  const promoPresent = pr === null || now < pr + MS.hide;
+  const promoPresent = s.promo !== false && (pr === null || now < pr + MS.hide);
   const promoP = pr === null ? 0 : prog(now, pr, MS.hide);
   const promoFlip = pr === null || now < pr + MS.hide ? 1 : prog(now, pr + MS.hide, MS.flip);
   // Scroll target: the promo shelf's top lands s.scroll.y px under the chips (bar row 46px + the open panel above the grid).
@@ -166,7 +167,7 @@ export const YouTube: React.FC = () => {
   const thumbFlip = !th ? 1 : th.hidden ? (noThumbs ? prog(now, th.t + MS.hide, MS.flip) : 1) : prog(now, th.t, MS.flip);
   const hl = lastAt(s.highlight ?? [], now)?.f ?? null;
 
-  const rects: Record<number, Rect[]> = m ? { 4: m.r4, 5: m.r5, 6: m.r6 } : {};
+  const rects: Record<number, Rect[]> = m ? { 4: m.r4, 5: m.r5, 6: s.promo === false ? m.r6n : m.r6 } : {};
   const card = (i: number): React.CSSProperties => {
     if (!m) return {};
     let dx = 0, dy = 0, sc = 1;
@@ -206,7 +207,7 @@ export const YouTube: React.FC = () => {
           <div dangerouslySetInnerHTML={{ __html: P.chips }} />
           <div style={{ position: 'relative', height: SCREEN.h - SCREEN.bar - 112, overflow: 'hidden' }}>
             <div style={{ translate: `0px ${-scrollY}px` }}>
-              <Measurer onDone={done} />
+              <Measurer onDone={done} promo={s.promo !== false} />
               {barOn && (
                 <div className={`bb${bp > 0 ? ' open' : ''}`} style={barIn < 1 ? { opacity: barIn, translate: `0px ${-4 * (1 - barIn)}px` } : undefined}>
                   <style>{`.bb .bb-row .chev-i { transform: rotate(${180 * bp}deg) !important; }`}</style>
@@ -261,7 +262,8 @@ const Laptop: React.FC<{ popupOpen: boolean; screen?: React.ReactNode }> = ({ po
           <div className="win-bar">
             <span className="win-dots"><i /><i /><i /></span>
             <span className="win-url" dangerouslySetInnerHTML={{ __html: `${P.icons.lock}<span>youtube.com</span>` }} />
-            <span className={`win-ext${popupOpen ? ' on' : ''}`} dangerouslySetInnerHTML={{ __html: P.mark24 }} />
+            {/* The icon itself is drawn on the canvas (ToolbarIcon), on whole pixels; this is its button. */}
+            <span className={`win-ext${popupOpen ? ' on' : ''}`} />
           </div>
           {screen ?? <YouTube />}
         </div>
@@ -269,6 +271,23 @@ const Laptop: React.FC<{ popupOpen: boolean; screen?: React.ReactNode }> = ({ po
     </div>
   </>
 );
+
+// BYTE's toolbar icon as it ships (icons/icon16.png, icon32.png: 16 cells at 16px, 32 at 32px), drawn
+// in canvas px at the size nearest its 16 CSS px at this camera scale (16, 32, 64, 96...: whole
+// pixels a cell) and on whole pixels, so it is never resampled. The browser bar's extension button
+// is centred at laptop (1311, 52): the screen's right edge, less the bar's 14px padding and half the 28px button.
+const EXT_AT = { x: SCREEN.x + SCREEN.w - 14 - 14, y: SCREEN.y + 22 };
+const ToolbarIcon: React.FC<{ lap: Layout }> = ({ lap }) => {
+  const s = useScript();
+  if (s.ext === false) return null;
+  const want = 16 * lap.s;
+  const sizes = [16, 32, 64, 96, 128];
+  const size = sizes.reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a));
+  const x = Math.round(lap.x + EXT_AT.x * lap.s - size / 2), y = Math.round(lap.y + EXT_AT.y * lap.s - size / 2);
+  if (x > 1920 || y > 1080 || x + size < 0 || y + size < 0) return null;
+  const svg = (P.toolbar[size === 16 ? 16 : 32] as string).replace('<svg ', `<svg style="display:block;width:${size}px;height:${size}px" `);
+  return <div style={{ position: 'absolute', left: x, top: y, width: size, height: size }} dangerouslySetInnerHTML={{ __html: svg }} />;
+};
 
 // ─────────────────────────── The popup (2x) ───────────────────────────
 // Every switch and row is tagged so the frame can drive it; labels and numbers are the review page's.
@@ -298,7 +317,7 @@ const Popup: React.FC = () => {
   const win = s.popup.find(([a, b]) => now >= a - 0.01 && now < b + 0.4);
   if (!win) return null;
   const [inT, outT] = win;
-  const per = perAt(s, now);
+  const per = perAt(s, now + (s.perLead ?? 0)); // the stepper's number changes on the click, the grid a few frames later
   // The top panel: the stats, or the hovered feature's picture. Old fades out (3 frames), then new fades in (4).
   const changes: { t: number; key: string }[] = [];
   for (const e of s.window) changes.push({ t: e.t, key: windowKey(e.id, perAt(s, e.t)) });
@@ -358,6 +377,69 @@ const Popup: React.FC = () => {
   );
 };
 
+// ─────────────────────────── The dim around one focus (storyboard v3) ───────────────────────────
+// Everything outside the focus darkens and blurs a little. A focus in page px follows the camera.
+// A change of focus cross-fades the two holes over SPOT_T; to or from no focus, the dim fades.
+export const SPOT_T = 0.3;
+const DIM = 0.55, BLUR = 3;
+const toCanvas = (r: SpotRect, lap: Layout) => r.space === 'canvas'
+  ? { x: r.x, y: r.y, w: r.w, h: r.h, r: r.r ?? 14 }
+  : { x: lap.x + (SCREEN.x + r.x) * lap.s, y: lap.y + (SCREEN.y + SCREEN.bar + r.y) * lap.s, w: r.w * lap.s, h: r.h * lap.s, r: (r.r ?? 14) * lap.s };
+const Spotlight: React.FC<{ lap: Layout; blur?: boolean }> = ({ lap, blur = true }) => {
+  const s = useScript();
+  const { now } = useNow();
+  const list = s.spot ?? [];
+  const cur = lastAt(list, now);
+  if (!cur) return null;
+  const set = (r: SpotRect | SpotRect[] | null | undefined) => (r ? (Array.isArray(r) ? r : [r]) : null);
+  const prev = set(list[list.indexOf(cur) - 1]?.r), next = set(cur.r);
+  const p = prog(now, cur.t, SPOT_T, Easing.inOut(Easing.quad));
+  let alpha = 1;
+  const holes: [SpotRect, number][] = [];
+  const key = (r: SpotRect) => JSON.stringify(r);
+  if (prev && next) {
+    // A hole in both stays fully open; the others cross-fade.
+    const keep = new Set(prev.map(key).filter(k => next.some(r => key(r) === k)));
+    for (const r of prev) holes.push([r, keep.has(key(r)) ? 1 : 1 - p]);
+    for (const r of next) if (!keep.has(key(r))) holes.push([r, p]);
+  } else if (next) { alpha = p; for (const r of next) holes.push([r, 1]); }
+  else if (prev) { alpha = 1 - p; for (const r of prev) holes.push([r, 1]); }
+  if (alpha <= 0.001) return null;
+  const rects = holes.filter(([, w]) => w > 0.001).map(([r, w]) => {
+    const c = toCanvas(r, lap);
+    return `<rect x="${c.x.toFixed(1)}" y="${c.y.toFixed(1)}" width="${c.w.toFixed(1)}" height="${c.h.toFixed(1)}" rx="${c.r.toFixed(1)}" fill="#000" fill-opacity="${w.toFixed(3)}"/>`;
+  }).join('');
+  const maskOf = (holes: string) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><rect width="1920" height="1080" fill="#fff"/>${holes}</mask></defs><rect width="1920" height="1080" fill="#fff" mask="url(#m)"/></svg>`;
+    const m = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    return { WebkitMaskImage: m, maskImage: m, WebkitMaskSize: '1920px 1080px', maskSize: '1920px 1080px' } as React.CSSProperties;
+  };
+  // The popup's header (the logo) never dims or blurs: the logo is always full accent and near-white.
+  const pop = s.pop ?? POP;
+  const popOpen = s.popup.some(([a, b]) => now >= a - 0.01 && now < b + 0.4);
+  const head = popOpen ? `<rect x="${pop.x}" y="${pop.y}" width="${320 * pop.s}" height="${50 * pop.s}" fill="#000"/>` : '';
+  return (
+    <>
+      {blur && <div style={{ position: 'absolute', inset: 0, backdropFilter: `blur(${(BLUR * alpha).toFixed(2)}px)`, ...maskOf(rects + head) }} />}
+      <div style={{ position: 'absolute', inset: 0, background: `rgba(8,8,10,${(DIM * alpha).toFixed(3)})`, ...maskOf(rects + head) }} />
+    </>
+  );
+};
+
+// Film annotations on the page (the ghost slot), above the dim: they fade in over SPOT_T.
+const Ghosts: React.FC<{ lap: Layout }> = ({ lap }) => {
+  const s = useScript();
+  const { now } = useNow();
+  return (
+    <>
+      {(s.ghost ?? []).filter(g => now >= g.t).map((g, i) => {
+        const c = toCanvas({ space: 'page', ...g.r, r: 12 }, lap);
+        return <GhostSlot key={i} x={c.x} y={c.y} w={c.w} h={c.h} radius={c.r} chip={g.chip} fill={g.fill} hairline={g.hairline} opacity={prog(now, g.t, SPOT_T)} />;
+      })}
+    </>
+  );
+};
+
 // ─────────────────────────── Cursor, captions, end card ───────────────────────────
 const Cursor: React.FC = () => {
   const s = useScript();
@@ -405,7 +487,7 @@ const Sfx: React.FC = () => {
     <>
       {s.sfx.map((e, i) => (
         <Sequence key={i} from={Math.round(e.t * fps)} name={`sfx ${e.file}`}>
-          <Audio src={staticFile(`sfx/${e.file}`)} volume={e.volume} />
+          <Audio src={staticFile(`sfx/${e.file}`)} volume={e.volume} toneFrequency={e.tone} />
         </Sequence>
       ))}
     </>
@@ -431,7 +513,6 @@ const camera = (s: Script, now: number): Layout => {
 const BASE_CSS = `${P.css}
 ${P.wireframeCSS}
 *, *::before, *::after { transition: none !important; animation: none !important; }
-.win-ext svg { width: 16px; height: 16px; }
 .yt-grid { row-gap: 40px; }
 .per6 .yt-grid { row-gap: 24px; }
 .wf.has-mp::after { content: ''; position: absolute; right: 8px; bottom: 6px; width: 34%; height: 40%; border-radius: 5px; background: linear-gradient(#C6F135, #C6F135) 9px calc(100% - 7px) / 36% 2px no-repeat, #141416; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
@@ -456,7 +537,9 @@ ${P.wireframeCSS}
 .promo-x { position: absolute; right: 16px; top: 12px; font: 400 22px/1 var(--yt-font); color: var(--yt-text2); }
 `;
 
-export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; children?: React.ReactNode }> = ({ script, screen, children }) => {
+// `panel`: a Stage shown small inside another scene (the beat 7 comparison): no sounds, and the dim
+// without its blur (a backdrop blur inside a scaled box samples the wrong part of the page).
+export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; children?: React.ReactNode; panel?: boolean }> = ({ script, screen, children, panel }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const now = frame / fps;
@@ -469,11 +552,14 @@ export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; childre
         <div className="lap" style={{ left: 0, top: 0, translate: `${lap.x}px ${lap.y}px`, scale: String(lap.s) }}>
           <Laptop popupOpen={popupOpen} screen={screen} />
         </div>
+        <ToolbarIcon lap={lap} />
         <Captions />
         <Popup />
+        <Spotlight lap={lap} blur={!panel} />
+        <Ghosts lap={lap} />
         <Cursor />
         {children}
-        <Sfx />
+        {!panel && <Sfx />}
       </AbsoluteFill>
     </ScriptCtx.Provider>
   );

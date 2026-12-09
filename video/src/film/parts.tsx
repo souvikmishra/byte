@@ -38,6 +38,8 @@ export const FACE: Record<string, string> = {
   keepOn: textFace(setWhere(R.popup.idle, ''), 'Keep playing is on', 'Search or browse; this video keeps playing in the corner.'),
   // Watch page header and rows (no "your home feed").
   watchIdle: setWhere(R.popup.idle, ''),
+  // Watch page, nothing hidden and Keep playing off (receiptCopy: nothing to hide).
+  nothing: textFace(setWhere(R.popup.idle, ''), 'Nothing to hide here', 'BYTE is on and keeps watching as the page loads.'),
   // Round 7 only.
   keepHover: setWhere(R.popup.miniplayer, ''),
   shortsHover: R.popup.shorts,
@@ -55,13 +57,20 @@ export const rise = (now: number, t0: number, d = 0.22, dist = 12) => ({
 });
 
 // Title card: full-screen ink, huge words, the accent once at most.
-export const Card: React.FC<{ kicker?: string; kickerLime?: boolean; lines: string[]; color?: string; now?: number; left?: number }> = ({ kicker, kickerLime, lines, color, now, left = 168 }) => (
+// `delays`: when each line rises (default: together, 40ms apart).
+export const Card: React.FC<{ kicker?: string; kickerLime?: boolean; lines: string[]; color?: string; now?: number; left?: number; size?: number; delays?: number[]; colors?: (string | undefined)[] }> = ({ kicker, kickerLime, lines, color, now, left = 168, size = 168, delays, colors }) => (
   <AbsoluteFill style={{ background: INK, justifyContent: 'center', paddingLeft: left }}>
     {kicker && <p className="t-h" style={{ fontSize: 56, lineHeight: '64px', color: kickerLime ? LIME : GREY, marginBottom: 20 }}>{kicker}</p>}
     {lines.map((l, i) => (
-      <p key={l} className="t-h" style={{ fontSize: 168, lineHeight: '176px', letterSpacing: '-.035em', color, ...(now === undefined ? {} : rise(now, 0.04 * i)) }}>{l}</p>
+      <p key={l} className="t-h" style={{ fontSize: size, lineHeight: `${size + 8}px`, letterSpacing: '-.035em', whiteSpace: 'nowrap', color: colors?.[i] ?? color, ...(now === undefined ? {} : rise(now, delays?.[i] ?? 0.04 * i)) }}>{l}</p>
     ))}
   </AbsoluteFill>
+);
+
+// The maker card: two sentences, the second 1.5s later, so each is read on its own.
+// (The first runs over two lines at this size.)
+export const MakerCard: React.FC<{ now?: number; left?: number }> = ({ now, left }) => (
+ <Card lines={['I got tired of', 'fighting YouTube.', 'So I built BYTE.']} size={150} left={left} now={now} delays={[0, 0.04, 1.5]} />
 );
 
 // Callout: the feature's popup label in the accent, then what it does, pinned left of its popup row.
@@ -103,6 +112,41 @@ export const LeaderCallout: React.FC<{ pop: Layout; row: number; name: string; w
   );
 };
 
+// A callout for a spot on the page (no popup row): the same box, its leader line running
+// level from the box to `to` (canvas px), ending in the accent dot. `right`: the box's right edge.
+export const SpotCallout: React.FC<{ name?: string; words: string; right: number; to: { x: number; y: number }; style?: React.CSSProperties }> = ({ name, words, right, to, style }) => (
+  <div style={{ position: 'absolute', inset: 0, ...style }}>
+    <div style={{ position: 'absolute', right: 1920 - right, top: to.y, translate: '0 -50%', padding: '22px 36px 26px', borderRadius: 24, background: 'rgba(20,20,22,.94)', boxShadow: '0 0 0 1px rgba(255,255,255,.14), 0 24px 60px -12px rgba(0,0,0,.8)' }}>
+      {name && <p className="t-h" style={{ fontSize: 56, lineHeight: '64px', color: LIME }}>{name}</p>}
+      <p className="t-h" style={{ fontSize: 72, lineHeight: '80px', whiteSpace: 'nowrap', marginTop: name ? 2 : 0 }}>{words}</p>
+    </div>
+    <span style={{ position: 'absolute', left: right + 16, top: to.y - 1, width: to.x - right - 16 - 4, height: 2, background: LINE }} />
+    <span style={{ position: 'absolute', left: to.x - 8, top: to.y - 4, width: 8, height: 8, borderRadius: 4, background: LIME }} />
+  </div>
+);
+export const TimedSpotCallout: React.FC<{ now: number; at: number; out?: number; name?: string; words: string; right: number; to: { x: number; y: number } }> = ({ now, at, out = 99, ...c }) => {
+  if (now < at || now > out + 0.2) return null;
+  const r = rise(now, at, 0.22, 14);
+  return <SpotCallout {...c} style={{ ...r, opacity: r.opacity * interpolate(now, [out, out + 0.2], [1, 0], clamp) }} />;
+};
+
+// The ghost: a film annotation (not YouTube UI) marking where YouTube's mini player would be.
+// A dashed accent outline; `fill` darkens the inside, so it reads as an empty slot; `chip`
+// names what stopped: [title, "stopped at 14:31"], with a pause mark. `hairline`: a solid 2px
+// white line instead (around something that is there, so it can't be read as BYTE's dashed hover outline).
+export const GhostSlot: React.FC<{ x: number; y: number; w: number; h: number; radius?: number; chip?: [string, string]; fill?: boolean; hairline?: boolean; opacity?: number }> = ({ x, y, w, h, radius = 16, chip, fill, hairline, opacity = 1 }) => (
+  <div style={{ position: 'absolute', left: x, top: y, width: w, height: h, opacity, borderRadius: radius, background: fill ? '#0e0e10' : undefined,
+    outline: hairline ? `2px solid ${WHITE}` : `4px dashed ${LIME}`, outlineOffset: hairline ? 4 : 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+    {chip && (
+      <>
+        <span style={{ display: 'flex', gap: 12, marginBottom: 12 }}><i style={{ width: 14, height: 48, borderRadius: 3, background: LIME }} /><i style={{ width: 14, height: 48, borderRadius: 3, background: LIME }} /></span>
+        <p className="t-h" style={{ fontSize: 60, lineHeight: '68px', whiteSpace: 'nowrap' }}>{chip[0]}</p>
+        <p className="t-h" style={{ fontSize: 56, lineHeight: '64px', color: LIME, fontWeight: 600, whiteSpace: 'nowrap' }}>{chip[1]}</p>
+      </>
+    )}
+  </div>
+);
+
 // A callout on a timeline: rises in at `at`, fades by `out`.
 export const TimedCallout: React.FC<{ now: number; at: number; out: number; pop: Layout; row: number; name: string; words: string }> = ({ now, at, out, ...c }) => {
   if (now < at || now > out + 0.2) return null;
@@ -111,7 +155,12 @@ export const TimedCallout: React.FC<{ now: number; at: number; out: number; pop:
 };
 
 // The end card (owner's line). `now` = seconds into the card; the parts spring up in turn.
-export const EndCardType: React.FC<{ now?: number; fps?: number }> = ({ now, fps = 30 }) => {
+// v3: the features the tour skipped arrive as chips (END_CHIPS, at END_T), then the call to action.
+// The chip row is laid out whole from the start (so it is centred); only each chip's opacity and rise
+// are staggered, close together so the row reads as one.
+export const END_CHIPS = ['Hide promos', 'Channel bar', 'Hide thumbnails'];
+export const END_T = { chips: [0.45, 0.57, 0.69], free: 1.0 };
+export const EndCardType: React.FC<{ now?: number; fps?: number; chips?: boolean }> = ({ now, fps = 30, chips }) => {
   const up = (delay: number, dist: number): React.CSSProperties => {
     if (now === undefined) return {};
     const t = now - delay;
@@ -123,7 +172,19 @@ export const EndCardType: React.FC<{ now?: number; fps?: number }> = ({ now, fps
       <Logo h={96} style={{ marginBottom: 56, ...up(0, 16) }} />
       <p className="t-h" style={{ fontSize: 120, lineHeight: '132px', letterSpacing: '-.03em', ...up(0.07, 36) }}>Hide Shorts for YouTube,</p>
       <p className="t-h" style={{ fontSize: 120, lineHeight: '132px', letterSpacing: '-.03em', ...up(0.12, 36) }}>and much more.</p>
-      <p className="t-s" style={{ fontSize: 56, lineHeight: '66px', marginTop: 36, color: '#C8C8CC', ...up(0.22, 24) }}>Free for Chrome and Firefox</p>
+      {chips && (
+        <div style={{ display: 'flex', gap: 16, marginTop: 56 }}>
+          {END_CHIPS.map((c, i) => (
+            <span key={c} className="t-h" style={{ display: 'flex', alignItems: 'center', gap: 14, height: 100, padding: '0 38px 0 30px', borderRadius: 50, background: '#232327',
+              boxShadow: '0 0 0 1px rgba(255,255,255,.12)', fontSize: 56, fontWeight: 600, letterSpacing: '-.015em', ...up(END_T.chips[i], 20) }}>
+              <span style={{ color: LIME, fontWeight: 700 }}>+</span>{c}
+            </span>
+          ))}
+        </div>
+      )}
+      {chips
+        ? <p className="t-h" style={{ fontSize: 60, lineHeight: '70px', marginTop: 52, color: '#EDEDF0', fontWeight: 620, letterSpacing: '-.015em', ...up(END_T.free, 24) }}>Get it free for Chrome and Firefox</p>
+        : <p className="t-s" style={{ fontSize: 56, lineHeight: '66px', marginTop: 36, color: '#C8C8CC', ...up(0.22, 24) }}>Free for Chrome and Firefox</p>}
     </AbsoluteFill>
   );
 };

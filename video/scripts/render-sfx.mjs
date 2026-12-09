@@ -3,7 +3,12 @@
 //
 //   git clone https://github.com/shadcn-labs/sensory-ui /path/to/sensory-ui
 //   git -C /path/to/sensory-ui checkout d82a67d34d5ab6e86eabf1a196d4ed55e6f3eebb
-//   node scripts/render-sfx.mjs /path/to/sensory-ui
+//   node scripts/render-sfx.mjs /path/to/sensory-ui [role ...]
+//
+// With roles (e.g. interaction.subtle), only those files are written; the rest
+// still render, so the seeded random stream is the same as in a full run.
+// CHROME_PATH=<a Chromium or headless shell> uses that browser instead of
+// Playwright's own (Remotion's is under node_modules/.remotion/).
 //
 // Each sound's Web Audio synth runs in Playwright's Chromium (the repo root's
 // dev dependency) through an OfflineAudioContext at 48 kHz, with Math.random
@@ -19,12 +24,15 @@ const VIDEO = path.join(HERE, '..');
 const REPO = path.join(VIDEO, '..');
 const OUT = path.join(VIDEO, 'public', 'sfx');
 const PACK = 'soft';
-// The film uses four of these. All five render, in this order, from one seeded
-// random stream, as when the committed WAVs were made. A re-render matches them
-// in sound and peak, but not byte for byte: Chromium's offline render varies the
-// tail under -80 dBFS between runs, which moves the (inaudible) trim point.
-const ROLES = ['interaction.toggle', 'overlay.collapse', 'notification.success', 'interaction.tap', 'overlay.open'];
-const USED = new Set(['interaction.toggle', 'notification.success', 'interaction.tap', 'overlay.open']);
+// The film uses five of these. All six render, in this order, from one seeded
+// random stream, as when the committed WAVs were made (interaction.subtle, the
+// pack's keyboard click, was added last so the others' stream is unchanged). A
+// re-render matches them in sound and peak, but not byte for byte: Chromium's
+// offline render varies the tail under -80 dBFS between runs, which moves the
+// (inaudible) trim point.
+const ROLES = ['interaction.toggle', 'overlay.collapse', 'notification.success', 'interaction.tap', 'overlay.open', 'interaction.subtle'];
+const USED = new Set(['interaction.toggle', 'notification.success', 'interaction.tap', 'overlay.open', 'interaction.subtle']);
+const ONLY = new Set(process.argv.slice(3));
 const SR = 48000;
 
 const sensory = process.argv[2];
@@ -55,7 +63,7 @@ function wav(chans, sr) {
   return buf;
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 try {
   const page = await browser.newPage();
   await page.setContent('<!doctype html><title>sfx</title>');
@@ -77,7 +85,7 @@ try {
     const trimmed = chans.map(ch => Float32Array.from(ch.slice(0, end)));
     const f = Math.min(end, Math.round(SR * 0.01));
     for (const ch of trimmed) for (let i = 0; i < f; i++) ch[end - 1 - i] *= i / f;
-    if (!USED.has(role)) continue;
+    if (!USED.has(role) || (ONLY.size && !ONLY.has(role))) continue;
     const file = `${PACK}-${role}.wav`;
     fs.writeFileSync(path.join(OUT, file), wav(trimmed, SR));
     console.log(`${file}  ${(end / SR * 1000).toFixed(0)} ms  peak ${(20 * Math.log10(peak || 1e-9)).toFixed(1)} dBFS`);

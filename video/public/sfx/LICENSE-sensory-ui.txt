@@ -1,6 +1,6 @@
 The WAV files in this folder were rendered offline from sensory-ui's `soft`
-sound pack (interaction.toggle, interaction.tap, overlay.open,
-notification.success): each sound's Web Audio synth was run through an
+sound pack (interaction.toggle, interaction.tap, interaction.subtle,
+overlay.open, notification.success): each sound's Web Audio synth was run through an
 OfflineAudioContext at 48 kHz and written to 16-bit stereo WAV
 (video/scripts/render-sfx.mjs). They are unchanged apart from trimming the
 silent tail.

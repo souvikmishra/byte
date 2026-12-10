@@ -46,7 +46,7 @@ export const Watch: React.FC<{ query?: string; caret?: boolean; focus?: boolean;
   const v: V = (data ?? R).playing;
   const up: V[] = (data ?? R).upNext;
   const fr = at === undefined ? played : at / durSec(v.dur);
-  const art: React.CSSProperties = at === undefined ? {} : { backgroundSize: '112% auto', backgroundPosition: `${(30 + 6 * (at % 60)).toFixed(2)}% 50%` };
+  const art: React.CSSProperties = at === undefined ? { backgroundSize: 'cover' } : { backgroundSize: '112% auto', backgroundPosition: `${(30 + 6 * (at % 60)).toFixed(2)}% 50%` };
   return (
     <div className="yt r7" style={{ width: SCREEN.w, height: SCREEN.h - SCREEN.bar, position: 'relative', overflow: 'hidden' }}>
       <div dangerouslySetInnerHTML={{ __html: mast(query, caret, focus) }} />
@@ -172,7 +172,7 @@ export const SCENE_CSS = `
 .w-body { display: flex; gap: 24px; padding: 20px 24px 0; }
 .w-pri { flex: none; width: 776px; }
 .w-player { position: relative; width: 776px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
-.w-art { position: absolute; inset: 0; background-size: cover !important; }
+.w-art { position: absolute; inset: 0; background-size: cover; }
 .w-prog { position: absolute; left: 12px; right: 12px; bottom: 46px; height: 3px; background: rgba(255,255,255,.3); z-index: 2; }
 .w-prog i { display: block; height: 100%; background: #f1f1f1; }
 .w-ctl { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 14px; color: #fff;

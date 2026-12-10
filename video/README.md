@@ -86,7 +86,7 @@ git -C /tmp/sensory-ui checkout d82a67d34d5ab6e86eabf1a196d4ed55e6f3eebb
 node scripts/render-sfx.mjs /tmp/sensory-ui
 ```
 
-This needs the repo root's dev dependencies (`npm install` there, for Playwright's Chromium), or `CHROME_PATH=<a Chromium or headless shell>` (Remotion's is under `node_modules/.remotion/`). Role names after the path (e.g. `interaction.subtle`) write only those files; all six still render, so the seeded stream matches a full run. A re-render sounds the same and has the same peaks, but isn't byte-identical: Chromium varies the inaudible tail from run to run. Times in film seconds:
+This needs `npm install` in both `video/` (for esbuild) and the repo root (for Playwright), whichever browser runs it. For the browser, either run `npx playwright install chromium` at the root, or set `CHROME_PATH=<a Chromium or headless shell>` (Remotion's is under `node_modules/.remotion/`). Role names after the path (e.g. `interaction.subtle`) write only those files; all six still render, so the seeded stream matches a full run. A re-render sounds the same and has the same peaks, but isn't byte-identical: Chromium varies the inaudible tail from run to run. Times in film seconds:
 
 | Time | Beat | Sound | Volume |
 |---|---|---|---|

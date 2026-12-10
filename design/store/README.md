@@ -27,6 +27,25 @@ Every logo is `logoSVG` / `logoMarkSVG` from `lib/mark.js` at a height that is a
 
 The popup in the shots, marquee and social preview is the review pages' own copy (`popupHTML` and the `.pp` styles in rounds 5 and 6), drawn from `popup/` as built in December 2026. It isn't the live `popup/popup.html`, so a popup change doesn't reach these images by itself.
 
+## Launch film and README GIF
+
+| File | Format | Where it goes |
+|---|---|---|
+| `film/byte-launch-1080p.mp4` | 1920 × 1080, 30 fps, 36.4 s, H.264 (yuv420p) + AAC 48 kHz, about 4.4 MB | **X**: upload the file itself with the launch post. **YouTube**: upload it to the BYTE channel; its link is what the two fields below take. **Chrome Web Store** → Store listing → **YouTube video URL** (the store takes a YouTube link, not a file). **Product Hunt** → the launch's gallery → **YouTube video** link. |
+| `film/poster.png` | 1920 × 1080 PNG, RGB, no alpha | The film's end card ("Hide Shorts for YouTube, and much more.", "Free for Chrome and Firefox"). The YouTube upload's custom thumbnail, and a still for anywhere that wants an image beside the video (Product Hunt gallery, X card). |
+| `readme-hide-shorts.gif` | 960 × 540, 15 fps, 7 s loop, about 1.0 MB (budget 3 MB) | The top of the repository `README.md`. The film's Hide Shorts beat (on, then off again, with its callout) as a seamless loop. |
+
+The film: "You're halfway through a tutorial."; a sourdough tutorial plays, a search from the watch page, and on the results the video is gone (a dashed lime outline marks the empty corner); "Every single time."; "With BYTE"; Keep playing switched on in the popup, the same search, and the video keeps playing in YouTube's mini player in the bottom-right corner; the two side by side ("Without BYTE, stopped at 14:30" / "With BYTE, still playing"); then on Home Hide Shorts and Videos per row 4 → 5, each with a callout naming its popup row; the maker card ("I got tired of fighting YouTube. So I built BYTE."); and the end card with "+ Hide promos", "+ Channel bar", "+ Hide thumbnails" and "Get it free for Chrome and Firefox". BYTE's own motion (order, curve and keyframes from `lib/core.js` `MOTION`) plays at 1.3 times its real length so it reads on video, and the popup's hover picture and highlight are BYTE's own. The page and popup are the round 5 review page's copies, like the shots above; the channels, videos and search results are made up. The outlines, the chip and the dimming around each focus are film annotations, not BYTE UI. Beat timings are in `video/README.md`.
+
+They are made by the Remotion project in `video/` (dev-only, its own `package.json`), not by `npm run store-assets`:
+
+```sh
+npm --prefix video install   # once
+npm run film                 # all three; `npm --prefix video run render:film` (or :poster, :gif) for one
+```
+
+See `video/README.md` for previewing and editing the film.
+
 ## Regenerate
 
 ```sh

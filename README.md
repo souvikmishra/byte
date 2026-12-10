@@ -12,7 +12,7 @@ Free, open source, and nothing you do leaves your browser.</p>
 </p>
 
 <p align="center">
-  <img src="design/screenshots/popup/rest-light.png" alt="The BYTE popup" width="360">
+  <img src="design/store/readme-hide-shorts.gif" alt="Turning on Hide Shorts in the BYTE popup: the Shorts shelf and the Shorts tab fade out of a YouTube Home feed and the videos close up" width="720">
 </p>
 
 ## What it does

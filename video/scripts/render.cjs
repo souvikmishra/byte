@@ -4,6 +4,8 @@
 //
 // Uses only Remotion and the ffmpeg that ships with it (`npx remotion ffmpeg`),
 // so nothing else needs installing. Intermediate files go to out/ (git-ignored).
+// The Pixabay sounds are fetched first if they are missing (scripts/fetch-sounds.mjs);
+// the film's music is the manifest's `music` (sounds/manifest.json), or none, and its mix the manifest's `mix`.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -20,6 +22,8 @@ const run = (args, opts = {}) => execFileSync('npx', args, { cwd: VIDEO, stdio: 
 const remotion = (...args) => run(['remotion', ...args, '--log=warn']);
 const ffmpeg = (...args) => run(['remotion', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', ...args]);
 const rel = f => path.relative(path.join(VIDEO, '..'), f);
+const { mixPremium, muxPlain } = require('./loudness.cjs');
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(VIDEO, 'sounds', 'manifest.json'), 'utf8'));
 const size = f => `${(fs.statSync(f).size / 1024 / 1024).toFixed(2)} MB`;
 // The film's length comes from its composition (src/film/Film.tsx sums the cut list).
 let filmFrames = null;
@@ -33,19 +37,20 @@ function filmFramesOf() {
 
 function film() {
   const seconds = (filmFramesOf() / FPS).toFixed(3);
+  const music = MANIFEST.music ?? null;
   const raw = path.join(OUT, 'film-raw.mp4');
+  const fx = path.join(OUT, 'film-fx.wav'), mu = path.join(OUT, 'film-music.wav'), mst = path.join(OUT, 'film-master.wav');
   const dest = path.join(STORE, 'film', 'byte-launch-1080p.mp4');
-  // bt709 makes Remotion tag the stream yuv420p (tv range); without it the
-  // JPEG frames come out as full-range yuvj420p, which some players mishandle.
-  remotion('render', 'ByteFilm', raw, '--codec=h264', '--crf=18', '--pixel-format=yuv420p', '--color-space=bt709',
-    '--audio-codec=aac', '--audio-bitrate=192k');
-  // The audio track can end a little early or late: pad it with silence and
-  // cut both streams at exactly the film's length. faststart so it plays while loading.
+  // The picture. bt709 makes Remotion tag the stream yuv420p (tv range); without it
+  // the JPEG frames come out as full-range yuvj420p, which some players mishandle.
+  remotion('render', 'ByteFilm', raw, '--codec=h264', '--crf=18', '--pixel-format=yuv420p', '--color-space=bt709', '--muted');
+  // The sound: effects, the mini player whoosh and music as stems, mixed at the manifest's fixed gain (scripts/loudness.cjs mixPremium).
+  execFileSync(process.execPath, [path.join(__dirname, 'stems.cjs'), fx, ...(music ? [mu, music] : [])], { cwd: VIDEO, stdio: 'inherit' });
+  const m = mixPremium({ fx, land: fx.replace(/\.wav$/, '-land.wav'), music: music ? mu : null }, mst, MANIFEST.mix);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  ffmpeg('-i', raw, '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy',
-    '-af', `apad,atrim=0:${seconds},asetpts=N/SR/TB`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
-    '-t', seconds, '-movflags', '+faststart', dest);
-  console.log(`${rel(dest)}  ${size(dest)}`);
+  const l = muxPlain(raw, mst, seconds, dest);
+  console.log(`${rel(dest)}  ${size(dest)}  music: ${music ?? 'none'}, typing: ${MANIFEST.typing}, effects ${MANIFEST.mix.fx}, ending ${MANIFEST.mix.ending}  ${l.I} LUFS, true peak ${l.TP} dBTP (gain ${m.gainDb} dB, limiter ${m.limiterDb} dB)`);
+  if (l.TP > -1) throw new Error(`true peak ${l.TP} dBTP is over -1 dBTP`);
 }
 
 function poster() {
@@ -81,5 +86,6 @@ if (what !== 'all' && !jobs[what]) {
   process.exit(1);
 }
 fs.mkdirSync(OUT, { recursive: true });
+execFileSync(process.execPath, [path.join(__dirname, 'fetch-sounds.mjs')], { cwd: VIDEO, stdio: 'inherit' }); // downloads only what is missing
 execFileSync(process.execPath, [path.join(__dirname, 'build-page.cjs')], { cwd: VIDEO, stdio: 'inherit' });
 for (const [name, job] of Object.entries(jobs)) if (what === 'all' || what === name) job();

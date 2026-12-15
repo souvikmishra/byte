@@ -4,8 +4,8 @@ How to ship a version to the Chrome Web Store and Firefox Add-ons (AMO). The sto
 
 ## Every release
 
-1. **Bump** `manifest.json` `version` (patch for fixes, minor for features) in a commit on the release branch. Each store rejects a version it has already seen.
-2. **Merge** the work, bump included, to `main` through a PR (Greptile and CodeRabbit have reviewed the head commit; there is no CI yet, so the checks in step 3 are the gate). Merge or squash, never rebase-merge, because rebased commits lose their signatures. Then `git checkout main && git pull`, and check `git status` is clean and `manifest.json` has the new version: steps 3–5 use this commit.
+1. **Bump** `manifest.json` `version` (patch for fixes, minor for features) and add the release entry to `CHANGELOG.md` in a commit on the release branch. Each store rejects a version it has already seen.
+2. **Merge** the work, bump included, to `main` through a PR (GitHub Actions CI runs `npm test`, `npm run lint`, offline Playwright specs, and the zip allowlist check automatically; Greptile and CodeRabbit review the head commit). Merge or squash, never rebase-merge, because rebased commits lose their signatures. Then `git checkout main && git pull`, and check `git status` is clean and `manifest.json` has the new version: steps 3–5 use this commit.
 3. **Check** on `main`:
    - `npm test`: all pass
    - `npm run lint`: 0 errors and the 3 known warnings listed in AGENTS.md
@@ -16,7 +16,7 @@ How to ship a version to the Chrome Web Store and Firefox Add-ons (AMO). The sto
 6. **Upload**:
    - **Chrome**: [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → BYTE → Package → Upload new package. Update the store listing if features changed, then Submit for review. Leave "publish automatically after approval" on unless the release should wait for a launch day.
    - **Firefox**: [AMO Developer Hub](https://addons.mozilla.org/developers/) → BYTE → Upload New Version. Compatibility: **Firefox (desktop) only**, not Android. The source code question is **No**: nothing is minified or bundled. Add release notes in plain words.
-7. **Announce** to users if it's user-visible: a line in the store's "What's new", and a GitHub release from the tag.
+7. **Announce** to users if it's user-visible: a line in the store's "What's new", and a GitHub release from the tag (`gh release create v<version> web-ext-artifacts/byte-<version>.zip`) with plain-language release notes copied from `CHANGELOG.md`.
 
 ## Store review: what to expect
 

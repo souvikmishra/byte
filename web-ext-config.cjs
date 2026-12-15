@@ -19,5 +19,8 @@ module.exports = {
     'web-ext-artifacts',
     'README.md',
     'PRIVACY.md',
+    'CONTRIBUTING.md',
+    'SECURITY.md',
+    'CHANGELOG.md',
   ],
 };

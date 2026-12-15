@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests & cross-file checks
+        run: npm test
+
+      - name: Lint extension (web-ext)
+        run: npm run lint
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Offline Playwright specs (popup & page harness)
+        run: npx playwright test popup-mirror popup-storage-order content-offline health-offline
+
+      - name: Build store zip & verify package allowlist
+        run: |
+          npm run build
+          ZIP=$(ls web-ext-artifacts/byte-*.zip)
+          echo "Inspecting $ZIP"
+          unzip -Z1 "$ZIP"
+          BAD=$(unzip -Z1 "$ZIP" | grep -Ev '^(manifest\.json|background\.js|content\.js|LICENSE|(lib|popup|icons)/.*)$' || true)
+          if [ -n "$BAD" ]; then
+            echo "Unexpected files in extension zip:"
+            echo "$BAD"
+            exit 1
+          fi

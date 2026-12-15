@@ -51,8 +51,8 @@ function stageTarget(target, destDir) {
 }
 
 function runWebExt(args) {
-  const bin = path.join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'web-ext.cmd' : 'web-ext');
-  execFileSync(bin, args, { cwd: ROOT, stdio: 'inherit' });
+  const bin = path.join(ROOT, 'node_modules', 'web-ext', 'bin', 'web-ext.js');
+  execFileSync(process.execPath, [bin, ...args], { cwd: ROOT, stdio: 'inherit' });
 }
 
 function buildTarget(target) {

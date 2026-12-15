@@ -31,7 +31,7 @@ The popup in the shots, marquee and social preview is the review pages' own copy
 
 | File | Format | Where it goes |
 |---|---|---|
-| `film/byte-launch-1080p.mp4` | 1920 × 1080, 30 fps, 36.4 s, H.264 (yuv420p) + AAC 48 kHz, about 4.4 MB | **X**: upload the file itself with the launch post. **YouTube**: upload it to the BYTE channel; its link is what the two fields below take. **Chrome Web Store** → Store listing → **YouTube video URL** (the store takes a YouTube link, not a file). **Product Hunt** → the launch's gallery → **YouTube video** link. |
+| `film/byte-launch-1080p.mp4` | 1920 × 1080, 30 fps, 43.6 s, H.264 (yuv420p) + AAC 48 kHz, about 6.7 MB | **X**: upload the file itself with the launch post. **YouTube**: upload it to the BYTE channel; its link is what the two fields below take. **Chrome Web Store** → Store listing → **YouTube video URL** (the store takes a YouTube link, not a file). **Product Hunt** → the launch's gallery → **YouTube video** link. |
 | `film/poster.png` | 1920 × 1080 PNG, RGB, no alpha | The film's end card ("Hide Shorts for YouTube, and much more.", "Free for Chrome and Firefox"). The YouTube upload's custom thumbnail, and a still for anywhere that wants an image beside the video (Product Hunt gallery, X card). |
 | `readme-hide-shorts.gif` | 960 × 540, 15 fps, 7 s loop, about 1.0 MB (budget 3 MB) | The top of the repository `README.md`. The film's Hide Shorts beat (on, then off again, with its callout) as a seamless loop. |
 

@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BYTE 1.0.0 — Store Page &amp; Launch Preview</title>
+<style>
+  :root {
+    --bg: #0f1013;
+    --panel: #181a1f;
+    --line: #282b33;
+    --ink: #f4f4f6;
+    --muted: #9da3b0;
+    --lime: #C6F135;
+    --cws-bg: #ffffff;
+    --cws-surface: #f8f9fa;
+    --cws-ink: #202124;
+    --cws-muted: #5f6368;
+    --cws-blue: #0b57d0;
+    --cws-blue-h: #0842a0;
+    --cws-line: #dadce0;
+    --amo-bg: #f9f9fb;
+    --amo-header: #20123a;
+    --amo-card: #ffffff;
+    --amo-ink: #15141a;
+    --amo-muted: #5b5b66;
+    --amo-blue: #0060df;
+    --amo-line: #e0e0e6;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+
+  /* ── Top Review Bar ── */
+  .bar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(15, 16, 19, 0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .bar-left { display: flex; align-items: center; gap: 14px; }
+  .bar-badge {
+    background: var(--lime); color: #141414; font-weight: 700; font-size: 11px;
+    letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px;
+  }
+  .bar-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .bar-sub { font-size: 12px; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .seg {
+    display: inline-flex; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 3px; gap: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500;
+    padding: 6px 11px; border-radius: 6px; cursor: pointer; transition: 120ms ease;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active { background: #2c303a; color: #fff; }
+  .seg-label { font-size: 11px; color: var(--muted); margin-right: 4px; }
+
+  .stage { max-width: 1180px; margin: 28px auto 72px; padding: 0 20px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .note-banner {
+    background: #171a21; border: 1px solid var(--line); border-left: 3px solid var(--lime);
+    border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px; color: #d6dae4; line-height: 1.5;
+  }
+  .note-banner strong { color: #fff; }
+
+  /* ── Chrome Web Store Mockup ── */
+  .cws-frame {
+    background: var(--cws-bg); color: var(--cws-ink); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); border: 1px solid #2b2f38;
+  }
+  .cws-nav {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 32px; border-bottom: 1px solid var(--cws-line); background: #fff;
+  }
+  .cws-brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 500; color: #3c4043; }
+  .cws-dot {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: conic-gradient(#ea4335 0 120deg, #fbbc04 120deg 240deg, #34a853 240deg 360deg);
+    position: relative;
+  }
+  .cws-dot::after {
+    content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #4285f4; border: 2px solid #fff;
+  }
+  .cws-search {
+    flex: 0 1 420px; background: #f1f3f4; border-radius: 24px; padding: 9px 16px;
+    font-size: 13px; color: var(--cws-muted);
+  }
+  .cws-inner { max-width: 1040px; margin: 0 auto; padding: 32px; }
+  .cws-header {
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 20px;
+    padding-bottom: 24px; border-bottom: 1px solid var(--cws-line);
+  }
+  .cws-head-left { display: flex; gap: 20px; align-items: flex-start; max-width: 720px; }
+  .cws-icon {
+    width: 72px; height: 72px; border-radius: 14px; background: #141416;
+    display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #e8eaed;
+  }
+  .cws-icon img { width: 64px; height: 64px; image-rendering: pixelated; }
+  .cws-h1 { margin: 0 0 6px; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; color: var(--cws-ink); }
+  .cws-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; color: var(--cws-muted); }
+  .cws-pill {
+    display: inline-flex; align-items: center; gap: 5px; background: #f1f3f4; color: #3c4043;
+    padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  }
+  .cws-cta {
+    background: var(--cws-blue); color: #fff; border: 0; border-radius: 999px;
+    padding: 11px 24px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+  .cws-cta:hover { background: var(--cws-blue-h); }
+
+  /* Carousel */
+  .carousel-wrap { margin-top: 28px; }
+  .carousel-main {
+    position: relative; width: 100%; aspect-ratio: 16 / 10; background: #121214;
+    border-radius: 14px; overflow: hidden; border: 1px solid var(--cws-line);
+    display: grid; place-items: center;
+  }
+  .carousel-main img, .carousel-main video { width: 100%; height: 100%; object-fit: contain; display: block; background: #121214; }
+  .carousel-caption {
+    position: absolute; top: 12px; left: 12px; background: rgba(18, 18, 20, 0.82); color: #fff;
+    font-size: 12px; padding: 4px 10px; border-radius: 999px; backdrop-filter: blur(6px);
+  }
+  .carousel-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(18,18,20,0.72);
+    color: #fff; font-size: 20px; cursor: pointer; display: grid; place-items: center;
+  }
+  .carousel-arrow.prev { left: 12px; }
+  .carousel-arrow.next { right: 12px; }
+  .carousel-thumbs {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 12px;
+  }
+  .thumb {
+    position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden;
+    border: 2px solid transparent; cursor: pointer; padding: 0; background: #121214;
+  }
+  .thumb.active { border-color: var(--cws-blue); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb-tag {
+    position: absolute; bottom: 4px; right: 4px; background: rgba(0,0,0,0.78); color: #fff;
+    font-size: 10px; font-weight: 600; padding: 2px 5px; border-radius: 4px;
+  }
+
+  /* Overview & Sidebar */
+  .cws-body { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 36px; margin-top: 32px; }
+  @media (max-width: 860px) { .cws-body { grid-template-columns: 1fr; } }
+  .cws-sec-title { margin: 0 0 12px; font-size: 20px; font-weight: 500; color: var(--cws-ink); }
+  .cws-short {
+    margin: 0 0 18px; font-size: 15px; font-weight: 500; color: #202124;
+    background: var(--cws-surface); padding: 12px 14px; border-radius: 10px; border: 1px solid #e8eaed;
+  }
+  .cws-desc {
+    white-space: pre-wrap; font-family: var(--font); font-size: 14px; line-height: 1.65;
+    color: #3c4043; margin: 0;
+  }
+  .cws-card {
+    background: var(--cws-surface); border: 1px solid #e8eaed; border-radius: 12px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  .cws-card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--cws-ink); }
+  .cws-card p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--cws-muted); }
+  .cws-card p:last-child { margin-bottom: 0; }
+  .cws-badge-ok {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    color: #137333; background: #e6f4ea; padding: 5px 10px; border-radius: 8px; margin-bottom: 10px;
+  }
+  .cws-kv { display: grid; grid-template-columns: 100px 1fr; gap: 8px 10px; font-size: 13px; }
+  .cws-kv dt { color: var(--cws-muted); }
+  .cws-kv dd { margin: 0; color: var(--cws-ink); word-break: break-word; }
+  .cws-link { color: var(--cws-blue); text-decoration: none; }
+  .cws-link:hover { text-decoration: underline; }
+
+  /* Discovery surfaces */
+  .discovery-grid {
+    margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--cws-line);
+    display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start;
+  }
+  @media (max-width: 860px) { .discovery-grid { grid-template-columns: 1fr; } }
+  .tile-card {
+    border: 1px solid var(--cws-line); border-radius: 12px; overflow: hidden; background: #fff;
+  }
+  .tile-card img { width: 100%; display: block; }
+  .tile-card-meta { padding: 12px 14px; }
+  .tile-card-meta .t { font-size: 14px; font-weight: 600; color: var(--cws-ink); }
+  .tile-card-meta .s { font-size: 12px; color: var(--cws-muted); margin-top: 4px; line-height: 1.4; }
+  .marquee-box { border: 1px solid var(--cws-line); border-radius: 12px; overflow: hidden; background: #141416; }
+  .marquee-box img { width: 100%; display: block; }
+  .surface-label { font-size: 12px; font-weight: 600; color: var(--cws-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+
+  /* ── Firefox AMO Mockup ── */
+  .amo-frame {
+    background: var(--amo-bg); color: var(--amo-ink); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); border: 1px solid #2b2f38;
+  }
+  .amo-nav {
+    background: var(--amo-header); color: #fff; padding: 16px 32px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .amo-logo { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .amo-logo span { font-weight: 400; opacity: 0.8; margin-left: 6px; font-size: 13px; }
+  .amo-grid {
+    max-width: 1040px; margin: 0 auto; padding: 28px 32px 40px;
+    display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px;
+  }
+  @media (max-width: 860px) { .amo-grid { grid-template-columns: 1fr; } }
+  .amo-card {
+    background: var(--amo-card); border: 1px solid var(--amo-line); border-radius: 10px;
+    padding: 20px; margin-bottom: 18px;
+  }
+  .amo-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+  .amo-head img { width: 56px; height: 56px; border-radius: 10px; background: #141416; padding: 4px; image-rendering: pixelated; }
+  .amo-head h1 { margin: 0; font-size: 20px; line-height: 1.25; }
+  .amo-by { font-size: 13px; color: var(--amo-muted); margin-top: 3px; }
+  .amo-summary { font-size: 14px; line-height: 1.5; color: var(--amo-ink); margin: 0 0 16px; }
+  .amo-btn {
+    width: 100%; background: var(--amo-blue); color: #fff; border: 0; border-radius: 6px;
+    padding: 11px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .amo-privacy-badge {
+    margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #eef6ff;
+    border: 1px solid #cde1ff; font-size: 12px; color: #003eaa; line-height: 1.45;
+  }
+  .amo-meta-list { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .amo-meta-list li {
+    display: flex; justify-content: space-between; gap: 12px; padding: 8px 0;
+    border-bottom: 1px solid #ededf0;
+  }
+  .amo-meta-list li:last-child { border-bottom: 0; }
+  .amo-meta-list span:first-child { color: var(--amo-muted); }
+  .amo-shots-main {
+    width: 100%; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--amo-line); background: #121214; margin-bottom: 10px;
+  }
+  .amo-shots-main img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .amo-shots-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .amo-thumb {
+    aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; border: 2px solid transparent;
+    padding: 0; cursor: pointer; background: #121214;
+  }
+  .amo-thumb.active { border-color: var(--amo-blue); }
+  .amo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* ── Social & YouTube Tab ── */
+  .social-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 900px) { .social-grid { grid-template-columns: 1fr; } }
+  .social-panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+  }
+  .social-panel h2 { margin: 0 0 6px; font-size: 17px; }
+  .social-panel .sub { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .yt-card { border-radius: 12px; overflow: hidden; background: #0f0f0f; border: 1px solid #2b2b2b; }
+  .yt-card img { width: 100%; display: block; }
+  .yt-card-body { padding: 14px 16px; }
+  .yt-title { font-size: 15px; font-weight: 600; color: #f1f1f1; margin: 0 0 6px; }
+  .yt-meta { font-size: 12px; color: #aaaaaa; }
+  .gh-card { border-radius: 12px; overflow: hidden; background: #0d1117; border: 1px solid #30363d; }
+  .gh-card img { width: 100%; display: block; }
+  .gh-card-body { padding: 12px 14px; border-top: 1px solid #30363d; }
+  .gh-domain { font-size: 11px; color: #8b949e; }
+  .gh-title { font-size: 14px; font-weight: 600; color: #e6edf3; margin: 3px 0; }
+  .gh-sub { font-size: 12px; color: #8b949e; }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-left">
+    <span class="bar-badge">Launch Preview</span>
+    <div>
+      <div class="bar-title">BYTE 1.0.0 — Store Listing &amp; Social Cards</div>
+      <div class="bar-sub">Exact copy from docs/store/listing.md + final assets from design/store/</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="seg" role="tablist" aria-label="Surface">
+      <button type="button" class="active" data-view="cws">Chrome Web Store</button>
+      <button type="button" data-view="amo">Firefox Add-ons (AMO)</button>
+      <button type="button" data-view="social">YouTube &amp; GitHub Card</button>
+    </div>
+
+    <div class="seg" aria-label="Screenshot theme">
+      <button type="button" class="active" data-shots="dark">Dark shots (primary)</button>
+      <button type="button" data-shots="light">Light shots</button>
+    </div>
+
+    <div class="seg" aria-label="Publisher name">
+      <button type="button" class="active" data-pub="BYTE">Publisher: BYTE</button>
+      <button type="button" data-pub="0xkivous">Publisher: 0xkivous</button>
+    </div>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- ═══════════════ CHROME WEB STORE ═══════════════ -->
+  <section class="view active" id="view-cws">
+    <div class="note-banner">
+      <strong>Chrome Web Store preview:</strong> Slot 1 plays your 43.6 s launch film (embedded via YouTube URL once uploaded), followed by all 5 screenshots (1280&times;800, RGB, no alpha). Toggle <strong>Publisher</strong> above to compare <code>BYTE</code> vs <code>0xkivous</code>.
+    </div>
+
+    <div class="cws-frame">
+      <div class="cws-nav">
+        <div class="cws-brand"><span class="cws-dot" aria-hidden="true"></span> chrome web store</div>
+        <div class="cws-search">Search extensions and themes</div>
+      </div>
+
+      <div class="cws-inner">
+        <div class="cws-header">
+          <div class="cws-head-left">
+            <div class="cws-icon">
+              <img src="../../icons/icon128.png" alt="BYTE icon">
+            </div>
+            <div>
+              <h1 class="cws-h1">BYTE: Hide Shorts for YouTube</h1>
+              <div class="cws-meta">
+                <span>Offered by <strong class="pub-name">BYTE</strong></span>
+                <span>&middot;</span>
+                <span class="cws-pill">Lifestyle &rarr; Well-being</span>
+                <span class="cws-pill">Non-trader</span>
+                <span class="cws-pill">Free &amp; Open Source</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="cws-cta">Add to Chrome</button>
+        </div>
+
+        <div class="carousel-wrap">
+          <div class="carousel-main" id="cws-main">
+            <video id="cws-video" controls playsinline preload="metadata" poster="../store/film/poster.png" src="../store/film/byte-launch-1080p.mp4"></video>
+            <img id="cws-img" src="../store/chrome/shot-1.png" alt="Store screenshot" style="display:none">
+            <span class="carousel-caption" id="cws-caption">Launch film (43.6 s) — uploaded via YouTube URL</span>
+            <button type="button" class="carousel-arrow prev" id="cws-prev" aria-label="Previous slide">&lsaquo;</button>
+            <button type="button" class="carousel-arrow next" id="cws-next" aria-label="Next slide">&rsaquo;</button>
+          </div>
+          <div class="carousel-thumbs" id="cws-thumbs"></div>
+        </div>
+
+        <div class="cws-body">
+          <div>
+            <h2 class="cws-sec-title">Overview</h2>
+            <p class="cws-short">Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Nothing you do leaves your browser.</p>
+            <pre class="cws-desc" id="cws-desc"></pre>
+          </div>
+
+          <aside>
+            <div class="cws-card">
+              <h3>Privacy</h3>
+              <div class="cws-badge-ok">&#10003; Will not collect or use your data</div>
+              <p><strong class="pub-name">BYTE</strong> has disclosed that it will not collect or use your data.</p>
+              <p style="font-size:12px;"><strong>Single purpose:</strong> BYTE changes how YouTube's pages look (hiding Shorts and promotional banners, setting how many videos fit per row) and shows which channels make up the user's feed, all on youtube.com.</p>
+              <p><a class="cws-link" href="https://github.com/souvikmishra/byte/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy policy</a></p>
+            </div>
+
+            <div class="cws-card">
+              <h3>Details</h3>
+              <dl class="cws-kv">
+                <dt>Version</dt><dd>1.0.0</dd>
+                <dt>Language</dt><dd>English</dd>
+                <dt>Permissions</dt><dd>Read &amp; change your data on youtube.com</dd>
+                <dt>Developer</dt><dd><span class="pub-name">BYTE</span> (Non-trader)</dd>
+                <dt>Website</dt><dd><a class="cws-link" href="https://github.com/souvikmishra/byte" target="_blank" rel="noreferrer">github.com/souvikmishra/byte</a></dd>
+                <dt>Support</dt><dd><a class="cws-link" href="https://github.com/souvikmishra/byte/issues" target="_blank" rel="noreferrer">GitHub Issues</a></dd>
+              </dl>
+            </div>
+          </aside>
+        </div>
+
+        <div class="discovery-grid">
+          <div>
+            <div class="surface-label">Small Promo Tile (440&times;280) — Search &amp; Category Cards</div>
+            <div class="tile-card">
+              <img src="../store/chrome/tile-440x280.png" alt="Small promo tile 440x280">
+              <div class="tile-card-meta">
+                <div class="t">BYTE: Hide Shorts for YouTube</div>
+                <div class="s">Hide Shorts, pick how many videos fit per row, and see which channels fill your feed.</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="surface-label">Marquee Promo Tile (1400&times;560) — Featured Placement</div>
+            <div class="marquee-box">
+              <img src="../store/chrome/marquee-1400x560.png" alt="Marquee promo tile 1400x560">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ FIREFOX AMO ═══════════════ -->
+  <section class="view" id="view-amo">
+    <div class="note-banner">
+      <strong>Firefox Add-ons (AMO) preview:</strong> Uses the same zip (<code>npm run build</code>) and the same 5 screenshots (AMO does not use promo tiles or video embeds). Desktop Firefox only (<code>strict_min_version: 140.0</code>, <code>data_collection_permissions: none</code>).
+    </div>
+
+    <div class="amo-frame">
+      <div class="amo-nav">
+        <div class="amo-logo">Firefox Browser ADD-ONS <span>Extensions</span></div>
+        <div style="font-size:13px;opacity:0.85;">Desktop Firefox &middot; MV3</div>
+      </div>
+
+      <div class="amo-grid">
+        <aside>
+          <div class="amo-card">
+            <div class="amo-head">
+              <img src="../../icons/icon128.png" alt="BYTE icon">
+              <div>
+                <h1>BYTE: Hide Shorts for YouTube</h1>
+                <div class="amo-by">by <span class="pub-name">BYTE</span></div>
+              </div>
+            </div>
+            <p class="amo-summary">Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Nothing you do leaves your browser.</p>
+            <button type="button" class="amo-btn">Add to Firefox</button>
+            <div class="amo-privacy-badge">
+              <strong>Data collection: None</strong><br>
+              Declared via <code>data_collection_permissions: ["none"]</code>. Only requests access to <code>youtube.com</code> and local storage.
+            </div>
+          </div>
+
+          <div class="amo-card">
+            <ul class="amo-meta-list">
+              <li><span>Version</span><strong>1.0.0</strong></li>
+              <li><span>Platform</span><strong>Firefox (Desktop)</strong></li>
+              <li><span>Categories</span><strong>Photos, Music &amp; Videos; Appearance</strong></li>
+              <li><span>License</span><strong>MIT License</strong></li>
+              <li><span>Privacy Policy</span><a class="cws-link" href="https://github.com/souvikmishra/byte/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Read policy</a></li>
+              <li><span>Support Site</span><a class="cws-link" href="https://github.com/souvikmishra/byte/issues" target="_blank" rel="noreferrer">GitHub Issues</a></li>
+              <li><span>Homepage</span><a class="cws-link" href="https://github.com/souvikmishra/byte" target="_blank" rel="noreferrer">GitHub Repo</a></li>
+            </ul>
+          </div>
+        </aside>
+
+        <div>
+          <div class="amo-card">
+            <h2 style="margin:0 0 14px;font-size:17px;">Screenshots</h2>
+            <div class="amo-shots-main">
+              <img id="amo-main-img" src="../store/chrome/shot-1.png" alt="Firefox AMO screenshot">
+            </div>
+            <div class="amo-shots-strip" id="amo-thumbs"></div>
+          </div>
+
+          <div class="amo-card">
+            <h2 style="margin:0 0 12px;font-size:17px;">About this extension</h2>
+            <pre class="cws-desc" id="amo-desc"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ YOUTUBE & GITHUB SOCIAL ═══════════════ -->
+  <section class="view" id="view-social">
+    <div class="note-banner">
+      <strong>Link unfurls &amp; YouTube film slot:</strong> Chrome Web Store embeds your launch video via a YouTube URL (thumbnail: <code>design/store/film/poster.png</code>), and GitHub uses <code>design/store/github/social-preview-1280x640.png</code> when anyone shares your repo link on X, HN, or Reddit.
+    </div>
+
+    <div class="social-grid">
+      <div class="social-panel">
+        <h2>YouTube Upload (for Chrome Web Store Video Slot)</h2>
+        <p class="sub">Upload <code>design/store/film/byte-launch-1080p.mp4</code> with custom thumbnail <code>design/store/film/poster.png</code>.</p>
+        <div class="yt-card">
+          <img src="../store/film/poster.png" alt="Launch film thumbnail">
+          <div class="yt-card-body">
+            <div class="yt-title">BYTE: Hide Shorts for YouTube (Free &amp; Open Source)</div>
+            <div class="yt-meta">0:44 &middot; Public &middot; Paste URL into Chrome Web Store &rarr; Store listing &rarr; YouTube video URL</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="social-panel">
+        <h2>GitHub Social Preview (1280&times;640)</h2>
+        <p class="sub">Upload <code>design/store/github/social-preview-1280x640.png</code> in GitHub &rarr; Settings &rarr; General &rarr; Social preview.</p>
+        <div class="gh-card">
+          <img src="../store/github/social-preview-1280x640.png" alt="GitHub social preview">
+          <div class="gh-card-body">
+            <div class="gh-domain">github.com</div>
+            <div class="gh-title">souvikmishra/byte: Hide Shorts for YouTube, and see what your feed is made of.</div>
+            <div class="gh-sub">Free, open source MV3 extension for Chrome and Firefox. No servers, no tracking.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  const LONG_DESC = `YouTube without the Shorts, and with a mirror.
+
+Your feed turns into a loop: the same few channels, with Shorts in between. You can't change the algorithm, but you can change what your browser shows you. BYTE removes what you said no to, and shows you what your feed is doing.
+
+WHAT IT DOES
+• Hide Shorts: the Shorts shelf and the Shorts tab disappear. A real off-switch, not "show me less".
+• Videos per row: fit more videos on each row.
+• Hide promos: Memberships, Premium and music banners go away.
+• Keep playing: search or browse, and the video keeps going in the corner.
+• Channel bar: see which channels fill your feed, right on the page.
+• Hide thumbnails: just titles, if you'd rather not be pulled in by pictures.
+
+THE POPUP
+• See what your feed is made of: which channels take up your Home feed.
+• Hold Compare to see YouTube without BYTE for a moment.
+• Pause turns everything off at once.
+• Pick a colour, light or dark.
+
+PRIVATE BY DESIGN
+BYTE has no servers, no accounts, no analytics and no ads. Your settings stay in your browser. It only asks for access to youtube.com.
+
+WHEN YOUTUBE CHANGES
+YouTube changes its pages often. If a BYTE feature stops fitting a page, BYTE steps back on that page instead of breaking it, and tells you, with a one-click report.
+
+Free and open source (MIT): https://github.com/souvikmishra/byte
+Ideas and problems: https://github.com/souvikmishra/byte/issues
+
+BYTE is not affiliated with or endorsed by YouTube or Google.`;
+
+  document.getElementById('cws-desc').textContent = LONG_DESC;
+  document.getElementById('amo-desc').textContent = LONG_DESC;
+
+  const SHOT_LABELS = [
+    'Shot 1 — Shorts, gone (Before / With BYTE)',
+    'Shot 2 — See the loop (Channel bar)',
+    'Shot 3 — What your feed is made of (Popup mirror)',
+    'Shot 4 — More videos per row (Grid density)',
+    'Shot 5 — No promos & Keeps playing (Mini player)',
+  ];
+
+  let shotTheme = 'dark';
+  let cwsIndex = 0; // 0 = film, 1..5 = shots
+  let amoIndex = 0; // 0..4 = shots
+
+  const shotPath = i => shotTheme === 'dark'
+    ? `../store/chrome/shot-${i}.png`
+    : `../store/chrome/light/shot-${i}.png`;
+
+  function renderCws() {
+    const video = document.getElementById('cws-video');
+    const img = document.getElementById('cws-img');
+    const cap = document.getElementById('cws-caption');
+    if (cwsIndex === 0) {
+      video.style.display = 'block';
+      img.style.display = 'none';
+      cap.textContent = 'Launch film (43.6 s) — uploaded via YouTube URL';
+    } else {
+      video.pause();
+      video.style.display = 'none';
+      img.style.display = 'block';
+      img.src = shotPath(cwsIndex);
+      cap.textContent = SHOT_LABELS[cwsIndex - 1];
+    }
+    const thumbs = document.getElementById('cws-thumbs');
+    thumbs.innerHTML = '';
+    for (let i = 0; i <= 5; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'thumb' + (i === cwsIndex ? ' active' : '');
+      const tImg = document.createElement('img');
+      tImg.src = i === 0 ? '../store/film/poster.png' : shotPath(i);
+      tImg.alt = i === 0 ? 'Launch film' : SHOT_LABELS[i - 1];
+      btn.appendChild(tImg);
+      const tag = document.createElement('span');
+      tag.className = 'thumb-tag';
+      tag.textContent = i === 0 ? 'VIDEO' : `${i}/5`;
+      btn.appendChild(tag);
+      btn.addEventListener('click', () => { cwsIndex = i; renderCws(); });
+      thumbs.appendChild(btn);
+    }
+  }
+
+  function renderAmo() {
+    document.getElementById('amo-main-img').src = shotPath(amoIndex + 1);
+    const thumbs = document.getElementById('amo-thumbs');
+    thumbs.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'amo-thumb' + (i === amoIndex ? ' active' : '');
+      const tImg = document.createElement('img');
+      tImg.src = shotPath(i + 1);
+      tImg.alt = SHOT_LABELS[i];
+      btn.appendChild(tImg);
+      btn.addEventListener('click', () => { amoIndex = i; renderAmo(); });
+      thumbs.appendChild(btn);
+    }
+  }
+
+  document.getElementById('cws-prev').addEventListener('click', () => { cwsIndex = (cwsIndex + 5) % 6; renderCws(); });
+  document.getElementById('cws-next').addEventListener('click', () => { cwsIndex = (cwsIndex + 1) % 6; renderCws(); });
+
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + btn.dataset.view).classList.add('active');
+      if (btn.dataset.view !== 'cws') document.getElementById('cws-video').pause();
+    });
+  });
+
+  document.querySelectorAll('[data-shots]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-shots]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      shotTheme = btn.dataset.shots;
+      renderCws();
+      renderAmo();
+    });
+  });
+
+  document.querySelectorAll('[data-pub]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-pub]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.pub-name').forEach(el => { el.textContent = btn.dataset.pub; });
+    });
+  });
+
+  renderCws();
+  renderAmo();
+})();
+</script>
+</body>
+</html>

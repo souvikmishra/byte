@@ -10,7 +10,8 @@
     "render": "node scripts/render.cjs all",
     "render:film": "node scripts/render.cjs film",
     "render:poster": "node scripts/render.cjs poster",
-    "render:gif": "node scripts/render.cjs gif"
+    "render:gif": "node scripts/render.cjs gif",
+    "sounds": "node scripts/fetch-sounds.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.450",

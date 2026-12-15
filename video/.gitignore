@@ -1,0 +1,7 @@
+node_modules/
+out/
+src/gen/
+.remotion/
+*.log
+.DS_Store
+public/pixabay/

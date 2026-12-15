@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement or a new YouTube cleanup control
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        BYTE stays focused on clean off-switches and feed visibility — with zero tracking and no extra browser permissions.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What YouTube annoyance does this solve?
+      description: Describe the friction you're hitting.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed behavior
+      description: How should BYTE handle it?
+    validations:
+      required: true

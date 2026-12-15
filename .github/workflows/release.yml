@@ -1,0 +1,193 @@
+name: Release & Store Publish
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build & verify only (skip GitHub Release and store submission)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      zip_name: ${{ steps.meta.outputs.zip_name }}
+      is_tag: ${{ steps.meta.outputs.is_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify manifest version matches git tag
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "zip_name=byte-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
+            if [[ "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+              echo "Tag ${GITHUB_REF_NAME} does not match manifest.json version v${VERSION}"
+              exit 1
+            fi
+          else
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Unit tests & cross-file checks
+        run: npm test
+
+      - name: Lint extension (web-ext)
+        run: npm run lint
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Offline Playwright specs
+        run: npx playwright test popup-mirror popup-storage-order content-offline health-offline
+
+      - name: Build store zip, verify allowlist & checksum
+        run: |
+          npm run build
+          ZIP="web-ext-artifacts/byte-${{ steps.meta.outputs.version }}.zip"
+          unzip -Z1 "$ZIP"
+          BAD=$(unzip -Z1 "$ZIP" | grep -Ev '^(manifest\.json|background\.js|content\.js|LICENSE|(lib|popup|icons)/.*)$' || true)
+          if [ -n "$BAD" ]; then
+            echo "Unexpected files in extension zip:"
+            echo "$BAD"
+            exit 1
+          fi
+          (cd web-ext-artifacts && sha256sum "byte-${{ steps.meta.outputs.version }}.zip" > SHA256SUMS.txt)
+          cat web-ext-artifacts/SHA256SUMS.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: byte-release-package
+          path: |
+            web-ext-artifacts/byte-${{ steps.meta.outputs.version }}.zip
+            web-ext-artifacts/SHA256SUMS.txt
+          retention-days: 30
+
+  github-release:
+    needs: build-and-verify
+    if: needs.build-and-verify.outputs.is_tag == 'true' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: byte-release-package
+          path: web-ext-artifacts
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          VERSION="${{ needs.build-and-verify.outputs.version }}"
+          node -e '
+            const fs = require("node:fs");
+            const ver = process.argv[1];
+            const log = fs.readFileSync("CHANGELOG.md", "utf8");
+            const section = log.split(/^## \[/m).find(s => s.startsWith(ver + "]"));
+            const body = section ? section.replace(/^[^\n]*\n/, "").trim() : `BYTE ${ver}`;
+            const sha = fs.readFileSync("web-ext-artifacts/SHA256SUMS.txt", "utf8").trim();
+            fs.writeFileSync("release-notes.md", `${body}\n\n### Package checksum\n\`\`\`\n${sha}\n\`\`\`\n`);
+          ' "$VERSION"
+          cat release-notes.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ needs.build-and-verify.outputs.version }}"
+          ZIP="web-ext-artifacts/${{ needs.build-and-verify.outputs.zip_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" web-ext-artifacts/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" "$ZIP" web-ext-artifacts/SHA256SUMS.txt \
+              --title "BYTE ${{ needs.build-and-verify.outputs.version }}" \
+              --notes-file release-notes.md
+          fi
+
+  publish-chrome:
+    needs: build-and-verify
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: byte-release-package
+          path: web-ext-artifacts
+
+      - name: Submit to Chrome Web Store (API v2)
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISH_TYPE: ${{ vars.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
+        run: |
+          if [ -z "$CWS_PUBLISHER_ID" ] || [ -z "$CWS_EXTENSION_ID" ] || [ -z "$CWS_CLIENT_ID" ] || [ -z "$CWS_CLIENT_SECRET" ] || [ -z "$CWS_REFRESH_TOKEN" ]; then
+            echo "Chrome Web Store secrets not configured yet — skipping automated CWS upload."
+            echo "Note: v1.0.0 must be uploaded manually once in the Chrome Web Store Developer Dashboard to assign CWS_EXTENSION_ID."
+            exit 0
+          fi
+          node scripts/publish-cws.mjs "web-ext-artifacts/${{ needs.build-and-verify.outputs.zip_name }}"
+
+  publish-firefox:
+    needs: build-and-verify
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Submit to Firefox Add-ons (AMO)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "Firefox AMO secrets (AMO_JWT_ISSUER / AMO_JWT_SECRET) not configured yet — skipping automated AMO upload."
+            echo "Note: v1.0.0 listing metadata (categories, screenshots, description) is created once in the AMO Developer Hub."
+            exit 0
+          fi
+          npx web-ext sign \
+            --channel=listed \
+            --no-input \
+            --approval-timeout=0 \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET"

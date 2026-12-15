@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to BYTE are documented here. This project follows [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-15
+
+First public release for Chrome (and Chromium browsers: Brave, Edge) and Firefox (desktop MV3).
+
+### Added
+- **Hide Shorts:** Hides Shorts shelves, cards, and navigation tabs across Home, Subscriptions, and Search.
+- **Videos per row:** Configurable rich-grid density on YouTube feeds with smooth FLIP layout motion.
+- **Hide promos:** Removes YouTube Memberships, Premium, and promotional shelves.
+- **Keep playing:** Automatically moves the active watch-page video into YouTube's mini player when searching or browsing to list pages.
+- **Channel bar & feed mirror:** On-page channel breakdown bar (with share strip, loop callout, avatars, and expandable channel list) plus the popup's feed summary mirror.
+- **Hide thumbnails:** Optional titles-only mode for calmer browsing.
+- **Popup controls:** Hold to compare (instant before/after peek), Pause everything toggle, 4 accent colours (Lime, Cobalt, Tangerine, Violet) with live toolbar icon tinting, and System/Light/Dark popup themes.
+- **Self-healing health checks:** Automatically detects when YouTube layout changes break a feature, steps back cleanly on that page without revealing hidden Shorts, and offers a privacy-safe one-click report.
+- **Privacy by design:** Zero servers, zero analytics, zero tracking, `storage` + `youtube.com` permissions only, and Firefox `data_collection_permissions: ["none"]`.

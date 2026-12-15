@@ -1,0 +1,875 @@
+{
+  "about": "Sounds from Pixabay used in the launch film. The files are NOT in the repo: the Pixabay Content License forbids redistributing them as they are. `node scripts/fetch-sounds.mjs` downloads them into public/pixabay/ (git-ignored) and cuts the typing hits. Mixing them into the rendered film is allowed (a derivative work). Times are seconds in the source file; gain is a linear volume.",
+  "licence": "Pixabay Content License",
+  "licenceUrl": "https://pixabay.com/service/license-summary/",
+  "music": "loFiChillhop",
+  "musicChoice": "The film's music (a key below, kind music), or null for none. Picked from the sound review page (npm run review:sound); render.cjs reads it.",
+  "sounds": [
+    {
+      "key": "typingA",
+      "kind": "typing",
+      "title": "Keyboard Typing",
+      "author": "freesound_community",
+      "page": "https://pixabay.com/sound-effects/technology-keyboard-typing-5997/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2021/08/04/audio_23a4e68801.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-a.mp3",
+      "in": 0,
+      "out": null,
+      "gain": 1
+    },
+    {
+      "key": "typingB",
+      "kind": "typing",
+      "title": "typing on laptop keyboard",
+      "author": "sarthakraj_308",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-typing-on-laptop-keyboard-308455/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/03/03/audio_9ecd5092f4.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-b.mp3",
+      "in": 0,
+      "out": null,
+      "gain": 1,
+      "hits": [
+        {
+          "in": 2.294,
+          "out": 2.404,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 3.558,
+          "out": 3.628,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 3.712,
+          "out": 3.778,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 14.584,
+          "out": 14.658,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 15.57,
+          "out": 15.68,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 16.146,
+          "out": 16.218,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 16.932,
+          "out": 16.996,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 17.798,
+          "out": 17.878,
+          "gain": 1,
+          "role": "key"
+        },
+        {
+          "in": 7.564,
+          "out": 7.674,
+          "gain": 1,
+          "role": "space"
+        },
+        {
+          "in": 19.612,
+          "out": 19.722,
+          "gain": 1,
+          "role": "space"
+        },
+        {
+          "in": 8.374,
+          "out": 8.484,
+          "gain": 1,
+          "role": "enter"
+        }
+      ],
+      "hitsNote": "Single key hits cut from this file (seconds): role key for letters, space for the space bar (low, short thock), enter for Enter (the heaviest strike). fetch-sounds.mjs folds each to mono, shaves its transient by up to 6 dB and normalises its peak to -12 dBFS; `gain` scales it after that."
+    },
+    {
+      "key": "swoosh",
+      "kind": "sfx",
+      "title": "Air Swoosh",
+      "author": "Universfield",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-air-swoosh-352049/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/05/30/audio_6f836d4160.mp3",
+      "licence": "Pixabay Content License",
+      "file": "swoosh.mp3",
+      "in": 0.45,
+      "out": 1.35,
+      "gain": 1,
+      "note": "The swell only (it peaks about 0.4 s in); the film starts it 0.4 s before the change it marks."
+    },
+    {
+      "key": "lofiUpbeat",
+      "kind": "music",
+      "title": "Lofi Upbeat",
+      "author": "Kulakovka",
+      "page": "https://pixabay.com/music/old-school-hip-hop-lofi-upbeat-611601/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/09/28/audio_e0890e62a9.mp3",
+      "licence": "Pixabay Content License",
+      "file": "music-lofi-upbeat.mp3",
+      "in": 2.13,
+      "out": null,
+      "gain": 0.295,
+      "loudness": "-9.4 LUFS over the 42 s from `in` (measured with ffmpeg ebur128)",
+      "feel": "Energetic and bright"
+    },
+    {
+      "key": "cuteLofi",
+      "kind": "music",
+      "title": "Cute Lofi",
+      "author": "Kulakovka",
+      "page": "https://pixabay.com/music/beats-cute-lofi-614893/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/10/04/audio_c18e544ac7.mp3",
+      "licence": "Pixabay Content License",
+      "file": "music-cute-lofi.mp3",
+      "in": 11.18,
+      "out": null,
+      "gain": 0.355,
+      "loudness": "-11.0 LUFS over the 42 s from `in` (measured with ffmpeg ebur128)",
+      "feel": "Dreamy, floating and relaxed"
+    },
+    {
+      "key": "chillhop",
+      "kind": "music",
+      "title": "Chillhop",
+      "author": "prettyjohn1",
+      "page": "https://pixabay.com/music/beats-chillhop-595571/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/09/07/audio_2e05f6f98a.mp3",
+      "licence": "Pixabay Content License",
+      "file": "music-chillhop.mp3",
+      "in": 12.1,
+      "out": null,
+      "gain": 0.407,
+      "loudness": "-12.2 LUFS over the 42 s from `in` (measured with ffmpeg ebur128)",
+      "feel": "Chill and dreamy"
+    },
+    {
+      "key": "loFiChillhop",
+      "kind": "music",
+      "title": "Lo-Fi Chillhop",
+      "author": "AtlasAudio",
+      "page": "https://pixabay.com/music/beats-lo-fi-chillhop-617588/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/10/09/audio_b4c9ac3a5f.mp3",
+      "licence": "Pixabay Content License",
+      "file": "music-lo-fi-chillhop.mp3",
+      "in": 0.42,
+      "out": null,
+      "gain": 0.263,
+      "loudness": "-8.4 LUFS over the 42 s from `in` (measured with ffmpeg ebur128)",
+      "feel": "Chill and dreamy"
+    },
+    {
+      "key": "cozyCafe",
+      "kind": "music",
+      "title": "Cozy Cafe Moments – Soft Chillhop",
+      "author": "DesiFreeMusic",
+      "page": "https://pixabay.com/music/pop-cozy-cafe-moments-soft-chillhop-449126/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/12/15/audio_483a5aff48.mp3",
+      "licence": "Pixabay Content License",
+      "file": "music-cozy-cafe.mp3",
+      "in": 10.1,
+      "out": null,
+      "gain": 0.531,
+      "loudness": "-14.5 LUFS over the 42 s from `in` (measured with ffmpeg ebur128)",
+      "feel": "Laid-back café jazz",
+      "shortTitle": "Cozy Cafe"
+    },
+    {
+      "key": "chillhopMix",
+      "kind": "music",
+      "title": "Chillhop mix",
+      "author": "alphaproxy",
+      "page": "https://pixabay.com/music/beats-chillhop-mix-136000/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2023/01/21/audio_1ad0bb1873.mp3",
+      "licence": "Pixabay Content License",
+      "file": "music-chillhop-mix.mp3",
+      "in": 0.07,
+      "out": null,
+      "gain": 0.861,
+      "loudness": "-18.7 LUFS over the 42 s from `in` (measured with ffmpeg ebur128)",
+      "feel": "Dreamy and hopeful"
+    },
+    {
+      "key": "typingC",
+      "kind": "typing",
+      "title": "Typing Laptop Keyboard 5",
+      "author": "freesound_community",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-typing-laptop-keyboard-5-89857/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2022/03/15/audio_3eb7e3dfc3.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-c.mp3",
+      "hits": [
+        {
+          "in": 0.26,
+          "out": 0.374,
+          "role": "key"
+        },
+        {
+          "in": 0.644,
+          "out": 0.758,
+          "role": "key"
+        },
+        {
+          "in": 0.954,
+          "out": 1.068,
+          "role": "key"
+        },
+        {
+          "in": 2.276,
+          "out": 2.39,
+          "role": "key"
+        },
+        {
+          "in": 2.866,
+          "out": 2.98,
+          "role": "key"
+        },
+        {
+          "in": 3.896,
+          "out": 4.01,
+          "role": "key"
+        },
+        {
+          "in": 6.528,
+          "out": 6.642,
+          "role": "key"
+        },
+        {
+          "in": 7.404,
+          "out": 7.518,
+          "role": "key"
+        },
+        {
+          "in": 7.784,
+          "out": 7.894,
+          "role": "key"
+        },
+        {
+          "in": 7.896,
+          "out": 8.01,
+          "role": "key"
+        },
+        {
+          "in": 8.664,
+          "out": 8.778,
+          "role": "key"
+        },
+        {
+          "in": 8.944,
+          "out": 9.058,
+          "role": "key"
+        },
+        {
+          "in": 0.51,
+          "out": 0.624,
+          "role": "space"
+        },
+        {
+          "in": 11.508,
+          "out": 11.622,
+          "role": "space"
+        },
+        {
+          "in": 0.854,
+          "out": 0.952,
+          "role": "enter"
+        }
+      ],
+      "note": "Single strikes that decay 13 dB or more before the next one, body levels within 8 dB. No transient shaving: each hit is matched on its body loudness (scripts/prep-fx.mjs)."
+    },
+    {
+      "key": "click",
+      "kind": "sfx",
+      "title": "Mouse Click",
+      "author": "Universfield",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-mouse-click-351398/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/05/29/audio_ea96cedc40.mp3",
+      "licence": "Pixabay Content License",
+      "file": "click.mp3",
+      "cut": {
+        "in": 0.13,
+        "out": 0.5
+      },
+      "lowpass": 6000,
+      "note": "Press and release of one click; a 6 kHz low-pass takes the edge off."
+    },
+    {
+      "key": "tick",
+      "kind": "sfx",
+      "title": "clock tick",
+      "author": "freesound_community",
+      "page": "https://pixabay.com/sound-effects/household-clock-tick-76039/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2022/03/15/audio_de32183607.mp3",
+      "licence": "Pixabay Content License",
+      "file": "tick.mp3",
+      "cut": {
+        "in": 1.885,
+        "out": 2.3
+      },
+      "note": "One tick of a quiet wall clock (decays 35 dB)."
+    },
+    {
+      "key": "air",
+      "kind": "sfx",
+      "title": "Soft luxury air whoosh #5",
+      "author": "Sdanezis",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-soft-luxury-air-whoosh-5-592509/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/08/26/audio_fdbc4768a2.mp3",
+      "licence": "Pixabay Content License",
+      "file": "air-whoosh.mp3",
+      "cut": {
+        "in": 0.0,
+        "out": 1.5
+      },
+      "peakAt": 0.31,
+      "note": "Soft air whoosh; its swell peaks 0.31 s in."
+    },
+    {
+      "key": "pop",
+      "kind": "sfx",
+      "title": "soft_pop",
+      "author": "mikeaveloo",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-soft-pop-538611/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/06/04/audio_0f8832a8fb.mp3",
+      "licence": "Pixabay Content License",
+      "file": "pop.mp3",
+      "cut": {
+        "in": 0.0,
+        "out": 0.55
+      },
+      "note": "Soft dark pop, for the popup in set B."
+    },
+    {
+      "key": "note",
+      "kind": "sfx",
+      "title": "Soft Piano Logo",
+      "author": "Universfield",
+      "page": "https://pixabay.com/sound-effects/musical-soft-piano-logo-132311/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2023/01/06/audio_7b079cdb38.mp3",
+      "licence": "Pixabay Content License",
+      "file": "piano-note.mp3",
+      "cut": {
+        "in": 1.325,
+        "out": 4.15
+      },
+      "semitones": 2,
+      "note": "The second, sustained note of the logo (B flat), raised 2 semitones to C: the music around the end sits in F major 7 / C major, where C belongs and B flat would clash."
+    },
+    {
+      "key": "typingD",
+      "kind": "typing",
+      "title": "Typing Keyboard ASMR",
+      "author": "DRAGON-STUDIO",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-typing-keyboard-asmr-356116/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/06/06/audio_1a8e296837.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-d.mp3",
+      "option": "Soft and deep",
+      "hits": [
+        {
+          "in": 0.768,
+          "out": 0.874,
+          "role": "key"
+        },
+        {
+          "in": 1.028,
+          "out": 1.142,
+          "role": "key"
+        },
+        {
+          "in": 1.268,
+          "out": 1.342,
+          "role": "key"
+        },
+        {
+          "in": 1.572,
+          "out": 1.756,
+          "role": "key"
+        },
+        {
+          "in": 2.472,
+          "out": 2.608,
+          "role": "key"
+        },
+        {
+          "in": 3.294,
+          "out": 3.476,
+          "role": "key"
+        },
+        {
+          "in": 3.82,
+          "out": 4.004,
+          "role": "key"
+        },
+        {
+          "in": 4.014,
+          "out": 4.14,
+          "role": "key"
+        },
+        {
+          "in": 4.942,
+          "out": 5.056,
+          "role": "key"
+        },
+        {
+          "in": 6.16,
+          "out": 6.318,
+          "role": "key"
+        },
+        {
+          "in": 6.592,
+          "out": 6.738,
+          "role": "key"
+        },
+        {
+          "in": 6.978,
+          "out": 7.126,
+          "role": "key"
+        },
+        {
+          "in": 2.722,
+          "out": 2.856,
+          "role": "space"
+        },
+        {
+          "in": 5.47,
+          "out": 5.56,
+          "role": "space"
+        },
+        {
+          "in": 5.722,
+          "out": 5.906,
+          "role": "enter"
+        }
+      ],
+      "filmGain": 0.832
+    },
+    {
+      "key": "typingE",
+      "kind": "typing",
+      "title": "Macbook Keyboard Sound",
+      "author": "freesound_community",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-macbook-keyboard-sound-103076/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2022/03/24/audio_c94e29bd4a.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-e.mp3",
+      "option": "Light laptop",
+      "hits": [
+        {
+          "in": 1.508,
+          "out": 1.692,
+          "role": "key"
+        },
+        {
+          "in": 2.274,
+          "out": 2.4,
+          "role": "key"
+        },
+        {
+          "in": 2.402,
+          "out": 2.586,
+          "role": "key"
+        },
+        {
+          "in": 2.964,
+          "out": 3.06,
+          "role": "key"
+        },
+        {
+          "in": 3.062,
+          "out": 3.184,
+          "role": "key"
+        },
+        {
+          "in": 3.444,
+          "out": 3.55,
+          "role": "key"
+        },
+        {
+          "in": 3.552,
+          "out": 3.69,
+          "role": "key"
+        },
+        {
+          "in": 4.394,
+          "out": 4.578,
+          "role": "key"
+        },
+        {
+          "in": 5.928,
+          "out": 6.112,
+          "role": "key"
+        },
+        {
+          "in": 6.202,
+          "out": 6.386,
+          "role": "key"
+        },
+        {
+          "in": 6.926,
+          "out": 7.11,
+          "role": "space"
+        },
+        {
+          "in": 4.746,
+          "out": 4.93,
+          "role": "space"
+        },
+        {
+          "in": 0.352,
+          "out": 0.536,
+          "role": "enter"
+        }
+      ],
+      "filmGain": 0.624
+    },
+    {
+      "key": "typingF",
+      "kind": "typing",
+      "title": "input_typing01_kofi_by_miraclei",
+      "author": "miraclei",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-input-typing01-kofi-by-miraclei-363478/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/06/21/audio_81f90de0fc.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-f.mp3",
+      "option": "Barely-there taps",
+      "jitter": 0.04,
+      "note": "A designed on-screen typing tap: three taps (each a press and its release), varied by a small random pitch change per key.",
+      "hits": [
+        {
+          "in": 0.36,
+          "out": 0.62,
+          "role": "key"
+        },
+        {
+          "in": 0.868,
+          "out": 1.15,
+          "role": "key"
+        },
+        {
+          "in": 1.246,
+          "out": 1.52,
+          "role": "key"
+        },
+        {
+          "in": 1.246,
+          "out": 1.52,
+          "role": "space",
+          "tone": 0.92
+        },
+        {
+          "in": 0.36,
+          "out": 0.62,
+          "role": "enter",
+          "tone": 0.86
+        }
+      ],
+      "filmGain": 0.646
+    },
+    {
+      "key": "typingG",
+      "kind": "typing",
+      "title": "Keyboard Typing Sound",
+      "author": "54570407",
+      "page": "https://pixabay.com/sound-effects/technology-keyboard-typing-sound-487915/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2026/02/20/audio_fd52f9106a.mp3?filename=54570407-keyboard-typing-sound-487915.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-g.mp3",
+      "option": "Crisp laptop",
+      "note": "Bright, light laptop keys (spectral centre about 4.0 kHz). Not registered with YouTube Content ID (checked 2026-12-15).",
+      "hits": [
+        {
+          "in": 1.01,
+          "out": 1.182,
+          "role": "key"
+        },
+        {
+          "in": 1.866,
+          "out": 2.038,
+          "role": "key"
+        },
+        {
+          "in": 3.422,
+          "out": 3.594,
+          "role": "key"
+        },
+        {
+          "in": 5.3,
+          "out": 5.472,
+          "role": "key"
+        },
+        {
+          "in": 6.296,
+          "out": 6.468,
+          "role": "key"
+        },
+        {
+          "in": 7.874,
+          "out": 8.046,
+          "role": "key"
+        },
+        {
+          "in": 10.016,
+          "out": 10.188,
+          "role": "key"
+        },
+        {
+          "in": 10.614,
+          "out": 10.746,
+          "role": "key"
+        },
+        {
+          "in": 11.538,
+          "out": 11.71,
+          "role": "key"
+        },
+        {
+          "in": 14.416,
+          "out": 14.578,
+          "role": "key"
+        },
+        {
+          "in": 19.724,
+          "out": 19.896,
+          "role": "key"
+        },
+        {
+          "in": 20.602,
+          "out": 20.774,
+          "role": "key"
+        },
+        {
+          "in": 20.246,
+          "out": 20.418,
+          "role": "space"
+        },
+        {
+          "in": 19.352,
+          "out": 19.524,
+          "role": "space"
+        },
+        {
+          "in": 9.87,
+          "out": 10.008,
+          "role": "enter"
+        }
+      ],
+      "filmGain": 0.944
+    },
+    {
+      "key": "typingH",
+      "kind": "typing",
+      "title": "Computer keyboard typing",
+      "author": "MatthewVakaliuk73627",
+      "page": "https://pixabay.com/sound-effects/film-special-effects-computer-keyboard-typing-290582/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2025/01/21/audio_360fe8370d.mp3?filename=matthewvakaliuk73627-computer-keyboard-typing-290582.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-h.mp3",
+      "option": "Low and soft",
+      "note": "The deepest of the three: rounded desk-keyboard strikes (about 2.6 kHz). Not registered with YouTube Content ID (checked 2026-12-15).",
+      "hits": [
+        {
+          "in": 0.458,
+          "out": 0.568,
+          "role": "key"
+        },
+        {
+          "in": 0.696,
+          "out": 0.814,
+          "role": "key"
+        },
+        {
+          "in": 1.168,
+          "out": 1.34,
+          "role": "key"
+        },
+        {
+          "in": 1.382,
+          "out": 1.512,
+          "role": "key"
+        },
+        {
+          "in": 2.084,
+          "out": 2.188,
+          "role": "key"
+        },
+        {
+          "in": 4.014,
+          "out": 4.186,
+          "role": "key"
+        },
+        {
+          "in": 5.022,
+          "out": 5.13,
+          "role": "key"
+        },
+        {
+          "in": 5.138,
+          "out": 5.31,
+          "role": "key"
+        },
+        {
+          "in": 9.342,
+          "out": 9.464,
+          "role": "key"
+        },
+        {
+          "in": 9.838,
+          "out": 10.01,
+          "role": "key"
+        },
+        {
+          "in": 0.696,
+          "out": 0.814,
+          "role": "space",
+          "tone": 0.93
+        },
+        {
+          "in": 9.342,
+          "out": 9.464,
+          "role": "space",
+          "tone": 0.93
+        },
+        {
+          "in": 4.014,
+          "out": 4.186,
+          "role": "enter",
+          "tone": 0.9
+        }
+      ],
+      "filmGain": 0.832
+    },
+    {
+      "key": "typingI",
+      "kind": "typing",
+      "title": "Typing on laptop",
+      "author": "freesound_community",
+      "page": "https://pixabay.com/sound-effects/technology-typing-on-laptop-39237/",
+      "cdn": "https://cdn.pixabay.com/download/audio/2022/03/10/audio_2be28c828b.mp3?filename=freesound_community-typing-on-laptop-39237.mp3",
+      "licence": "Pixabay Content License",
+      "file": "typing-i.mp3",
+      "option": "Light and airy",
+      "note": "A quiet, close laptop recorded softly (about 4.6 kHz). Not registered with YouTube Content ID (checked 2026-12-15).",
+      "hits": [
+        {
+          "in": 1.382,
+          "out": 1.546,
+          "role": "key"
+        },
+        {
+          "in": 2.22,
+          "out": 2.348,
+          "role": "key"
+        },
+        {
+          "in": 2.586,
+          "out": 2.694,
+          "role": "key"
+        },
+        {
+          "in": 2.702,
+          "out": 2.874,
+          "role": "key"
+        },
+        {
+          "in": 3.0,
+          "out": 3.172,
+          "role": "key"
+        },
+        {
+          "in": 3.238,
+          "out": 3.41,
+          "role": "key"
+        },
+        {
+          "in": 3.454,
+          "out": 3.626,
+          "role": "key"
+        },
+        {
+          "in": 3.858,
+          "out": 3.954,
+          "role": "key"
+        },
+        {
+          "in": 5.052,
+          "out": 5.15,
+          "role": "key"
+        },
+        {
+          "in": 5.488,
+          "out": 5.66,
+          "role": "key"
+        },
+        {
+          "in": 6.038,
+          "out": 6.21,
+          "role": "key"
+        },
+        {
+          "in": 6.534,
+          "out": 6.706,
+          "role": "key"
+        },
+        {
+          "in": 5.158,
+          "out": 5.37,
+          "role": "enter"
+        },
+        {
+          "in": 2.22,
+          "out": 2.348,
+          "role": "space",
+          "tone": 0.93
+        },
+        {
+          "in": 6.038,
+          "out": 6.21,
+          "role": "space",
+          "tone": 0.93
+        }
+      ],
+      "filmGain": 0.923
+    }
+  ],
+  "typing": "typingH",
+  "typingWhy": "Picked 2026-12-15 on the review page: \"Low and soft\" (Computer keyboard typing, MatthewVakaliuk73627).",
+  "musicNote": "`in`: the first point from which 8 s of the track stay within 4 dB of its median level (skips quiet intros), snapped to the strongest onset within 0.4 s. `gain`: brings the 42 s from `in` to -20 LUFS integrated, so every candidate sits at the same level under the effects.",
+  "mix": {
+    "fx": "B",
+    "ending": "fade",
+    "gainDb": 30,
+    "ceilingDb": -1.5,
+    "why": "Approved 2026-12-14: effect set B (soft effects plus the popup pops), the music fading out alone. Levels per sound in `levels` (set on the slider page). Mixed 2026-12-15 for a more finished sound (scripts/loudness.cjs mixPremium): one small shared room under every effect (`room.wetDb` under the dry effects), the mini player whoosh drifting right as the video flies to the corner (`drift`), the music's sub rumble and 2 dB of its top taken off, then one fixed gain and a peak limiter that touches only the four loudest clicks (at most about 1.5 dB). No bus compressor and no loudness normalising: the peaks are single clicks about 30 dB over the film's average, so either would only squash them.",
+    "levels": {
+      "music": -21,
+      "typing": -9,
+      "clicks": -7,
+      "land": -1,
+      "hush": -1,
+      "popup": 0,
+      "tick": -13
+    },
+    "levelsWhy": "Set 2026-12-14 on the review page sliders (dB from the approved mix), relayed by voice.",
+    "room": {
+      "wetDb": -16
+    },
+    "drift": 0.35
+  }
+}

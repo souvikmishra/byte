@@ -12,7 +12,7 @@ Free, open source, and nothing you do leaves your browser.</p>
 </p>
 
 <p align="center">
-  <img src="design/screenshots/popup/rest-light.png" alt="The BYTE popup" width="360">
+  <img src="design/store/readme-hide-shorts.gif" alt="Turning on Hide Shorts in the BYTE popup: the Shorts shelf and the Shorts tab fade out of a YouTube Home feed and the videos close up" width="720">
 </p>
 
 ## What it does
@@ -38,7 +38,9 @@ BYTE has no servers, no analytics and no tracking. Settings stay in your browser
 
 [Suggest a feature or report a problem](https://github.com/souvikmishra/byte/issues/new). If YouTube changes its page and a BYTE feature stops matching it, BYTE steps back on that page instead of breaking it, and the popup links straight to a pre-filled report.
 
-<!-- TIP LINK: add once set up, e.g. "If BYTE helps, you can [buy me a coffee](https://ko-fi.com/…)." -->
+## Support
+
+BYTE is free and open source forever. If it saves you time or calms your feed, you can support it on [Buy Me a Coffee](https://buymeacoffee.com/0xkivous).
 
 ## For developers
 
@@ -54,7 +56,7 @@ npm run build    # the store zip, in web-ext-artifacts/
 
 To try it: `chrome://extensions` → Developer mode → Load unpacked → this folder. In Firefox: `about:debugging` → This Firefox → Load Temporary Add-on → `manifest.json`.
 
-[AGENTS.md](AGENTS.md) explains how the code is laid out and how features are wired. Releasing is in [docs/releasing.md](docs/releasing.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers local setup and PR checks, [AGENTS.md](AGENTS.md) explains the architecture, [SECURITY.md](SECURITY.md) covers vulnerability reporting, [CHANGELOG.md](CHANGELOG.md) tracks releases, and [docs/releasing.md](docs/releasing.md) documents store shipping.
 
 ## Licence
 

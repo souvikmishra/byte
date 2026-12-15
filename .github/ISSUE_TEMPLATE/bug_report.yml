@@ -1,0 +1,55 @@
+name: Bug report / YouTube layout change
+description: Report a broken feature, visual glitch, or YouTube DOM change
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! No need to share personal URLs, account info, or watch history — just the page kind and what happened.
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome
+        - Brave
+        - Edge
+        - Firefox
+        - Other Chromium
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BYTE version
+      placeholder: "e.g. 1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: page
+    attributes:
+      label: YouTube page
+      options:
+        - Home (/)
+        - Subscriptions (/feed/subscriptions)
+        - Search (/results)
+        - Watch page (/watch)
+        - Channel page (/@handle)
+        - Popup
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe what broke or what YouTube showed instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (optional)
+      placeholder: |
+        1. Open YouTube Home with Hide Shorts enabled
+        2. ...

@@ -13,10 +13,23 @@ How to ship a version to the Chrome Web Store and Firefox Add-ons (AMO). The sto
    - the manual list in AGENTS.md ("Also by hand before a release")
 4. **Build**: `npm run build` writes `web-ext-artifacts/byte-<version>.zip`. The same zip goes to both stores. It should hold only `manifest.json`, `background.js`, `content.js`, `lib/`, `popup/`, `icons/` and `LICENSE`: check with `unzip -l`.
 5. **Tag** the merged commit that holds the bump (the one the zip was built from): `git tag -s v<version> -m "BYTE <version>" && git push origin v<version>`.
-6. **Upload**:
-   - **Chrome**: [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → BYTE → Package → Upload new package. Update the store listing if features changed, then Submit for review. Leave "publish automatically after approval" on unless the release should wait for a launch day.
-   - **Firefox**: [AMO Developer Hub](https://addons.mozilla.org/developers/) → BYTE → Upload New Version. Compatibility: **Firefox (desktop) only**, not Android. The source code question is **No**: nothing is minified or bundled. Add release notes in plain words.
-7. **Announce** to users if it's user-visible: a line in the store's "What's new", and a GitHub release from the tag (`gh release create v<version> web-ext-artifacts/byte-<version>.zip`) with plain-language release notes copied from `CHANGELOG.md`.
+6. **Automated CI/CD (`.github/workflows/release.yml`):** pushing a `v*.*.*` tag automatically runs `npm test`, `npm run lint`, the offline Playwright suite, verifies the tag matches `manifest.json`, builds & allowlist-checks `byte-<version>.zip`, publishes the **GitHub Release** with `byte-<version>.zip` + `SHA256SUMS.txt`, and submits to Chrome Web Store (API v2) and Firefox AMO when the store secrets below are configured.
+7. **First-time manual upload (`v1.0.0` only):** both stores require creating the initial listing manually once before API submissions can run:
+   - **Chrome**: [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → New item → Upload `web-ext-artifacts/byte-1.0.0.zip`. Fill in `docs/store/listing.md`, upload `design/store/chrome/` images, paste the YouTube video URL, then Submit for review. Copy the newly assigned Item ID into GitHub secret `CWS_EXTENSION_ID`.
+   - **Firefox**: [AMO Developer Hub](https://addons.mozilla.org/developers/) → Submit a New Add-on → Upload `web-ext-artifacts/byte-1.0.0.zip`. Compatibility: **Firefox (desktop) only**, not Android. Source code question: **No**. Fill in `docs/store/listing.md` + screenshots.
+
+## Automated store publishing secrets (one-time setup after v1.0.0)
+
+Add these under GitHub **Settings → Secrets and variables → Actions** so every `v*.*.*` tag submits automatically to both stores (if omitted, the workflow skips that store cleanly and still publishes the GitHub Release):
+
+- **Chrome Web Store (Publish API v2, `scripts/publish-cws.mjs`):**
+  - `CWS_PUBLISHER_ID` — Developer Dashboard → Account → Publisher ID
+  - `CWS_EXTENSION_ID` — 32-character item ID assigned on your first upload
+  - `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` — Google Cloud OAuth2 credentials with scope `https://www.googleapis.com/auth/chromewebstore` (enable the Chrome Web Store API in Google Cloud Console)
+  - *(Optional repo variable)* `CWS_PUBLISH_TYPE`: `DEFAULT_PUBLISH` (default) or `STAGED_PUBLISH`
+- **Firefox Add-ons (AMO, `web-ext sign --channel=listed`):**
+  - `AMO_JWT_ISSUER` — AMO Developer Hub → Tools → Manage API Keys
+  - `AMO_JWT_SECRET` — AMO Developer Hub → Tools → Manage API Keys
 
 ## Store review: what to expect
 

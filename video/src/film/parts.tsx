@@ -124,10 +124,23 @@ export const SpotCallout: React.FC<{ name?: string; words: string; right: number
     <span style={{ position: 'absolute', left: to.x - 8, top: to.y - 4, width: 8, height: 8, borderRadius: 4, background: LIME }} />
   </div>
 );
-export const TimedSpotCallout: React.FC<{ now: number; at: number; out?: number; name?: string; words: string; right: number; to: { x: number; y: number } }> = ({ now, at, out = 99, ...c }) => {
+// The same box above a spot (v3.1: the subtitle line), centred on it, its leader line running
+// straight down to the accent dot at `to` (the spot's top edge). `gap`: from the box to `to`.
+export const AboveCallout: React.FC<{ name?: string; words: string; to: { x: number; y: number }; gap?: number; style?: React.CSSProperties }> = ({ name, words, to, gap = 72, style }) => (
+  <div style={{ position: 'absolute', inset: 0, ...style }}>
+    <div style={{ position: 'absolute', left: to.x, bottom: 1080 - (to.y - gap), translate: '-50% 0', padding: '22px 36px 26px', borderRadius: 24, background: 'rgba(20,20,22,.94)', boxShadow: '0 0 0 1px rgba(255,255,255,.14), 0 24px 60px -12px rgba(0,0,0,.8)' }}>
+      {name && <p className="t-h" style={{ fontSize: 56, lineHeight: '64px', color: LIME }}>{name}</p>}
+      <p className="t-h" style={{ fontSize: 72, lineHeight: '80px', whiteSpace: 'nowrap', marginTop: name ? 2 : 0 }}>{words}</p>
+    </div>
+    <span style={{ position: 'absolute', left: to.x - 1, top: to.y - gap + 16, width: 2, height: gap - 16 - 4, background: LINE }} />
+    <span style={{ position: 'absolute', left: to.x - 4, top: to.y - 8, width: 8, height: 8, borderRadius: 4, background: LIME }} />
+  </div>
+);
+export const TimedSpotCallout: React.FC<{ now: number; at: number; out?: number; name?: string; words: string; right?: number; to: { x: number; y: number }; above?: boolean }> = ({ now, at, out = 99, above, right = 0, ...c }) => {
   if (now < at || now > out + 0.2) return null;
   const r = rise(now, at, 0.22, 14);
-  return <SpotCallout {...c} style={{ ...r, opacity: r.opacity * interpolate(now, [out, out + 0.2], [1, 0], clamp) }} />;
+  const style = { ...r, opacity: r.opacity * interpolate(now, [out, out + 0.2], [1, 0], clamp) };
+  return above ? <AboveCallout {...c} style={style} /> : <SpotCallout {...c} right={right} style={style} />;
 };
 
 // The ghost: a film annotation (not YouTube UI) marking where YouTube's mini player would be.

@@ -19,12 +19,13 @@
 // off and hides, and the hover outline goes before the page changes); 0.8s of hold
 // after a change. Act 1 (beats 2-3) has no BYTE: no toolbar icon.
 import React from 'react';
-import { AbsoluteFill, Freeze, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Freeze, Sequence, getInputProps, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import { Audio } from '@remotion/media';
 import page from '../gen/page.json';
-import { SPOT_T, Stage } from '../Stage';
+import manifest from '../../sounds/manifest.json';
+import { SPOT_T, SfxLayers, Stage } from '../Stage';
 import {
-  L, MS, PLUS_X, POP, RECT, REACT, ROW, SWITCH_X, Script, SpotRect, TYPE_CPS,
+  L, MS, PLUS_X, POP, RECT, REACT, ROW, SWITCH_X, Script, SfxLayer, SpotRect, TYPE_CPS,
   keystrokes, pagePoint, pageSpot, popPoint, rng, rowY,
 } from '../script';
 import { Results, SCENE_CSS, V3, Watch, clockText } from '../r7/Scenes';
@@ -33,21 +34,71 @@ import { Hover, Settings, makePicture } from './picture';
 
 const P = page as any;
 const FPS = 30;
-const SFX = {
-  toggle: { file: 'soft-interaction.toggle.wav', volume: 0.5 },
-  open: { file: 'soft-overlay.open.wav', volume: 0.3 },
-  tap: { file: 'soft-interaction.tap.wav', volume: 0.8 },
-  enter: { file: 'soft-interaction.tap.wav', volume: 0.6 }, // Enter: a slightly firmer key
-  success: { file: 'soft-notification.success.wav', volume: 0.22 },
-};
-const KEY = 'soft-interaction.subtle.wav'; // sensory-ui's keyboard click (interaction.subtle)
-// One soft click per character, each a little louder or softer and higher or lower (seeded).
-// The click peaks 4 dB under the pack's tap, so 0.45-0.7 keeps it audible while Enter (tap at
-// 0.6) still lands about 3 dB firmer than the loudest key. Pitch is toneFrequency: Remotion
-// renders playbackRate as a pitch-keeping tempo change, which would not vary a click.
-const keySfx = (times: number[], seed: number) => {
+// ── Sounds: real recordings, only on physical actions, each levelled on its own ──
+// All from Pixabay (sounds/manifest.json, fetched into public/pixabay/ and never committed), cut and
+// matched by scripts/prep-fx.mjs into public/pixabay/fx/: every clip's loudest 50 ms sits at -24 dBFS,
+// so these volumes compare like for like. No limiting anywhere: each strike keeps its own attack.
+// Levels (after the review mix's fixed +21.6 dB, scripts/sound-review.cjs): keys about -21 dBFS over
+// their loudest 50 ms, clicks a little under the keys, the landing whoosh the loudest moment, the
+// shelf and grid whooshes well under it. Peaks stay near -6 dBFS or lower, so nothing is squashed.
+const FX = 'pixabay/fx';
+// Each sound's group, and the mix's per-group trim in dB (sounds/manifest.json `mix.levels`: music,
+// typing, clicks, land, hush, popup, tick, note; 0 or missing = as set here). The review page's
+// sliders set these; they scale the volumes below, so the film plays exactly what was heard there.
+const LEVELS: Record<string, number> = (manifest as any).mix?.levels ?? {};
+const lv = (group: string) => 10 ** ((LEVELS[group] ?? 0) / 20);
+const grouped = <T extends Record<string, { volume: number; group: string }>>(m: T) =>
+  Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { ...v, volume: v.volume * lv(v.group) }])) as T;
+const SFX = grouped({
+  click: { file: `${FX}/click.wav`, volume: 0.1, group: 'clicks' },             // a click on the page
+  toggle: { file: `${FX}/click.wav`, volume: 0.075, tone: 0.92, group: 'clicks' }, // a switch in the popup: the same click, softer and a touch lower
+  land: { file: `${FX}/air.wav`, volume: 0.16, group: 'land' },               // the video lands in the mini player
+  hush: { file: `${FX}/air.wav`, volume: 0.075, group: 'hush' },               // Shorts leave, the grid regroups: the same air, quieter
+  tick: { file: `${FX}/tick.wav`, volume: 0.12, group: 'tick' },              // the comparison's clock starts: one tick, not one a second
+  open: { file: `${FX}/pop.wav`, volume: 0.11, layer: 'popup' as const, group: 'popup' },              // set B: the popup opens
+  close: { file: `${FX}/pop.wav`, volume: 0.08, tone: 0.84, layer: 'popup' as const, group: 'popup' }, // set B: and closes, lower and softer
+  note: { file: `${FX}/note.wav`, volume: 0.1, layer: 'note' as const, group: 'note' }, // the closing note
+});
+// The air whoosh swells to its peak AIR_PEAK s in, so it starts that much before the change it marks.
+const SND = (manifest as any).sounds as { key: string; file: string; in: number; out: number | null; gain: number; hits?: { in: number; out: number; role: string }[] }[];
+const AIR_PEAK = (manifest as any).sounds.find((x: any) => x.key === 'air').peakAt as number;
+const air = (t: number, kind: 'land' | 'hush') => ({ ...SFX[kind], t: t - AIR_PEAK });
+// The keyboard: single strikes cut from one recording (manifest `hits`, prepared by prep-fx.mjs), one
+// per typed character: a space-bar strike for spaces, a letter otherwise, never the same strike twice in
+// a row, each a little softer or louder (seeded, within 1.5 dB) and, for a recording with `jitter`, a
+// little higher or lower. Enter is a firmer strike of its own. Which recording: the `typing` input prop
+// (a manifest key, for the review renders), else the manifest's `typing`. 'none' plays no letters and
+// only the light laptop's Enter.
+type Hit = { in: number; out: number; role: string; tone?: number };
+type Typing = { key: string; hits: Hit[]; jitter?: number; filmGain?: number };
+const TYPING_KEY: string = (getInputProps() as { typing?: string }).typing ?? (manifest as any).typing;
+const typingEntry = (key: string) => SND.find(x => x.key === key) as unknown as Typing;
+const TYPING = typingEntry(TYPING_KEY === 'none' ? 'typingE' : TYPING_KEY);
+if (!TYPING) throw new Error(`typing: no "${TYPING_KEY}" in sounds/manifest.json`);
+const HITS = TYPING.hits.map((h, i) => ({ ...h, file: `${FX}/${TYPING.key}-${i}.wav` }));
+// Each recording's `filmGain` (manifest) sets its letters 5 to 7 dB over the music under them.
+const KEY_VOL = 0.075 * (TYPING.filmGain ?? 1) * lv('typing');
+// A letter shows on the first frame at or after its keystroke (SearchScreen: keys <= now), so its
+// sound starts on that same frame. prep-fx.mjs cuts every strike so its click sits 4 ms into the
+// clip: the click then lands 4 ms after the letter appears, for every letter.
+const onLetterFrame = (t: number) => Math.ceil((t - 1e-6) * FPS) / FPS;
+const keyHits = (text: string, times: number[], seed: number) => {
+  if (TYPING_KEY === 'none') return [];
   const r = rng(seed);
-  return times.map(t => ({ t, file: KEY, volume: 0.45 + 0.25 * r(), tone: 0.95 + 0.13 * r() }));
+  let last = -1;
+  return times.map((t, i) => {
+    const role = text[i] === ' ' ? 'space' : 'key';
+    const all = HITS.map((h, j) => ({ h, j })).filter(({ h }) => h.role === role);
+    const pool = all.length > 1 ? all.filter(({ j }) => j !== last) : all;
+    const { h, j } = pool[Math.floor(r() * pool.length)];
+    last = j;
+    const tone = (h.tone ?? 1) * (TYPING.jitter ? 1 + TYPING.jitter * (2 * r() - 1) : 1);
+    return { t: onLetterFrame(t), file: h.file, group: 'typing', volume: KEY_VOL * (0.84 + 0.16 * r()), ...(tone !== 1 ? { tone } : {}) };
+  });
+};
+const enterHit = (t: number) => {
+  const h = HITS.find(x => x.role === 'enter')!;
+  return { t: onLetterFrame(t), file: h.file, group: 'typing', volume: KEY_VOL * 1.1, ...(h.tone ? { tone: h.tone } : {}) };
 };
 // Stored settings: every feature off (Videos per row has no off; it is 4).
 const STORED = { shorts: 0, promos: 0, thumbs: 0, mini: 0, bar: 0 };
@@ -70,13 +121,16 @@ const PLUS = popPoint(POP, PLUS_X, rowY(ROW.grid));
 const Q = V3.query!;
 const CLOCK0 = 14 * 60 + 24;        // the tutorial's time when the shot starts (14:24)
 const FLY = 0.65;                   // the video's move into the mini player (0.8 of it), then its title row
-// keys: one character per time; paste: the whole query at once (the second search).
-type SearchAt = { keys: number[]; paste?: number; focus: number; nav: number };
+// keys: one character per time; paste: the whole query at once (the second search); clock0: the
+// tutorial's time at the scene's start; caption: a subtitle line on the video [in, out].
+type SearchAt = { keys: number[]; paste?: number; focus: number; nav: number; clock0?: number; caption?: { text: string; in: number; out: number } };
 const SearchScreen: React.FC<{ keep: boolean; at: SearchAt }> = ({ keep, at }) => {
   const now = useCurrentFrame() / FPS;
   const n = at.paste !== undefined && now >= at.paste ? Q.length : at.keys.filter(k => k <= now + 1e-6).length;
-  const t = CLOCK0 + now;
-  if (now < at.nav) return <Watch data={V3} query={Q.slice(0, n)} focus={now >= at.focus} caret={now >= at.focus} at={t} />;
+  const t = (at.clock0 ?? CLOCK0) + now;
+  const c = at.caption;
+  const capOp = c ? interpolate(now, [c.in, c.in + 0.12, c.out, c.out + 0.15], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) : 0;
+  if (now < at.nav) return <Watch data={V3} query={Q.slice(0, n)} focus={now >= at.focus} caret={now >= at.focus} at={t} caption={c?.text} captionOpacity={capOp} />;
   if (!keep) return <Results data={V3} />;
   return <Results data={V3} fly={Math.min(1, (now - at.nav) / FLY)} at={t} />;
 };
@@ -87,9 +141,13 @@ const corner = pagePoint(L.page, RECT.mini.x, RECT.mini.y + RECT.mini.h / 2);
 const CORNER_TO = { x: corner.x - 12 * L.page.s, y: corner.y };
 const CORNER_RIGHT = corner.x - 110;
 
-// Beats 2 and 3 · Without Keep playing: watching, the search, the results; the video is gone.
+// Beats 2 and 3 · Without Keep playing: watching (the tutorial's subtitle asks for cups, the callout says
+// the scale only does grams), the search, the results; the video is gone.
 const B2 = (() => {
-  const camS = 0.8, camE = 1.4;                  // hold on the playing video, then to the search box
+  const capIn = 0.3;                             // the subtitle line appears on the playing video
+  const capCall = capIn + 1.6;                   // the film's callout, pointed at it (the rest dims)
+  const capOut = capCall + 1.6;                  // both go, and the dim lifts
+  const camS = capOut + 0.35, camE = camS + 0.6; // then to the search box
   const spotIn = camE + 0.02;                    // dim all but the search box
   const curIn = spotIn + 0.2;
   const click = curIn + 0.43;
@@ -101,21 +159,30 @@ const B2 = (() => {
   const ghost = nav + 0.8;                       // the empty corner, marked
   const call = ghost + SPOT_T + 0.15;
   const end = call + 2.0;
-  return { camS, camE, spotIn, curIn, click, type0, keys, enter, out, nav, ghost, call, end };
+  return { capIn, capCall, capOut, camS, camE, spotIn, curIn, click, type0, keys, enter, out, nav, ghost, call, end };
 })();
+// The tutorial's time in act 1: it stops at 14:30 (the comparison's left side says so).
+const CLOCK_S1 = 14 * 60 + 30 - B2.nav;
+const CAPTION = { text: 'Now add 3 cups of flour.', in: B2.capIn, out: B2.capOut };
+const capTop = pagePoint(L.player, RECT.caption.x + RECT.caption.w / 2, RECT.caption.y);
+const CAPTION_TO = { x: capTop.x, y: capTop.y - 10 };
 const S1: Script = script({
   duration: B2.end,
   ext: false, // act 1: no BYTE
   camera: [{ t: 0, l: L.player }, { t: B2.camS, l: L.player }, { t: B2.camE, l: L.search }, { t: B2.out, l: L.search }, { t: B2.out + 0.6, l: L.page }],
-  spot: [{ t: B2.spotIn, r: pageSpot(RECT.searchBox, 10, 30) }, { t: B2.out, r: null }, { t: B2.ghost, r: pageSpot(RECT.mini, 0, 12) }],
-  ghost: [{ t: B2.ghost, r: RECT.mini, fill: true, chip: ['Sourdough 101', `stopped at ${clockText(CLOCK0 + B2.nav)}`] }],
+  spot: [
+    { t: B2.capCall, r: pageSpot(RECT.caption, 4, 4) }, { t: B2.capOut, r: null },
+    { t: B2.spotIn, r: pageSpot(RECT.searchBox, 10, 30) }, { t: B2.out, r: null }, { t: B2.ghost, r: pageSpot(RECT.mini, 0, 12) },
+  ],
+  ghost: [{ t: B2.ghost, r: RECT.mini, fill: true, chip: ['Sourdough 101', `stopped at ${clockText(CLOCK_S1 + B2.nav)}`] }],
   cursor: {
     show: [[B2.curIn, B2.click + 0.3]],
     keys: [{ t: B2.curIn, x: 1420, y: 820 }, { t: B2.click - 0.07, ...pagePoint(L.search, BOX_PT.x, BOX_PT.y) }, { t: B2.click + 0.3, ...pagePoint(L.search, BOX_PT.x, BOX_PT.y) }],
     clicks: [B2.click],
   },
-  sfx: [...keySfx(B2.keys, 101), { t: B2.enter, ...SFX.enter }],
+  sfx: [{ t: B2.click, ...SFX.click }, ...keyHits(Q, B2.keys, 101), enterHit(B2.enter)],
 });
+const S1_AT: SearchAt = { keys: B2.keys, focus: B2.click, nav: B2.nav, clock0: CLOCK_S1, caption: CAPTION };
 
 // Beat 6 · Keep playing on, the same search: the video moves into the corner and plays on.
 // After the switch the cursor clicks the search box (the popup closes), a cut to beat 2's close-up of
@@ -166,7 +233,10 @@ const S2: Script = script({
     ],
     clicks: [B6.click, B6.boxClick],
   },
-  sfx: [{ t: B6.click, ...SFX.toggle }, { t: B6.enter, ...SFX.enter }, { t: B6.nav, ...SFX.open }],
+  sfx: [
+    { t: B6.popIn, ...SFX.open }, { t: B6.click, ...SFX.toggle }, { t: B6.boxClick, ...SFX.click }, { t: B6.boxClick + 0.04, ...SFX.close },
+    enterHit(B6.enter), air(B6.nav + FLY * 0.8, 'land'), // pasted: no key hits
+  ],
 });
 
 // Beats 8 and 9 · Home: Hide Shorts, then Videos per row (Keep playing stays on from beat 6).
@@ -223,7 +293,7 @@ const TOUR: Script = script({
     ],
     clicks: [B8.click, B8.plus1],
   },
-  sfx: [{ t: B8.click, ...SFX.toggle }, { t: B8.plus1, ...SFX.tap }],
+  sfx: [{ t: B8.click, ...SFX.toggle }, air(B8.react + 0.2, 'hush'), { t: B8.plus1, ...SFX.click }, air(B8.flip1 + 0.15, 'hush')],
 });
 const TOUR_CALLOUTS = [
   { at: B8.call, out: B8.callOut, row: ROW.shorts, name: 'Hide Shorts', words: 'Shorts, gone.' },
@@ -235,18 +305,28 @@ const TourCallouts: React.FC<{ list: CalloutAt[] }> = ({ list }) => {
   const now = useCurrentFrame() / FPS;
   return <>{list.map(c => <TimedCallout key={c.name} now={now} pop={POP} {...c} />)}</>;
 };
+// Beat 2: the film's callout above the subtitle line, pointing down at it.
+const CaptionCallout: React.FC = () => {
+  const now = useCurrentFrame() / FPS;
+  return <TimedSpotCallout now={now} at={B2.capCall} out={B2.capOut} words="But your scale only does grams." to={CAPTION_TO} above />;
+};
 const CornerCallout: React.FC<{ at: number; name?: string; words: string }> = ({ at, name, words }) => {
   const now = useCurrentFrame() / FPS;
   return <TimedSpotCallout now={now} at={at} name={name} words={words} right={CORNER_RIGHT} to={CORNER_TO} />;
 };
 
 // Beat 7 · How it is, and how it should be: act 1's frame, frozen on the empty corner and dimmed,
-// then 0.6s later beat 6's frame, live (the mini player playing on, its time ticking). Only one side
+// then 0.6s later beat 6's frame, live (the mini player playing on). Its clock counts up once a second
+// from 14:31, each step with a soft tick, while the left stays at "stopped at 14:30". Only one side
 // changes at a time: the left is still from the moment it lands. The callouts' type, on the cards' ink.
-const CMP = { k: 0.42, gap: 56, right: 0.6 };
+const CMP = { k: 0.42, gap: 56, right: 0.6, len: 5.4 }; // the clock reaches 14:35 at 4.6 s, then holds 0.8 s
 const PANEL = { w: Math.round(1920 * CMP.k), h: Math.round(1080 * CMP.k) };
 const LEFT_AT = B2.call + 0.4;               // S1, the ghost and its chip fully in
-const RIGHT_FROM = B6.end + 0.1;             // S2, the mini player in the corner, playing
+const PLAY0 = 14 * 60 + 31;                  // the right side's clock as it lands
+const RIGHT_FROM = PLAY0 - CLOCK0 - CMP.right + 0.001; // S2's time at the comparison's start, so its clock reads 14:31 as it lands
+// The right-hand clock climbs a second at a time, 14:31 to 14:35, a soft tick on each, then holds:
+// the video is still playing.
+const TICKS = [1, 2, 3, 4].map(i => CMP.right + i);
 const Panel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ position: 'relative', width: PANEL.w, height: PANEL.h, overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 1px rgba(255,255,255,.12)' }}>
     <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, transformOrigin: '0 0', scale: String(CMP.k) }}>{children}</div>
@@ -260,8 +340,8 @@ const Label: React.FC<{ name: string; words: string; lime?: boolean }> = ({ name
 );
 const Compare: React.FC = () => {
   const now = useCurrentFrame() / FPS;
-  const stopped = clockText(CLOCK0 + B2.nav);
-  const playing = clockText(CLOCK0 + RIGHT_FROM + now);
+  const stopped = clockText(CLOCK_S1 + B2.nav);
+  const playing = clockText(PLAY0 + TICKS.filter(t => t <= now).length);
   const quiet = (s: Script): Script => ({ ...s, ext: false }); // the toolbar icon would be 7px here: left out
   return (
     <AbsoluteFill style={{ background: INK, alignItems: 'center', justifyContent: 'center' }}>
@@ -270,7 +350,7 @@ const Compare: React.FC = () => {
           <div style={{ opacity: 0.5 }}>
             <Panel>
               <Freeze frame={Math.round(LEFT_AT * FPS)}>
-                <Stage script={quiet(S1)} panel screen={<SearchScreen keep={false} at={{ keys: B2.keys, focus: B2.click, nav: B2.nav }} />} />
+                <Stage script={quiet(S1)} panel screen={<SearchScreen keep={false} at={S1_AT} />} />
               </Freeze>
             </Panel>
           </div>
@@ -285,6 +365,11 @@ const Compare: React.FC = () => {
           <Label name="With BYTE" words={`still playing · ${playing}`} lime />
         </div>
       </div>
+      {React.useContext(SfxLayers)('fx', 'tick') && TICKS.map(t => (
+        <Sequence key={t} from={Math.round(t * FPS)} name="sfx tick" layout="none">
+          <Audio src={staticFile(SFX.tick.file)} volume={SFX.tick.volume} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 };
@@ -297,17 +382,23 @@ const CardAt: React.FC<{ lines: string[]; still?: boolean; size?: number }> = ({
 };
 const MakerAt: React.FC = () => <MakerCard now={useCurrentFrame() / FPS} left={CALLOUT.left} />;
 const EndAt: React.FC = () => <EndCardType now={useCurrentFrame() / FPS} chips />;
+// The note ending: one soft piano note (C, in the music's key) 1 s into the end card, ringing out
+// over the last 2.3 s while the music fades. Only when the 'note' layer plays.
+const NOTE_AT = 1.0;
+const ClosingNote: React.FC = () => React.useContext(SfxLayers)('note', 'note')
+  ? <Sequence from={Math.round(NOTE_AT * FPS)} name="sfx note" layout="none"><Audio src={staticFile(SFX.note.file)} volume={SFX.note.volume} /></Sequence>
+  : null;
 const SEGMENTS: { id: string; len: number; el: React.ReactNode }[] = [
   // The first frame is the thumbnail on X: the card is already up.
-  { id: 'tutorial', len: 1.4, el: <CardAt lines={["You're halfway", 'through a tutorial.']} still /> },
-  { id: 'search', len: S1.duration, el: <Stage script={S1} screen={<SearchScreen keep={false} at={{ keys: B2.keys, focus: B2.click, nav: B2.nav }} />}><CornerCallout at={B2.call} words="You only searched." /></Stage> },
+  { id: 'tutorial', len: 1.4, el: <CardAt lines={["You're baking along", 'with a tutorial.']} still /> },
+  { id: 'search', len: S1.duration, el: <Stage script={S1} screen={<SearchScreen keep={false} at={S1_AT} />}><CaptionCallout /><CornerCallout at={B2.call} words="You only searched." /></Stage> },
   { id: 'gone', len: 1.0, el: <CardAt lines={['Every single time.']} /> },
   { id: 'with', len: 0.9, el: <CardAt lines={['With BYTE']} /> },
   { id: 'keep', len: S2.duration, el: <Stage script={S2} screen={<SearchScreen keep at={{ keys: [], paste: B6.paste, focus: B6.boxClick, nav: B6.nav }} />}><CornerCallout at={B6.call} name="Keep playing" words="Keeps going in the corner." /></Stage> },
-  { id: 'compare', len: 2.0, el: <Compare /> },
+  { id: 'compare', len: CMP.len, el: <Compare /> },
   { id: 'tour', len: TOUR.duration, el: <Stage script={TOUR}><TourCallouts list={TOUR_CALLOUTS} /></Stage> },
   { id: 'maker', len: 2.8, el: <MakerAt /> },
-  { id: 'end', len: 4.0, el: <><EndAt /><Sequence from={3} name="sfx success"><Audio src={staticFile(`sfx/${SFX.success.file}`)} volume={SFX.success.volume} /></Sequence></> },
+  { id: 'end', len: 4.0, el: <><EndAt /><ClosingNote /></> },
 ];
 export const BEATS = (() => {
   let t = 0;
@@ -319,13 +410,13 @@ export const TIMELINE = (() => {
   const at = (id: string) => BEATS.find(b => b.id === id)!.from / FPS;
   const end = (id: string) => { const b = BEATS.find(x => x.id === id)!; return (b.from + b.frames) / FPS; };
   return [
-    { beat: 1, what: 'card: tutorial', from: at('tutorial'), to: end('tutorial') },
-    { beat: 2, what: 'watching, the search typed', from: at('search'), to: at('search') + B2.enter },
+    { beat: 1, what: 'card: baking along with a tutorial', from: at('tutorial'), to: end('tutorial') },
+    { beat: 2, what: 'the subtitle, the grams callout, the search typed', from: at('search'), to: at('search') + B2.enter },
     { beat: 3, what: 'results; the empty corner', from: at('search') + B2.enter, to: end('search') },
     { beat: 4, what: 'card: every single time', from: at('gone'), to: end('gone') },
     { beat: 5, what: 'card: With BYTE', from: at('with'), to: end('with') },
     { beat: 6, what: 'Keep playing on, the same search, keeps going in the corner', from: at('keep'), to: end('keep') },
-    { beat: 7, what: 'without BYTE / with BYTE, side by side', from: at('compare'), to: end('compare') },
+    { beat: 7, what: 'without BYTE / with BYTE, side by side, the clock ticking', from: at('compare'), to: end('compare') },
     { beat: 8, what: 'Hide Shorts', from: at('tour'), to: at('tour') + B8.callOut + 0.2 },
     { beat: 9, what: 'Videos per row', from: at('tour') + B8.callOut + 0.2, to: end('tour') },
     { beat: 10, what: 'maker card', from: at('maker'), to: end('maker') },
@@ -341,13 +432,57 @@ const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </AbsoluteFill>
 );
 
-export const Film: React.FC = () => (
-  <Frame>
-    {SEGMENTS.map((s, i) => (
-      <Sequence key={s.id} name={s.id} from={BEATS[i].from} durationInFrames={BEATS[i].frames}>{s.el}</Sequence>
-    ))}
-  </Frame>
-);
+// ── Film-level sound: the music bed, and which sound layers play ──
+const segAt = (id: string) => BEATS.find(b => b.id === id)!.from / FPS;
+// The music (sounds/manifest.json: `in` skips the track's intro, `gain` brings each to about -20 LUFS).
+// It fades in over the opening card, ducks 3 dB under the typing, the popup's clicks and the landing
+// (down in 0.25 s, back up over 0.7 s, so the dip is felt, not heard), and fades out over the last 1.5 s.
+// MUSIC_BED is the v3.1 level: the review mix (scripts/sound-review.cjs) applies 6 dB less gain to
+// the whole mix than v3.1's master did, which puts the music 6 dB under v3.1 and the effects where
+// SFX sets them.
+export const MUSIC_BED = 0.055;
+const DUCK = 10 ** (-3 / 20);
+const ducks: [number, number][] = [
+  [segAt('search') + B2.click - 0.1, segAt('search') + B2.enter + 0.2],
+  [segAt('keep') + B6.click - 0.1, segAt('keep') + B6.nav + FLY + 0.6],
+  [segAt('tour') + B8.click - 0.1, segAt('tour') + B8.flip1 + 0.6],
+];
+const FILM_S = () => FILM_FRAMES / FPS;
+const musicLevel = (t: number) => {
+  const total = FILM_S();
+  const fadeIn = interpolate(t, [0, 1.4], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fadeOut = interpolate(t, [total - 1.5, total], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  let duck = 1;
+  for (const [a, b] of ducks) duck = Math.min(duck, interpolate(t, [a - 0.25, a, b, b + 0.7], [1, DUCK, DUCK, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
+  return fadeIn * fadeOut * duck;
+};
+// fx: 'A' the effects alone, 'B' plus the popup's soft open and close. ending: 'fade' the music fades
+// out alone, 'note' adds one soft closing note. stem: one layer alone, for scripts/sound-review.cjs
+// ('fx' the effects, 'popup', 'note', 'music'); 'all' renders the film as fx/ending/music say.
+// only: one sound group alone (the review page's per-sound tracks), with fx/ending deciding the rest.
+// only: just that sound group; skip: every group but that one (the mixer pans the mini player whoosh on its own).
+export type FilmProps = { music?: string | null; typing?: string; only?: string; skip?: string; fx?: 'A' | 'B'; ending?: 'fade' | 'note'; stem?: 'all' | 'fx' | 'popup' | 'note' | 'music' };
+const Music: React.FC<{ id: string }> = ({ id }) => {
+  const m = SND.find(x => x.key === id);
+  if (!m) throw new Error(`music: no "${id}" in sounds/manifest.json`);
+  return <Audio src={staticFile(`pixabay/${m.file}`)} trimBefore={Math.round(m.in * FPS)} volume={f => MUSIC_BED * lv('music') * m.gain * musicLevel(f / FPS)} />;
+};
+
+export const Film: React.FC<FilmProps> = ({ music = null, fx = 'A', ending = 'fade', stem = 'all', only, skip }) => {
+  const plays = (layer: SfxLayer, group?: string) => (stem === 'all'
+    ? layer === 'fx' || (layer === 'popup' && fx === 'B') || (layer === 'note' && ending === 'note')
+    : layer === stem) && (!only || group === only) && (!skip || group !== skip);
+  return (
+    <SfxLayers.Provider value={plays}>
+      <Frame>
+        {stem === 'music' ? null : SEGMENTS.map((s, i) => (
+          <Sequence key={s.id} name={s.id} from={BEATS[i].from} durationInFrames={BEATS[i].frames}>{s.el}</Sequence>
+        ))}
+        {music && (stem === 'all' || stem === 'music') && <Sequence name={`music ${music}`} layout="none"><Music id={music} /></Sequence>}
+      </Frame>
+    </SfxLayers.Provider>
+  );
+};
 
 // ── README GIF: beat 8 as a seamless loop (on, then off; the last frame is the first) ──
 // The popup stays open; the page and the Hide Shorts row stay in focus, and the dim lifts before the end.

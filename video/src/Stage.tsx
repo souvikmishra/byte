@@ -14,7 +14,7 @@ import {
 } from 'remotion';
 import { Audio } from '@remotion/media';
 import page from './gen/page.json';
-import { Layout, MS, POP, PROMO_AT, SCREEN, Script, SpotRect, WindowId } from './script';
+import { Layout, MS, POP, PROMO_AT, SCREEN, Script, SfxLayer, SpotRect, WindowId } from './script';
 import { GhostSlot } from './film/parts';
 
 const P = page as any;
@@ -480,14 +480,18 @@ const Captions: React.FC = () => {
   );
 };
 
+// Which sound layers play (the film's effect sets and endings, and its per-layer stems). Default: all.
+export const SfxLayers = React.createContext<(layer: SfxLayer, group?: string) => boolean>(() => true);
 const Sfx: React.FC = () => {
   const s = useScript();
   const { fps } = useVideoConfig();
+  const plays = React.useContext(SfxLayers);
   return (
     <>
-      {s.sfx.map((e, i) => (
+      {s.sfx.filter(e => plays(e.layer ?? 'fx', e.group)).map((e, i) => (
         <Sequence key={i} from={Math.round(e.t * fps)} name={`sfx ${e.file}`}>
-          <Audio src={staticFile(`sfx/${e.file}`)} volume={e.volume} toneFrequency={e.tone} />
+          <Audio src={staticFile(e.file)} volume={e.volume} toneFrequency={e.tone}
+            trimBefore={e.trim ? Math.round(e.trim[0] * fps) : undefined} trimAfter={e.trim ? Math.round(e.trim[1] * fps) : undefined} />
         </Sequence>
       ))}
     </>

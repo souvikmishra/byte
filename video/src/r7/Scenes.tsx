@@ -42,7 +42,8 @@ const Thumb: React.FC<{ v: V; className: string }> = ({ v, className }) => (
 
 // The watch page. `frozen` 0..1: the player stops (greys out, shows its play button).
 // `at`: the playing video's time in seconds (v3); it drives the clock, the progress bar and a slow drift of the picture.
-export const Watch: React.FC<{ query?: string; caret?: boolean; focus?: boolean; frozen?: number; played?: number; at?: number; data?: SceneData }> = ({ query = '', caret = false, focus = false, frozen = 0, played = 0.38, at, data }) => {
+// `caption`: a line of YouTube's subtitles on the player (v3.1), faded by `captionOpacity`.
+export const Watch: React.FC<{ query?: string; caret?: boolean; focus?: boolean; frozen?: number; played?: number; at?: number; data?: SceneData; caption?: string; captionOpacity?: number }> = ({ query = '', caret = false, focus = false, frozen = 0, played = 0.38, at, data, caption, captionOpacity = 1 }) => {
   const v: V = (data ?? R).playing;
   const up: V[] = (data ?? R).upNext;
   const fr = at === undefined ? played : at / durSec(v.dur);
@@ -59,6 +60,7 @@ export const Watch: React.FC<{ query?: string; caret?: boolean; focus?: boolean;
               <Ico d={frozen > 0.5 ? PLAY : PAUSE} /><Ico d={NEXT} /><Ico d={VOL} />
               <span className="w-time">{`${at === undefined ? '14:25' : clock(at)} / ${v.dur}`}</span><span className="sp" /><Ico d={GEAR} /><Ico d={FULL} />
             </div>
+            {caption && captionOpacity > 0 && <span className="w-cap" style={{ opacity: captionOpacity }}>{caption}</span>}
             {frozen > 0 && <div className="w-big" style={{ opacity: frozen, scale: String(0.9 + 0.1 * frozen) }}><Ico d={PLAY} /></div>}
           </div>
           <div className="w-title">{v.title}</div>
@@ -181,6 +183,8 @@ export const SCENE_CSS = `
 .w-time { opacity: .92; }
 .w-big { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; background: rgba(0,0,0,.6); display: grid; place-items: center; }
 .w-big svg { width: 44px; height: 44px; fill: #fff; margin-left: 4px; }
+/* YouTube's subtitles: white on a dark translucent box, centred above the controls (the copy's stand-in for .ytp-caption-segment). */
+.w-cap { position: absolute; left: 50%; bottom: 62px; translate: -50% 0; z-index: 3; padding: 2px 8px 3px; border-radius: 2px; background: rgba(8,8,8,.75); color: #fff; font: 400 22px/30px var(--yt-font); white-space: nowrap; }
 .w-title { margin-top: 12px; font: 600 20px/28px var(--yt-font); color: var(--yt-text); }
 .w-ch { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .w-ch img { width: 40px; height: 40px; border-radius: 50%; }

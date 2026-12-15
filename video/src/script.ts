@@ -39,14 +39,16 @@ export type PageRect = { x: number; y: number; w: number; h: number };
 export const RECT = {
   searchBox: { x: 247, y: 8, w: 640, h: 40 },
   player: { x: 24, y: 76, w: 776, h: 436.5 },
+  // The subtitle line on the playing video (.w-cap: 62px above the player's bottom, centred on it).
+  caption: { x: 286, y: 416, w: 252, h: 34 },
   // YouTube's mini player (.yt-mp: right 16, bottom 16, 400 wide; its video 400x225, then the title row).
   mini: { x: 788, y: 408, w: 400, h: 285 },
   miniVid: { x: 788, y: 408, w: 400, h: 225 },
   screen: { x: 0, y: 0, w: 1204, h: 709 },
 };
 
-// Typing: about 13 characters a second, with seeded jitter so every render is the same.
-export const TYPE_CPS = 13;
+// Typing: about 10 characters a second (a quick, believable hand; at 13 the strikes smeared together), with seeded jitter so every render is the same.
+export const TYPE_CPS = 10;
 export const rng = (seed: number) => {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -72,6 +74,8 @@ export const pageSpot = (r: PageRect, pad = 8, radius = 14): SpotRect => ({ spac
 export type SwitchKey = 'shorts' | 'promos' | 'thumbs' | 'mini' | 'bar';
 export type Caption = { text: string; in: number; out: number; cx: number; bottom?: boolean };
 export type CursorKey = { t: number; x: number; y: number };
+// The film's sound layers: the effects, the popup's open/close (effect set B), the closing note.
+export type SfxLayer = 'fx' | 'popup' | 'note';
 export type Script = {
   duration: number;
   camera: { t: number; l: Layout }[];
@@ -88,7 +92,11 @@ export type Script = {
   scroll: { from: number; to: number; y: number } | null; // y: where the promo's top lands under the chips
   cursor: { show: [number, number][]; keys: CursorKey[]; clicks: number[] };
   captions: Caption[];
-  sfx: { t: number; file: string; volume: number; tone?: number }[]; // tone: pitch factor (toneFrequency)
+  // file: a path under public/ (pixabay/fx/...); tone: pitch factor (toneFrequency);
+  // trim: [in, out] seconds of the file to play.
+  // layer: which sound layer the cue belongs to; group: which sound it is (typing, clicks, ...). Stage's
+  // SfxLayers decides which play. Defaults: layer 'fx', no group.
+  sfx: { t: number; file: string; volume: number; tone?: number; trim?: [number, number]; layer?: SfxLayer; group?: string }[];
   // Optional (round 7 reviews): switch states that don't change, the popup's
   // placement and fade line, its markup per window, and the page's channel bar.
   fixed?: Partial<Record<SwitchKey, number>>;

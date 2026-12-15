@@ -40,15 +40,16 @@ jobs:
       - name: Offline Playwright specs (popup & page harness)
         run: npx playwright test popup-mirror popup-storage-order content-offline health-offline
 
-      - name: Build store zip & verify package allowlist
+      - name: Build Chrome & Firefox zips & verify package allowlist
         run: |
           npm run build
-          ZIP=$(ls web-ext-artifacts/byte-*.zip)
-          echo "Inspecting $ZIP"
-          unzip -Z1 "$ZIP"
-          BAD=$(unzip -Z1 "$ZIP" | grep -Ev '^(manifest\.json|background\.js|content\.js|LICENSE|(lib|popup|icons)/.*)$' || true)
-          if [ -n "$BAD" ]; then
-            echo "Unexpected files in extension zip:"
-            echo "$BAD"
-            exit 1
-          fi
+          for ZIP in web-ext-artifacts/byte-*-chrome.zip web-ext-artifacts/byte-*-firefox.zip; do
+            echo "Inspecting $ZIP"
+            unzip -Z1 "$ZIP"
+            BAD=$(unzip -Z1 "$ZIP" | grep -Ev '^(manifest\.json|background\.js|content\.js|LICENSE|(lib|popup|icons)/.*)$' || true)
+            if [ -n "$BAD" ]; then
+              echo "Unexpected files in $ZIP:"
+              echo "$BAD"
+              exit 1
+            fi
+          done

@@ -402,3 +402,16 @@ test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
   const banned = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|\bWebSocket\b|\bEventSource\b|importScripts\s*\(\s*['"]https?:|<script[^>]+src=["']https?:|<link[^>]+href=["']https?:|@import\s+(url\()?["']?https?:/;
   for (const f of shipped) assert.doesNotMatch(read(f), banned, f);
 });
+
+test('targetManifest builds clean Chrome and Firefox manifests from the shared root manifest', () => {
+  const { targetManifest } = require('../../scripts/build-zips.cjs');
+  const chrome = targetManifest(manifest, 'chrome');
+  assert.equal(chrome.background.service_worker, 'background.js');
+  assert.equal('scripts' in chrome.background, false);
+  assert.equal('browser_specific_settings' in chrome, false);
+
+  const firefox = targetManifest(manifest, 'firefox');
+  assert.deepEqual(firefox.background.scripts, ['lib/core.js', 'lib/mark.js', 'background.js']);
+  assert.equal('service_worker' in firefox.background, false);
+  assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+});

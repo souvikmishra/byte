@@ -8,15 +8,15 @@ How to ship a version to the Chrome Web Store and Firefox Add-ons (AMO). The sto
 2. **Merge** the work, bump included, to `main` through a PR (GitHub Actions CI runs `npm test`, `npm run lint`, offline Playwright specs, and the zip allowlist check automatically; Greptile and CodeRabbit review the head commit). Merge or squash, never rebase-merge, because rebased commits lose their signatures. Then `git checkout main && git pull`, and check `git status` is clean and `manifest.json` has the new version: steps 3–5 use this commit.
 3. **Check** on `main`:
    - `npm test`: all pass
-   - `npm run lint`: 0 errors and the 3 known warnings listed in AGENTS.md
+   - `npm run lint`: 0 errors, 0 warnings, 0 notices (lints the staged Firefox target with `--warnings-as-errors`)
    - `npm run e2e` once (live YouTube; mind the rate limit)
    - the manual list in AGENTS.md ("Also by hand before a release")
-4. **Build**: `npm run build` writes `web-ext-artifacts/byte-<version>.zip`. The same zip goes to both stores. It should hold only `manifest.json`, `background.js`, `content.js`, `lib/`, `popup/`, `icons/` and `LICENSE`: check with `unzip -l`.
-5. **Tag** the merged commit that holds the bump (the one the zip was built from): `git tag -s v<version> -m "BYTE <version>" && git push origin v<version>`.
-6. **Automated CI/CD (`.github/workflows/release.yml`):** pushing a `v*.*.*` tag automatically runs `npm test`, `npm run lint`, the offline Playwright suite, verifies the tag matches `manifest.json`, builds & allowlist-checks `byte-<version>.zip`, publishes the **GitHub Release** with `byte-<version>.zip` + `SHA256SUMS.txt`, and submits to Chrome Web Store (API v2) and Firefox AMO when the store secrets below are configured.
+4. **Build**: `npm run build` writes two clean store zips into `web-ext-artifacts/`: `byte-<version>-chrome.zip` (drops `background.scripts` & `browser_specific_settings`) and `byte-<version>-firefox.zip` (drops `background.service_worker`). Each holds only `manifest.json`, `background.js`, `content.js`, `lib/`, `popup/`, `icons/` and `LICENSE`.
+5. **Tag** the merged commit that holds the bump (the one the zips were built from): `git tag -s v<version> -m "BYTE <version>" && git push origin v<version>`.
+6. **Automated CI/CD (`.github/workflows/release.yml`):** pushing a `v*.*.*` tag automatically runs `npm test`, `npm run lint`, the offline Playwright suite, verifies the tag matches `manifest.json`, builds & allowlist-checks both target zips, publishes the **GitHub Release** with `byte-<version>-chrome.zip`, `byte-<version>-firefox.zip`, and `SHA256SUMS.txt`, and submits each target to Chrome Web Store (API v2) and Firefox AMO when the store secrets below are configured.
 7. **First-time manual upload (`v1.0.0` only):** both stores require creating the initial listing manually once before API submissions can run:
-   - **Chrome**: [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → New item → Upload `web-ext-artifacts/byte-1.0.0.zip`. Fill in `docs/store/listing.md`, upload `design/store/chrome/` images, paste the YouTube video URL, then Submit for review. Copy the newly assigned Item ID into GitHub secret `CWS_EXTENSION_ID`.
-   - **Firefox**: [AMO Developer Hub](https://addons.mozilla.org/developers/) → Submit a New Add-on → Upload `web-ext-artifacts/byte-1.0.0.zip`. Compatibility: **Firefox (desktop) only**, not Android. Source code question: **No**. Fill in `docs/store/listing.md` + screenshots.
+   - **Chrome**: [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → New item → Upload `web-ext-artifacts/byte-1.0.0-chrome.zip`. Fill in `docs/store/listing.md`, upload `design/store/chrome/` images, paste the YouTube video URL, then Submit for review. Copy the newly assigned Item ID into GitHub secret `CWS_EXTENSION_ID`.
+   - **Firefox**: [AMO Developer Hub](https://addons.mozilla.org/developers/) → Submit a New Add-on → Upload `web-ext-artifacts/byte-1.0.0-firefox.zip`. Compatibility: **Firefox (desktop) only**, not Android. Source code question: **No**. Fill in `docs/store/listing.md` + screenshots.
 
 ## Automated store publishing secrets (one-time setup after v1.0.0)
 

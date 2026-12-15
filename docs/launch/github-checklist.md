@@ -30,15 +30,15 @@ Everything in the codebase (`.github/workflows/ci.yml`, issue/PR templates, `FUN
 
 ## On `v1.0.0` release & store approval
 
-- [ ] **Tag `v1.0.0` on `main`** (from the exact commit used to build `web-ext-artifacts/byte-1.0.0.zip`):
+- [ ] **Tag `v1.0.0` on `main`** (from the exact commit used to build `web-ext-artifacts/byte-1.0.0-chrome.zip` and `web-ext-artifacts/byte-1.0.0-firefox.zip`):
   ```sh
   git checkout main && git pull
   npm run build
-  shasum -a 256 web-ext-artifacts/byte-1.0.0.zip
+  shasum -a 256 web-ext-artifacts/byte-1.0.0-chrome.zip web-ext-artifacts/byte-1.0.0-firefox.zip
   git tag -s v1.0.0 -m "BYTE 1.0.0"
   git push origin v1.0.0
   ```
 - [ ] **Publish GitHub Release `v1.0.0`:**
-  - Attach `web-ext-artifacts/byte-1.0.0.zip`, paste the `1.0.0` notes from `CHANGELOG.md`, and include the SHA-256 hash.
+  - Automated by `.github/workflows/release.yml` on tag push (attaches `byte-1.0.0-chrome.zip`, `byte-1.0.0-firefox.zip`, and `SHA256SUMS.txt` with notes from `CHANGELOG.md`).
 - [ ] **Update `README.md` with live store URLs** (replace `coming soon` on lines 10–11 with clickable Chrome Web Store and Firefox AMO links) and set the **About → Website** field.
 - [ ] **Update YouTube film description** with both live store URLs.

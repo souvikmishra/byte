@@ -19,7 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
-      zip_name: ${{ steps.meta.outputs.zip_name }}
+      chrome_zip: ${{ steps.meta.outputs.chrome_zip }}
+      firefox_zip: ${{ steps.meta.outputs.firefox_zip }}
       is_tag: ${{ steps.meta.outputs.is_tag }}
     steps:
       - name: Checkout
@@ -39,7 +40,8 @@ jobs:
         run: |
           VERSION=$(node -p "require('./manifest.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "zip_name=byte-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+          echo "chrome_zip=byte-${VERSION}-chrome.zip" >> "$GITHUB_OUTPUT"
+          echo "firefox_zip=byte-${VERSION}-firefox.zip" >> "$GITHUB_OUTPUT"
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             echo "is_tag=true" >> "$GITHUB_OUTPUT"
             if [[ "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
@@ -62,18 +64,22 @@ jobs:
       - name: Offline Playwright specs
         run: npx playwright test popup-mirror popup-storage-order content-offline health-offline
 
-      - name: Build store zip, verify allowlist & checksum
+      - name: Build Chrome & Firefox zips, verify allowlist & checksums
         run: |
           npm run build
-          ZIP="web-ext-artifacts/byte-${{ steps.meta.outputs.version }}.zip"
-          unzip -Z1 "$ZIP"
-          BAD=$(unzip -Z1 "$ZIP" | grep -Ev '^(manifest\.json|background\.js|content\.js|LICENSE|(lib|popup|icons)/.*)$' || true)
-          if [ -n "$BAD" ]; then
-            echo "Unexpected files in extension zip:"
-            echo "$BAD"
-            exit 1
-          fi
-          (cd web-ext-artifacts && sha256sum "byte-${{ steps.meta.outputs.version }}.zip" > SHA256SUMS.txt)
+          VER="${{ steps.meta.outputs.version }}"
+          for TARGET in chrome firefox; do
+            ZIP="web-ext-artifacts/byte-${VER}-${TARGET}.zip"
+            echo "Inspecting $ZIP"
+            unzip -Z1 "$ZIP"
+            BAD=$(unzip -Z1 "$ZIP" | grep -Ev '^(manifest\.json|background\.js|content\.js|LICENSE|(lib|popup|icons)/.*)$' || true)
+            if [ -n "$BAD" ]; then
+              echo "Unexpected files in $ZIP:"
+              echo "$BAD"
+              exit 1
+            fi
+          done
+          (cd web-ext-artifacts && sha256sum "byte-${VER}-chrome.zip" "byte-${VER}-firefox.zip" > SHA256SUMS.txt)
           cat web-ext-artifacts/SHA256SUMS.txt
 
       - name: Upload build artifact
@@ -81,7 +87,8 @@ jobs:
         with:
           name: byte-release-package
           path: |
-            web-ext-artifacts/byte-${{ steps.meta.outputs.version }}.zip
+            web-ext-artifacts/byte-${{ steps.meta.outputs.version }}-chrome.zip
+            web-ext-artifacts/byte-${{ steps.meta.outputs.version }}-firefox.zip
             web-ext-artifacts/SHA256SUMS.txt
           retention-days: 30
 
@@ -118,12 +125,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ needs.build-and-verify.outputs.version }}"
-          ZIP="web-ext-artifacts/${{ needs.build-and-verify.outputs.zip_name }}"
+          CHROME_ZIP="web-ext-artifacts/${{ needs.build-and-verify.outputs.chrome_zip }}"
+          FIREFOX_ZIP="web-ext-artifacts/${{ needs.build-and-verify.outputs.firefox_zip }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" web-ext-artifacts/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "$CHROME_ZIP" "$FIREFOX_ZIP" web-ext-artifacts/SHA256SUMS.txt --clobber
             gh release edit "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" "$ZIP" web-ext-artifacts/SHA256SUMS.txt \
+            gh release create "$TAG" "$CHROME_ZIP" "$FIREFOX_ZIP" web-ext-artifacts/SHA256SUMS.txt \
               --title "BYTE ${{ needs.build-and-verify.outputs.version }}" \
               --notes-file release-notes.md
           fi
@@ -156,7 +164,7 @@ jobs:
             echo "Note: v1.0.0 must be uploaded manually once in the Chrome Web Store Developer Dashboard to assign CWS_EXTENSION_ID."
             exit 0
           fi
-          node scripts/publish-cws.mjs "web-ext-artifacts/${{ needs.build-and-verify.outputs.zip_name }}"
+          node scripts/publish-cws.mjs "web-ext-artifacts/${{ needs.build-and-verify.outputs.chrome_zip }}"
 
   publish-firefox:
     needs: build-and-verify
@@ -185,7 +193,10 @@ jobs:
             echo "Note: v1.0.0 listing metadata (categories, screenshots, description) is created once in the AMO Developer Hub."
             exit 0
           fi
+          node scripts/build-zips.cjs --stage-firefox /tmp/byte-firefox-stage
           npx web-ext sign \
+            --source-dir /tmp/byte-firefox-stage \
+            --no-config-discovery \
             --channel=listed \
             --no-input \
             --approval-timeout=0 \

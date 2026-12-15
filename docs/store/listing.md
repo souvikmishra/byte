@@ -203,8 +203,8 @@ BYTE is a free, open-source browser extension for Chrome, Brave, Edge, and Firef
 
 Zero servers, zero analytics, zero tracking. Nothing leaves your browser.
 
-Chrome / Brave / Edge: [paste Chrome Web Store URL once live]
-Firefox: [paste Firefox AMO URL once live]
+Chrome / Brave / Edge: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
 Source code (MIT): https://github.com/souvikmishra/byte
 ```
 - **Made for kids:** No.

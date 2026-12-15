@@ -6,9 +6,9 @@
 Free, open source, and nothing you do leaves your browser.</p>
 
 <p align="center">
-  <!-- Install links go live after store review. -->
-  <b>Chrome / Brave / Edge</b>: coming soon ·
-  <b>Firefox</b>: coming soon
+  <!-- Swap Chrome link in once approved: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg -->
+  <b>Firefox</b>: <a href="https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/">Install from Firefox Add-ons</a> ·
+  <b>Chrome / Brave / Edge</b>: in store review
 </p>
 
 <p align="center">

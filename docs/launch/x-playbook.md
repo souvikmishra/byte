@@ -84,8 +84,8 @@ Free & open source. Links below ↓
 ```text
 Get BYTE free:
 
-Chrome / Brave / Edge: [PASTE CHROME WEB STORE URL]
-Firefox: [PASTE FIREFOX AMO URL]
+Chrome / Brave / Edge: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
 Source code (MIT): https://github.com/souvikmishra/byte
 
 No servers, no accounts, no analytics. Only asks for access to youtube.com — nothing leaves your browser.

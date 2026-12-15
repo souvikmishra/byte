@@ -660,6 +660,123 @@
     } catch (_) { /* fail safe: focus stays where the browser put it */ }
   }
 
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+      }
+    }
+    if (children) {
+      for (const child of children) {
+        if (child === null || child === undefined) continue;
+        node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+      }
+    }
+    return node;
+  }
+
+  function makeChevron() {
+    const svg = svgEl('svg', { class: 'byte-cv', viewBox: '0 0 14 14', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('path', { d: 'M3.5 5.25 7 8.75l3.5-3.5' }));
+    return el('span', { class: 'byte-chv' }, [svg]);
+  }
+
+  function safeChannelHref(href) {
+    const s = String(href || '');
+    return s.startsWith('/') || /^https?:\/\//i.test(s) ? s : null;
+  }
+
+  function renderCallout(c) {
+    const span = el('span', { class: 'byte-ib-callout' });
+    const nm = (item, loop) => el('strong', { class: `byte-nm${loop ? ' is-loop' : ''}`, 'data-byte-tip': item.tip }, [item.short]);
+    if (c.kind === 'none') {
+      span.textContent = c.text;
+      return span;
+    }
+    if (c.kind === 'leader') {
+      span.append('Most from ', nm(c.leader, false));
+      return span;
+    }
+    const [a, b] = c.named;
+    span.append(nm(a, true));
+    if (c.compact) {
+      span.append(' ', el('span', { class: 'byte-more', 'data-byte-tip': c.othersTip }, [`+${c.othersCount}`]));
+    } else if (b && c.othersCount) {
+      span.append(', ', nm(b, true), ' and ', el('span', { class: 'byte-more', 'data-byte-tip': c.othersTip }, [`${c.othersCount} more`]));
+    } else if (b) {
+      span.append(' and ', nm(b, true));
+    }
+    span.append(` ${c.verb} `, el('span', { class: 'byte-share', 'data-byte-tip': c.shareTip }, [c.shareWords]), ' your feed');
+    return span;
+  }
+
+  function renderInsightBar(bar, model) {
+    if (!model) {
+      bar.replaceChildren();
+      return;
+    }
+    const summary = el('span', { class: 'byte-ib-summary' }, [
+      el('strong', null, [String(model.channels)]),
+      ` ${model.channels === 1 ? 'channel' : 'channels'} · ${model.videosText}`,
+    ]);
+    const strip = el('span', { class: 'byte-ib-strip', 'aria-hidden': 'true' }, model.strip.map(s => {
+      const seg = el('span', { class: `byte-seg ${s.cls}`, 'data-byte-grow': s.grow, 'data-byte-tip': s.tip });
+      // Strip slices are sized by videos, through CSSOM (no inline style=).
+      seg.style.setProperty('flex-grow', String(s.grow));
+      return seg;
+    }));
+    const toggle = el('button', {
+      type: 'button',
+      class: 'byte-ib-toggle',
+      'aria-expanded': 'false',
+      'aria-controls': 'byte-insight-rest',
+      'aria-label': model.label,
+    }, [summary, strip, renderCallout(model.callout), makeChevron()]);
+
+    const rest = el('div', { class: 'byte-ib-rest', id: 'byte-insight-rest' });
+    if (model.repeats.length) {
+      rest.appendChild(el('div', { class: 'byte-ib-rank' }, model.repeats.map(ch => {
+        const face = ch.avatarSrc
+          ? el('img', { class: 'byte-av-img', loading: 'lazy', decoding: 'async', src: ch.avatarSrc, alt: '' })
+          : el('span', { class: `byte-av-img byte-av-mono byte-h${ch.monogram.hue}`, 'aria-hidden': 'true' }, [ch.monogram.letters]);
+        return el('a', {
+          class: `byte-rk${ch.loop ? ' is-loop' : ''}`,
+          href: safeChannelHref(ch.href),
+          'aria-label': ch.ariaLabel,
+        }, [
+          el('span', { class: 'byte-rk-n' }, [String(ch.rank)]),
+          el('span', { class: `byte-av${ch.loop ? ' is-loop' : ''}` }, [face]),
+          el('span', { class: 'byte-rk-name', 'data-byte-tip': ch.name, 'data-byte-tip-clip': '' }, [ch.name]),
+          el('span', { class: 'byte-rk-c' }, [String(ch.count)]),
+        ]);
+      })));
+    }
+    if (model.ones.length) {
+      const n = model.ones.length;
+      rest.appendChild(el('div', { class: 'byte-ib-ones' }, [
+        el('button', {
+          type: 'button',
+          class: 'byte-ib-ones-btn',
+          'aria-expanded': 'false',
+          'aria-controls': 'byte-insight-ones',
+        }, [
+          el('span', { class: 'byte-ib-ones-t' }, [
+            el('strong', null, [`+${n}`]),
+            ` ${n === 1 ? 'channel with one video' : 'channels with one video each'}`,
+          ]),
+          makeChevron(),
+        ]),
+      ]));
+      rest.appendChild(el('div', { class: 'byte-ib-ones-cols', id: 'byte-insight-ones' }, [
+        el('ul', null, model.ones.map(ch => el('li', null, [
+          el('a', { href: safeChannelHref(ch.href) }, [ch.name]),
+        ]))),
+      ]));
+    }
+    bar.replaceChildren(toggle, rest);
+  }
+
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
   function updateInsightBar(getChannels = collectChannelData) {
     if (barBusy) return; // re-rendered when its animation ends (releaseBar)
@@ -694,14 +811,13 @@
 
     // Writing the bar re-triggers our own MutationObserver. Skip no-op writes or
     // it rebuilds every tick and keeps resetting YouTube's hover previews.
-    const html = Core.buildInsightHTML(channels, stat);
-    if (html !== insightKey) {
+    const model = Core.insightModel(channels, stat);
+    const key = model ? JSON.stringify(model) : '';
+    if (key !== insightKey) {
       const refocus = focusedControl(bar);
-      insightKey = html;
+      insightKey = key;
       tipTarget = null; // the tooltip goes with the old markup
-      bar.innerHTML = html;
-      // Strip slices are sized by videos, through CSSOM (no inline style=).
-      bar.querySelectorAll('[data-byte-grow]').forEach(el => el.style.setProperty('flex-grow', el.getAttribute('data-byte-grow')));
+      renderInsightBar(bar, model);
       if (refocus) refocusBar(bar, refocus);
     }
     syncExpanded(bar);

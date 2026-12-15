@@ -396,6 +396,32 @@ test('buildInsightHTML: escapes every value and never uses inline style', () => 
   assert.doesNotMatch(insight(OWNER_FEED), /style=/i);
   assert.doesNotMatch(insight([10, 9, 6, 5, 5, 5, 4, 2, 2]), /style=/i);
 });
+test('insightModel: returns structured data matching loop, varied, and empty feeds', () => {
+  assert.equal(Core.insightModel([], null), null);
+  const channels = [
+    { name: 'Kurzgesagt', href: '/@kurzgesagt', avatarSrc: 'https://yt3.example/k.jpg', count: 5 },
+    { name: 'Veritasium', href: '/@veritasium', avatarSrc: 'javascript:alert(1)', count: 3 },
+    { name: 'Solo', href: '/@solo', avatarSrc: '', count: 1 },
+  ];
+  const m = Core.insightModel(channels, Core.loopStat([5, 3, 1]));
+  assert.equal(m.channels, 3);
+  assert.equal(m.videosText, '9 videos');
+  assert.equal(m.callout.kind, 'loop');
+  assert.equal(m.callout.verb, 'fills');
+  assert.equal(m.callout.shareWords, 'half');
+  assert.equal(m.strip.length, 3);
+  assert.equal(m.strip[0].cls, 'byte-c-loop');
+  assert.equal(m.strip[2].cls, 'byte-c-else');
+  assert.equal(m.repeats[0].avatarSrc, 'https://yt3.example/k.jpg');
+  assert.equal(m.repeats[0].monogram, null);
+  assert.equal(m.repeats[1].avatarSrc, '');
+  assert.equal(m.repeats[1].monogram.letters, 'VE');
+  assert.deepEqual(m.ones, [{ name: 'Solo', href: '/@solo' }]);
+
+  const varied = Core.insightModel(feedChannels([1, 1, 1]), Core.loopStat([1, 1, 1]));
+  assert.equal(varied.callout.kind, 'none');
+  assert.equal(varied.callout.text, 'One video per channel');
+});
 
 test('avatar memory: remembers http(s) pictures once and fills channels without one', () => {
   const memory = new Map();

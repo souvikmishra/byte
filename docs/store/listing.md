@@ -30,7 +30,7 @@ To preview how both store pages look with the final assets and copy, open `desig
 | Remote code | Required | Radio | `No, I am not using remote code` |
 | Data usage + certifications | Required | Checkboxes | Tick **nothing** for data collected; tick all 3 certifications |
 | Trader status | Required (Account) | Radio | `Non-trader` |
-| Publisher name | Required (Account) | Text | `BYTE` or `0xkivous` |
+| Publisher name | Required (Account) | Text | `0xkivous` |
 
 ### Firefox Add-ons (AMO)
 
@@ -147,7 +147,7 @@ BYTE's only job is to change YouTube's pages: it hides Shorts and promotional sh
 
 ### Account (one-time)
 - **Trader status**: **Non-trader**. BYTE is free and you aren't selling anything, so no address or phone number goes on the listing.
-- **Publisher name**: `BYTE` or `0xkivous` (shows directly under the title; `0xkivous` ties the listing directly to your X handle, `BYTE` keeps it brand-forward).
+- **Publisher name**: `0xkivous` (shows directly under the title and ties the listing directly to your X handle and Buy Me a Coffee).
 - Turn on 2-step verification and verify the contact email. Chrome blocks publishing until both are done.
 
 ---

@@ -6,7 +6,7 @@ Everything in the codebase (`.github/workflows/ci.yml`, issue/PR templates, `FUN
 
 ## Before merging & submitting to stores
 
-- [ ] **Verify tip/support links:** Confirm `https://ko-fi.com/0xkivous` and `https://buymeacoffee.com/0xkivous` are claimed and live (or update the slugs in `README.md` and `.github/FUNDING.yml` so no link 404s).
+- [x] **Verify tip/support link:** `https://buymeacoffee.com/0xkivous` is live and wired in `README.md` and `.github/FUNDING.yml`.
 - [ ] **Merge `launch-film` to `main`** via PR (confirm the new `CI` GitHub Action passes green on the PR). Merge or squash—never rebase-merge.
 - [ ] **Clean up merged branches** (local & remote): delete `launch-film`, `release-prep`, `rebrand-byte`, and `test-harness-and-miniplayer` once confirmed merged so the branch list stays clean.
 - [ ] **Upload GitHub Social Preview:**

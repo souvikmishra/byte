@@ -40,7 +40,7 @@ BYTE has no servers, no analytics and no tracking. Settings stay in your browser
 
 ## Support
 
-BYTE is free and open source forever. If it saves you time or calms your feed, you can support it on [Ko-fi](https://ko-fi.com/0xkivous) or [Buy Me a Coffee](https://buymeacoffee.com/0xkivous).
+BYTE is free and open source forever. If it saves you time or calms your feed, you can support it on [Buy Me a Coffee](https://buymeacoffee.com/0xkivous).
 
 ## For developers
 

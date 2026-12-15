@@ -23,7 +23,7 @@ A practical guide for launching BYTE 1.0.0 on X from your **real personal accoun
 
 1. **Both stores are live and approved** (Chrome Web Store + Firefox Add-ons). Never tweet "coming soon."
 2. **Store smoke test passed:** Uninstall your unpacked dev build, install BYTE from the live Chrome Web Store and Firefox AMO URLs, and verify Shorts hide, Keep playing works, and the channel bar loads.
-3. **`README.md` has live install links** (no `coming soon`), and Ko-fi / Buy Me a Coffee slugs in `README.md` and `.github/FUNDING.yml` resolve without 404.
+3. **`README.md` has live install links** (no `coming soon`), and `https://buymeacoffee.com/0xkivous` resolves cleanly.
 4. **GitHub Social Preview uploaded** (`design/store/github/social-preview-1280x640.png`) so the GitHub link in Reply 1 unfurls cleanly.
 5. **YouTube video uploaded** and linked in Chrome Web Store (so people clicking from X see the film in slot 1 of the store page).
 6. **Mobile muted check:** Upload `design/store/film/byte-launch-1080p.mp4` (43.6 s, 6.67 MB, H.264/AAC) into an X draft and preview it **on your phone with sound muted**—roughly 75% of X views happen muted on mobile. Confirm the title cards and callouts read cleanly.

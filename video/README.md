@@ -1,6 +1,6 @@
 # BYTE launch film
 
-A [Remotion](https://www.remotion.dev) project that makes BYTE's 36-second launch film, its poster, and the README GIF. Dev-only: it has its own `package.json`, and `web-ext-config.cjs` keeps the whole folder out of the extension zip.
+A [Remotion](https://www.remotion.dev) project that makes BYTE's 44-second launch film, its poster, and the README GIF. Dev-only: it has its own `package.json`, and `web-ext-config.cjs` keeps the whole folder out of the extension zip.
 
 ## Setup
 
@@ -38,21 +38,21 @@ From the repo root, `npm run film` does the same as `npm run render`. Rendering 
 
 Intermediate files go to `out/`, which is git-ignored. Where each output is uploaded is in `design/store/README.md`.
 
-## The film (36.4 s, 1092 frames)
+## The film (43.6 s, 1309 frames)
 
 | Beat | Time | What happens |
 |---|---|---|
-| 1 | 0.00–1.40 | Card: "You're halfway through a tutorial." |
-| 2 | 1.40–6.52 | The sourdough tutorial plays; the camera moves to the search box and the query is typed (keys from 3.60). No BYTE toolbar icon in act 1 (beats 2–3). |
-| 3 | 6.52–10.67 | The results load and the video is gone; a dashed lime outline marks the empty corner ("Sourdough 101, stopped at 14:30"); callout "You only searched." (2.0 s). |
-| 4 | 10.67–11.67 | Card: "Every single time." |
-| 5 | 11.67–12.57 | Card: "With BYTE" |
-| 6 | 12.57–20.60 | The popup on the watch page: Keep playing on. The cursor clicks the search box (the popup closes), a cut to beat 2's close-up, the same query pasted, Enter (1.5 s after the switch), the camera pulls back, and the video moves into YouTube's mini player in the bottom-right corner, marked by a white hairline; callout "Keep playing / Keeps going in the corner." (2.2 s). |
-| 7 | 20.60–22.60 | Side by side on ink: act 1's frame frozen and dimmed ("Without BYTE / stopped at 14:30"), then 0.6 s later beat 6's frame, live ("With BYTE / still playing · 14:32", the time ticking). |
-| 8 | 22.60–26.25 | Home, the popup already open: Hide Shorts on, the shelf leaves; callout "Hide Shorts / Shorts, gone." |
-| 9 | 26.25–29.60 | Videos per row 4 → 5 (one + click); callout "Videos per row / Fit more on screen." (1.8 s). |
-| 10 | 29.60–32.40 | Maker card: "I got tired of fighting YouTube." then, at 1.5 s, "So I built BYTE." |
-| 11 | 32.40–36.40 | End card: logo, "Hide Shorts for YouTube, and much more.", the + Hide promos / Channel bar / Hide thumbnails chips (laid out together, faded in 0.12 s apart), "Get it free for Chrome and Firefox"; all in by 1.4 s. |
+| 1 | 0.00–1.40 | Card: "You're baking along with a tutorial." The music fades in. |
+| 2 | 1.40–10.35 | The sourdough tutorial plays; YouTube's subtitle "Now add 3 cups of flour." (1.6 s), then the film's callout "But your scale only does grams." above it (1.6 s, the rest dimmed); the camera moves to the search box and the query is typed at 10 keys a second (keys 6.65–10.05, Enter 10.35). No BYTE toolbar icon in act 1 (beats 2–3). |
+| 3 | 10.35–14.47 | The results load and the video is gone; a dashed lime outline marks the empty corner ("Sourdough 101, stopped at 14:30"); callout "You only searched." (2.0 s). |
+| 4 | 14.47–15.47 | Card: "Every single time." |
+| 5 | 15.47–16.37 | Card: "With BYTE" |
+| 6 | 16.37–24.43 | The popup on the watch page: Keep playing on. The cursor clicks the search box (the popup closes), a cut to beat 2's close-up, the same query pasted, Enter, the camera pulls back, and the video moves into YouTube's mini player in the bottom-right corner, marked by a white hairline; callout "Keep playing / Keeps going in the corner." (2.2 s). |
+| 7 | 24.43–29.83 | Side by side on ink: act 1's frame frozen and dimmed ("Without BYTE / stopped at 14:30"), then 0.6 s later beat 6's frame, live ("With BYTE / still playing · 14:31"), its clock climbing once a second with a soft tick (14:31 → 14:35), then holding 0.8 s. |
+| 8 | 29.83–33.49 | Home, the popup already open: Hide Shorts on, the shelf leaves; callout "Hide Shorts / Shorts, gone." |
+| 9 | 33.49–36.83 | Videos per row 4 → 5 (one + click); callout "Videos per row / Fit more on screen." (1.8 s). |
+| 10 | 36.83–39.63 | Maker card: "I got tired of fighting YouTube." then, at 1.5 s, "So I built BYTE." |
+| 11 | 39.63–43.63 | End card: logo, "Hide Shorts for YouTube, and much more.", the + Hide promos / Channel bar / Hide thumbnails chips, "Get it free for Chrome and Firefox"; all in by 1.4 s. The music fades out over the last 1.5 s. |
 
 Frame rules the timings keep: one change at a time; the camera moves only between actions; the area outside the focus is blurred and dimmed, never the popup's header (the logo stays full accent and near-white); the cursor shows only while it acts, and after a popup click it drifts off the row and hides, so the hover outline is gone before the page changes; a callout comes after its change ends and holds 1.3 s or more. The stored settings start all off with Videos per row at 4. The dashed outline and chip on the empty corner, the white hairline on the mini player and the dim are film annotations, not BYTE UI (BYTE's own hover outline is dashed lime on the page, and never on the mini player).
 
@@ -76,32 +76,29 @@ The toolbar icon in the browser bar is the shipped one (`Mark.markSVG`: 16 cells
 
 ## Sounds
 
-`public/sfx/` holds five WAVs from [sensory-ui](https://github.com/shadcn-labs/sensory-ui)'s `soft` pack (MIT, see `public/sfx/LICENSE-sensory-ui.txt`). Each one is the pack's Web Audio synth, rendered offline at 48 kHz.
-
-To remake them:
+Every sound is a recording from Pixabay, in `public/pixabay/` (**git-ignored, never committed**). `sounds/manifest.json` (committed) lists each one: title, author, page, CDN address, licence, file name, trims, typing strikes, and the film's choices (`music`, `typing`, `mix`). The Pixabay Content License forbids redistributing the files as they are, and this repo is public, so only the manifest is in git; mixing them into the rendered film is allowed (a derivative work). None is registered with YouTube Content ID (the film goes to YouTube).
 
 ```sh
-git clone https://github.com/shadcn-labs/sensory-ui /tmp/sensory-ui
-git -C /tmp/sensory-ui checkout d82a67d34d5ab6e86eabf1a196d4ed55e6f3eebb
-node scripts/render-sfx.mjs /tmp/sensory-ui
+npm run sounds              # node scripts/fetch-sounds.mjs (--force to download again)
+node scripts/prep-fx.mjs    # cuts the effects and typing strikes into public/pixabay/fx/
 ```
 
-This needs `npm install` in both `video/` (for esbuild) and the repo root (for Playwright), whichever browser runs it. For the browser, either run `npx playwright install chromium` at the root, or set `CHROME_PATH=<a Chromium or headless shell>` (Remotion's is under `node_modules/.remotion/`). Role names after the path (e.g. `interaction.subtle`) write only those files; all six still render, so the seeded stream matches a full run. A re-render sounds the same and has the same peaks, but isn't byte-identical: Chromium varies the inaudible tail from run to run. Times in film seconds:
+`render.cjs` fetches whatever is missing first. Pixabay's pages answer 403 to scripts, but the CDN files download with a browser User-Agent and a pixabay.com Referer, no login.
 
-| Time | Beat | Sound | Volume |
-|---|---|---|---|
-| 3.60–6.22 | 2: the search typed, one click per key | `interaction.subtle` (the pack's keyboard click) | 0.45–0.7, pitch 0.95–1.08 |
-| 6.52 | 2: Enter | `interaction.tap` | 0.6 |
-| 14.12 | 6: Keep playing on | `interaction.toggle` | 0.5 |
-| 15.62 | 6: Enter (the query is pasted, so no key clicks) | `interaction.tap` | 0.6 |
-| 16.52 | 6: the video moves into the mini player | `overlay.open` | 0.3 |
-| 23.70 | 8: Hide Shorts on | `interaction.toggle` | 0.5 |
-| 27.00 | 9: Videos per row + | `interaction.tap` | 0.8 |
-| 32.50 | 11: end card | `notification.success` | 0.22 |
+`prep-fx.mjs` cuts each clip, folds it to mono, takes off rumble (80 Hz high-pass) and adds short fades; nothing is limited. Effects are matched on their loudest 50 ms (-24 dBFS). A typing recording is levelled as a whole (its median letter to -24 dBFS, each strike within ±3 dB of that), and every strike is cut so its click sits exactly 4 ms into the clip.
 
-The beat 7 comparison is silent (its two scenes are drawn with `panel`).
+**What plays:**
 
-Typing is 13 characters a second with a seeded jitter, and each key's volume and pitch (`toneFrequency`) come from the same seeded random stream, so every render is identical.
+- **Music:** "Lo-Fi Chillhop" (AtlasAudio), ducked 3 dB at the three busiest moments (the typing, the second search, the grid change), fading out alone over the last 1.5 s.
+- **Typing:** "Computer keyboard typing" (MatthewVakaliuk73627), the "Low and soft" option: 10 letter strikes (two of them, pitched down, also serve as the space bar and one as Enter), never the same strike twice in a row. Each key sound starts on the frame its letter appears (`onLetterFrame` in `Film.tsx`), so its click lands 4 ms after the letter. The pasted query in beat 6 gets only Enter.
+- **Clicks and switches:** "Mouse Click" (Universfield).
+- **Popup open and close:** "soft_pop" (mikeaveloo).
+- **The mini player landing, Shorts leaving, the grid regrouping:** "Soft luxury air whoosh #5" (Sdanezis), placed so its peak meets the motion.
+- **The comparison clock:** "clock tick" (freesound_community), one soft tick on each second from 14:32 to 14:35.
+
+Per-sound levels are in `mix.levels` (dB, set by ear on the review page); the base volumes are in `Film.tsx` (`SFX`, `KEY_VOL`, `MUSIC_BED`).
+
+**The mix** (`scripts/loudness.cjs` `mixPremium`, plain Node, so it needs no particular ffmpeg build): `scripts/stems.cjs` renders three stems (the effects without the mini player whoosh, the whoosh alone, the music). One small shared room (a 0.3 s decaying noise tail, 16 dB under the dry effects) goes under every effect; the whoosh drifts from the centre to the right as the video flies to the corner; the music loses its sub rumble (35 Hz) and 2 dB of its top (8 kHz shelf). Then one fixed gain (`mix.gainDb`) and a lookahead peak limiter at -1.5 dBFS, which touches only the four loudest clicks (about 1.5 dB). There is no bus compressor and no loudness normalising: the film's peaks are single clicks about 30 dB over its average, so either would only squash them. The film measures about -30 LUFS with a true peak of -1.2 dBTP.
 
 ## Credits
 

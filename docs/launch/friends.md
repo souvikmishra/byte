@@ -1,63 +1,58 @@
-# BYTE 1.0.0 — Friends Soft Launch
+# BYTE — Friends Soft Launch
 
-Send this to 10–20 real friends over WhatsApp / DM **before** the public X launch. Goal: catch real-world YouTube edge cases, collect 3–5 honest Chrome Web Store ratings, and get 2–3 real reactions you can quote later.
+Notes and casual messages for sharing BYTE with friends before posting it publicly. Not a pitch—just passing along something you built to fix an annoyance you kept running into yourself.
 
 ---
 
-## Pre-send smoke test (2 minutes, do this first)
+## Quick check before sending (2 min)
 
-1. Uninstall your local unpacked dev build in Chrome/Brave.
-2. Install BYTE directly from the live Chrome Web Store link:
+1. Uninstall your local unpacked copy in Chrome / Brave.
+2. Install BYTE from the live store link:
    `https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg`
-3. Confirm the install prompt only asks for `youtube.com` access (no browsing history).
-4. Open YouTube Home and a watch page — verify Shorts disappear, the channel bar appears, and searching mid-video keeps the video playing in the corner.
+3. Make sure YouTube Home hides Shorts, the channel bar shows up, and searching mid-video keeps the video playing in the corner.
 
 ---
 
-## WhatsApp / DM message (ready to send)
+## WhatsApp / group chat
 
-### Short version (best for close friends / group chats)
 ```text
-Hey! I built a tiny free Chrome extension for YouTube called BYTE — it finally got approved on the Chrome Web Store today.
+so you know how annoying it is on YouTube when you're watching something, search for something else, and it just kills the video? plus Shorts being shoved everywhere on the home page
 
-• Hides Shorts for real (shelf + sidebar tab gone)
-• Keeps your video playing in the corner when you search or browse
-• Shows which channels actually fill up your Home feed
+I got pretty tired of dealing with it so I ended up making a small Chrome extension for myself to fix it, and it also shows which channels are actually filling up your feed. Google just approved it on the store so figured I'd drop it here in case you guys don't want to deal with the same thing either
 
-Zero tracking, open source, works on Chrome / Brave / Edge:
 https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
 
-Would love if you tried it for a couple days and told me what breaks (or what percentage of your feed is the same 3 channels lol).
+works on Chrome, Brave and Edge — nothing leaves your browser or anything like that. if you end up trying it just lmk if anything feels off on your YouTube
 ```
 
-### Slightly shorter 1-on-1 DM version
-```text
-Quick favour — I just shipped a free YouTube extension (hides Shorts, keeps videos playing when you search, shows which channels dominate your feed).
+---
 
-Works on Chrome, Brave, and Edge:
+## 1-on-1 DM (even shorter)
+
+```text
+hey, random thing — I got annoyed with YouTube Shorts and videos stopping every time I search something, so I made a small extension to fix it for myself. it just went live on Chrome/Brave/Edge if you want to try it so you don't have to deal with that either:
+
 https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
 
-If you try it, let me know if anything looks weird on your YouTube!
+no pressure at all, just tell me if anything breaks or feels weird on your side
 ```
 
-*(Once Firefox AMO goes public, add: `Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/`.)*
+*(Once Firefox AMO goes public, just add a line: `also on Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/`.)*
 
 ---
 
-## 3 things to ask them to try
-
-If someone asks "what should I test?":
-1. **Open YouTube Home** → click the BYTE icon and check the **"X channels fill Y% of your home page"** mirror stat (and click the bar above the videos to unfold it).
-2. **Play any video, then search for something in the top bar** → watch it move into the mini player instead of stopping.
-3. **Hold Compare** inside the popup to peek at YouTube without BYTE.
-
----
-
-## Follow-up (2–3 days later, only for friends who actually liked it)
+## If someone asks "what does it do / what should I try?"
 
 ```text
-Glad it's working for you! If you have 20 seconds, an honest rating on the Chrome Web Store helps a ton before I post it publicly:
+basically just open YouTube home and Shorts should be gone, and there's a small bar at the top showing what your feed is made of — whether it's varied or the same few channels taking over (you can click the bar to expand it or click the extension icon). also try playing any video and searching something in the search bar — it'll keep playing in the corner instead of stopping. and there's a Hold to compare button if you want to see before/after
+```
+
+---
+
+## Follow-up a few days later (only if they actually liked it)
+
+```text
+glad it's actually useful! if you have like 20 seconds, dropping an honest review on the store page would help a lot before I post it publicly:
+
 https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg/reviews
 ```
-
-*(Never ask for a 5-star review or offer anything in return — keep it genuine.)*

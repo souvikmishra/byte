@@ -22,7 +22,7 @@ I got pretty tired of dealing with it so I ended up making a small Chrome extens
 
 https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
 
-works on Chrome, Brave and Edge — nothing leaves your browser or anything like that. if you end up trying it just lmk if anything feels off on your YouTube
+works on Chrome, Brave and Edge — nothing leaves your browser or anything like that. if you end up trying it, lmk what you think, if anything feels off, or if there's something you've always wished YouTube had that it never gave you. can't promise I can build everything, but if it fits what BYTE is about I'll 100% make it
 ```
 
 ---
@@ -34,7 +34,7 @@ hey, random thing — I got annoyed with YouTube Shorts and videos stopping ever
 
 https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
 
-no pressure at all, just tell me if anything breaks or feels weird on your side
+no pressure at all — just tell me if anything breaks, or if there's something you've always wanted on YouTube that they never built. can't do everything obviously, but if it aligns with BYTE I'll 100% make it
 ```
 
 *(Once Firefox AMO goes public, just add a line: `also on Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/`.)*

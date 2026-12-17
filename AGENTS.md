@@ -14,6 +14,7 @@ A Chrome + Firefox (MV3) extension that cleans up YouTube: it hides Shorts, sets
 - `scripts/screenshot-popup.js` (`npm run screenshots`): re-shoots `design/screenshots/popup/` with a stubbed `chrome` and sample data. Re-run it after visible popup changes.
 - `scripts/screenshot-page.js` (`npm run screenshots:page`): shoots the on-page channel bar (`#byte-insight`) in YouTube light/dark, collapsed/expanded, into `design/screenshots/page/`. Hits **live YouTube** (`/podcasts`) once per theme, so run it sparingly.
 - `scripts/diagnose-miniplayer.js`: console diagnostic for mini player problems in a real profile.
+- `site/`: the share page, https://souvikmishra.github.io/byte/ (dev-only). It carries the preview card, because the Chrome Web Store's own tags sit too far down its page for WhatsApp, then forwards to the store by script. `.github/workflows/pages.yml` publishes it from `main` and copies in the card image and icon.
 - `docs/`: task specs. Read the relevant one before starting a task.
 - `test/unit/`, `test/e2e/`, `package.json`, `playwright.config.js`, `web-ext-config.cjs`: dev-only tooling.
 

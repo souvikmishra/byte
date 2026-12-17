@@ -12,6 +12,7 @@ module.exports = {
     'design',
     'icons.yaml',
     'scripts',
+    'site',
     'test',
     'video',
     'test-results',

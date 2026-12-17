@@ -31,6 +31,7 @@ To preview how both store pages look with the final assets and copy, open `desig
 | Data usage + certifications | Required | Checkboxes | Tick **nothing** for data collected; tick all 3 certifications |
 | Trader status | Required (Account) | Radio | `Non-trader` |
 | Publisher name | Required (Account) | Text | `0xkivous` |
+| Contact email | Required (Account), **public** | Email | The dedicated BYTE address, never a personal one |
 
 ### Firefox Add-ons (AMO)
 
@@ -148,6 +149,7 @@ BYTE's only job is to change YouTube's pages: it hides Shorts and promotional sh
 ### Account (one-time)
 - **Trader status**: **Non-trader**. BYTE is free and you aren't selling anything, so no address or phone number goes on the listing.
 - **Publisher name**: `0xkivous` (shows directly under the title and ties the listing directly to your X handle and Buy Me a Coffee).
+- **Contact email**: shown in full on the public listing. It is separate from the login email, so use a dedicated BYTE address that forwards to your own inbox, and reply from that address. Chrome sends its own notices to the login email, which can't be changed and isn't shown.
 - Turn on 2-step verification and verify the contact email. Chrome blocks publishing until both are done.
 
 ---

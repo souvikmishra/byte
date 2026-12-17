@@ -415,3 +415,36 @@ test('targetManifest builds clean Chrome and Firefox manifests from the shared r
   assert.equal('service_worker' in firefox.background, false);
   assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
 });
+
+// The share page exists because WhatsApp only reads the first 300 KB of a page
+// and the Chrome Web Store puts its preview tags far past that.
+test('the share page has a full preview card and forwards to the store', () => {
+  const html = read('site/index.html');
+  const workflow = read('.github/workflows/pages.yml');
+  const page = 'https://souvikmishra.github.io/byte/';
+  const store = read('README.md').match(/https:\/\/chromewebstore\.google\.com\/detail\/[a-z]{32}/)[0];
+  const meta = name => {
+    const found = [...html.matchAll(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`, 'g'))];
+    assert.equal(found.length, 1, `one ${name} tag`);
+    return found[0][1];
+  };
+
+  assert.ok(html.indexOf('</head>') > 0 && Buffer.byteLength(html) < 10_000, 'the page stays small');
+  for (const name of ['og:type', 'og:site_name', 'og:image:alt']) meta(name);
+  assert.equal(meta('og:title'), html.match(/<title>([^<]+)<\/title>/)[1]);
+  assert.equal(meta('og:description'), meta('description'));
+  assert.equal(meta('og:url'), page);
+  assert.equal(meta('og:image'), `${page}card.png`);
+  assert.equal(meta('twitter:card'), 'summary_large_image');
+
+  // The deploy copies the card from the store images; its size must match the tags.
+  const [, source] = workflow.match(/cp (\S+) \S+\/card\.png/);
+  const png = fs.readFileSync(path.join(ROOT, source));
+  assert.equal(meta('og:image:width'), String(png.readUInt32BE(16)));
+  assert.equal(meta('og:image:height'), String(png.readUInt32BE(20)));
+
+  // Script only: a preview bot could follow a meta refresh to the store page.
+  assert.ok(html.includes(`location.replace('${store}')`), 'forwards to the store');
+  assert.ok(html.includes(`<a href="${store}">`), 'has a link if the script does not run');
+  assert.doesNotMatch(html, /http-equiv/i);
+});

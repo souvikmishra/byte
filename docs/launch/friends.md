@@ -9,13 +9,15 @@ Casual messages for sharing BYTE with friends before posting publicly. Short, lo
    `https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg`
 3. Check YouTube Home (Shorts hidden, channel bar visible) and search from a watch page (video keeps playing in the corner).
 
+The messages use `https://souvikmishra.github.io/byte/`, which opens the store. Store links show no preview card in WhatsApp, and this one does. Wait for the card to appear before you hit send.
+
 ## WhatsApp / group chat
 
 ```text
 try this next time you're on YouTube. play any video and search for something else. it just kills what you were watching. that plus Shorts taking over the home page drove me crazy
 
 so I built a small Chrome extension to fix it and show which channels keep filling your feed. if that annoys you too, grab it here (works on Chrome, Brave, Edge):
-https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+https://souvikmishra.github.io/byte/
 
 no pressure to use it, just lmk if anything breaks or if there's something else on YouTube you've always wanted fixed. can't build everything, but if it fits BYTE I'll 100% make it
 ```
@@ -26,7 +28,7 @@ no pressure to use it, just lmk if anything breaks or if there's something else 
 next time you're watching something on YouTube, try searching for another video and watch it kill what's playing. got tired of that and Shorts everywhere so I made a small extension to fix it
 
 if it bugs you too, try it out here (Chrome, Brave, Edge):
-https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+https://souvikmishra.github.io/byte/
 
 super low pressure, just lmk if anything feels off or if there's a YouTube annoyance you've always wanted fixed. if it fits BYTE I'll 100% build it
 ```

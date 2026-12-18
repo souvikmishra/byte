@@ -36,7 +36,7 @@ If someone in a "No" community asks for a way to hide Shorts, answering them wit
 - Code: https://github.com/souvikmishra/byte
 - The film: `design/store/film/byte-launch-v4-1080p60.mp4`. Upload it as a native Reddit video where a post can carry one.
 
-## 1 · r/chrome_extensions (Fri 18 Dec)
+## 1 · r/chrome_extensions (Fri 18 Dec): posted
 
 A video post with the film, and this text. Or a text post with the store link and the film in the first comment.
 

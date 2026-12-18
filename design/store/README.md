@@ -12,6 +12,7 @@ All of them are PNG, 24-bit RGB with **no alpha channel** (the stores reject alp
 | `chrome/marquee-1400x560.png` | 1400 × 560 | Chrome Web Store → Store listing → **Marquee promo tile** (optional; used if the store features BYTE). |
 | `github/social-preview-1280x640.png` | 1280 × 640 | GitHub repository → Settings → General → **Social preview** → Upload an image. |
 | `producthunt/thumbnail-240x240.png` | 240 × 240 | Product Hunt → the launch's **Thumbnail**. |
+| `producthunt/gallery-1-1270x760.png` … `gallery-4-1270x760.png` | 1270 × 760 | Product Hunt → the launch's **Gallery**, in order. Shots 1–4 (dark), re-placed for Product Hunt's size: the laptop, popup and before–after label move 10px left and 20px up by whole pixels; the caption column re-centres. |
 
 The store icon (128 × 128) isn't here: it is `icons/icon128.png`, generated from `lib/mark.js` by `node scripts/generate-icons.js`.
 

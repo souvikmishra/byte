@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>BYTE: Hide Shorts for YouTube</title>
-<meta name="description" content="Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Free for Chrome, Brave and Edge.">
+<meta name="description" content="Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Free for Chrome, Firefox, Brave and Edge.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BYTE">
 <meta property="og:title" content="BYTE: Hide Shorts for YouTube">
-<meta property="og:description" content="Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Free for Chrome, Brave and Edge.">
+<meta property="og:description" content="Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Free for Chrome, Firefox, Brave and Edge.">
 <meta property="og:url" content="https://souvikmishra.github.io/byte/">
 <meta property="og:image" content="https://souvikmishra.github.io/byte/card.png">
 <meta property="og:image:width" content="1280">
@@ -19,14 +19,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#141414">
 <!-- Forward with script only. A preview bot could follow an HTTP redirect or a
-     meta refresh to the store page, whose own tags sit too far down for WhatsApp. -->
-<script>location.replace('https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg');</script>
+     meta refresh to the store page, whose own tags sit too far down for WhatsApp.
+     Firefox goes to Firefox Add-ons; every other browser to the Chrome Web Store. -->
+<script>location.replace(/Firefox\//.test(navigator.userAgent) ? 'https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/' : 'https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg');</script>
 <style>
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #141414; font: 600 18px/1.5 system-ui, sans-serif; }
-  a { padding: 24px; color: #f5f5f5; text-align: center; text-underline-offset: 4px; }
+  main { display: grid; gap: 8px; padding: 24px; text-align: center; }
+  a { color: #f5f5f5; text-underline-offset: 4px; }
 </style>
 </head>
 <body>
-<main><a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Get BYTE on the Chrome Web Store</a></main>
+<main><a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Get BYTE on the Chrome Web Store</a><a href="https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/">Get BYTE for Firefox</a></main>
 </body>
 </html>

@@ -7,8 +7,7 @@ Free, open source, and nothing you do leaves your browser.</p>
 
 <p align="center">
   <b>Chrome / Brave / Edge</b>: <a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Install from Chrome Web Store</a> ·
-  <!-- Swap Firefox link in once AMO flips public: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/ -->
-  <b>Firefox</b>: in store review
+  <b>Firefox</b>: <a href="https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/">Install from Firefox Add-ons</a>
 </p>
 
 <p align="center">

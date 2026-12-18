@@ -32,7 +32,7 @@ YouTube's brand rules forbid "YouTube" in a product's name but allow "for YouTub
 ### Description (500 characters max; this is 432)
 
 ```text
-Two things kept bugging me on YouTube. Searching from a video stops the video. And Shorts slowly took over my Home page. BYTE fixes both. Your video keeps playing in the corner while you search, Shorts are gone for real, and you pick how many videos fit in a row. A quiet bar shows which channels fill your feed, so you can tell when it turns into a loop. Free and open source. No accounts, no tracking, nothing leaves your browser.
+Two things kept bugging me on YouTube. Searching from a video stops the video. And Shorts slowly took over my Home page. BYTE fixes both. Your video keeps playing in the corner while you search, Shorts are gone for real, and you pick how many videos fit in a row. A quiet bar shows which channels fill your feed, so you can tell when it turns into a loop. Free and open source for Chrome and Firefox. No accounts, no tracking, nothing leaves your browser.
 ```
 
 ## First comment (saved with the launch; Product Hunt pins it when it goes live)

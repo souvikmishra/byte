@@ -2,6 +2,7 @@ import { Composition } from 'remotion';
 import { Film, FILM_FRAMES, FilmProps, LOOP, Loop } from './film/Film';
 import { Round7, Props as R7Props } from './r7/Round7';
 import { OPEN_SECONDS, Opening, OpeningProps, V4_FPS } from './v4/Openings';
+import { ByteFilmV4, V4_FRAMES } from './v4/Film';
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -18,5 +19,7 @@ export const RemotionRoot: React.FC = () => (
       <Composition key={v} id={`V4Open${v}`} component={Opening as React.FC<OpeningProps>} durationInFrames={OPEN_SECONDS * V4_FPS} fps={V4_FPS} width={1920} height={1080}
         defaultProps={{ v } as OpeningProps} />
     ))}
+    {/* Film v4, the launch film (round 8 picks: opening C, lo-fi music), 60 fps. */}
+    <Composition id="ByteFilmV4" component={ByteFilmV4} durationInFrames={V4_FRAMES} fps={V4_FPS} width={1920} height={1080} defaultProps={{ music: true }} />
   </>
 );

@@ -13,7 +13,7 @@
 // centred line at 64px (about 6% of the frame height), arriving with a small shift into focus.
 import React from 'react';
 import { AbsoluteFill, Easing, Sequence, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
-import { SPOT_T, Stage } from '../Stage';
+import { SPOT_T, Stage, camera } from '../Stage';
 import { L, Layout, RECT, Script, TYPE_CPS, focus, keystrokes, pageSpot } from '../script';
 import { MiniFly, Results, SCENE_CSS, V3, Watch, clockText } from '../r7/Scenes';
 import { FACE } from '../film/parts';
@@ -25,14 +25,14 @@ const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 const Q = V3.query!;
 const STORED = { shorts: 0, promos: 0, thumbs: 0, mini: 0, bar: 0 };
 
-const script = (o: Partial<Script>): Script => ({
+export const script = (o: Partial<Script>): Script => ({
   duration: OPEN_SECONDS, camera: [{ t: 0, l: L.under }], popup: [], window: [{ t: 0, id: 'idle' }], rowHover: [{ t: 0, row: -1 }],
   switches: {}, shorts: [], per: [], promoHide: null, barOpen: null, barClose: null, mini: null, scroll: null,
   cursor: { show: [], keys: [], clicks: [] }, captions: [], sfx: [], fixed: STORED, bar: false, per0: 4, popMask: 449,
   popupFor: k => FACE[k], promo: false, ext: false, ...o,
 });
 
-const useNow = () => {
+export const useNow = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return frame / fps;
@@ -46,7 +46,7 @@ const BAND = 0.044;
 // 8px blur to sharp) and leaves on a 9-frame fade. `parts` share one baseline: each later part
 // takes its reserved slot at its own time, so the first part never moves.
 type Part = { text: string; at: number; color?: string };
-const Line: React.FC<{ parts: Part[]; out: number; y?: number; size?: number }> = ({ parts, out, y = BAND, size = 64 }) => {
+export const Line: React.FC<{ parts: Part[]; out: number; y?: number; size?: number }> = ({ parts, out, y = BAND, size = 64 }) => {
   const now = useNow();
   const leave = interpolate(now, [out, out + 0.15], [1, 0], clamp);
   if (now < parts[0].at || leave <= 0) return null;
@@ -64,7 +64,7 @@ const Line: React.FC<{ parts: Part[]; out: number; y?: number; size?: number }> 
 };
 
 // A soft dark band behind the line, so it reads over any part of the page (in for 8 frames).
-const Scrim: React.FC<{ from: number; to: number; y?: number }> = ({ from, to, y = 0.17 }) => {
+export const Scrim: React.FC<{ from: number; to: number; y?: number }> = ({ from, to, y = 0.17 }) => {
   const now = useNow();
   const k = interpolate(now, [from, from + 8 / V4_FPS, to, to + 0.15], [0, 1, 1, 0], clamp);
   if (k <= 0) return null;
@@ -74,7 +74,7 @@ const Scrim: React.FC<{ from: number; to: number; y?: number }> = ({ from, to, y
 };
 
 // The tutorial's clock: it reads 14:30 at the moment of the search in every opening.
-const T_SEARCH = 14 * 60 + 30;
+export const T_SEARCH = 14 * 60 + 30;
 
 // ── A · The outcome first ──
 // 0.00 the results page, the tutorial already playing in the corner (its clock running);
@@ -104,9 +104,10 @@ const OpenA: React.FC = () => {
   );
 };
 // The mini player over Stage's Home, in canvas space: the page rect at L.under.
-const HomeMini: React.FC<{ from: number }> = ({ from }) => {
+// With `cam` (the segment's script), it follows that camera, so it stays fixed to the page's window.
+export const HomeMini: React.FC<{ from: number; cam?: Script }> = ({ from, cam }) => {
   const now = useNow();
-  const l = L.under;
+  const l = cam ? camera(cam, now) : L.under;
   return (
     <div style={{ position: 'absolute', left: l.x + 135 * l.s, top: l.y + (30 + 44) * l.s, width: 1204, height: 709, scale: String(l.s), transformOrigin: '0 0' }}>
       <div className="yt r7" style={{ position: 'relative', width: 1204, height: 709, background: 'transparent' }}>
@@ -171,8 +172,8 @@ const OpenB: React.FC = () => {
 // on its baseline. 2.60 "More on every row." the grid goes from 4 to 5 a row (BYTE's FLIP).
 // The shelf on Home (page px): the first row of four cards, then the shelf, measured from a still.
 const SHELF = { x: 96, y: 318, w: 1084, h: 250 };
-const C = { hide: 0.75, pull: 0.75, pulled: 1.75, gone: 1.05, line2: 2.7, per: 3.1 };
-const OpenC: React.FC = () => {
+export const C = { hide: 0.75, pull: 0.75, pulled: 1.75, gone: 1.05, line2: 2.7, per: 3.1 };
+export const OpenC: React.FC = () => {
   const tight: Layout = focus(2.2, 135 + SHELF.x + SHELF.w / 2, 74 + SHELF.y + SHELF.h / 2, 960, 640);
   const s = script({
     camera: [{ t: 0, l: tight }, { t: C.pull, l: tight }, { t: C.pulled, l: L.under }],

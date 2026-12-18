@@ -499,7 +499,7 @@ const Sfx: React.FC = () => {
 };
 
 // ─────────────────────────── Stage ───────────────────────────
-const camera = (s: Script, now: number): Layout => {
+export const camera = (s: Script, now: number): Layout => {
   const k = s.camera;
   let l = k[0].l;
   for (let i = 0; i < k.length - 1; i++) {

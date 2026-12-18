@@ -2,6 +2,8 @@
 
 The launch goes live **Saturday 19 Dec 2026 at 12:01 AM PT (1:31 PM IST)** and runs for 24 hours. Linear: KIV-30.
 
+**Booked 18 Dec** through the Product Hunt MCP (launch 1369736, edit at https://www.producthunt.com/posts/byte-ea2bd0e3-9fc1-41ed-b903-38ccad0e43c4/edit), with everything below, plus the film on YouTube (https://www.youtube.com/watch?v=P0-Bcq4zOsk) as its video. Product Hunt also added a GitHub topic. The first comment is saved, and Product Hunt pins it when the launch goes live.
+
 Tone: the problem first, then the fix. Plain words, no hype, no "best" or "#1" (PH rejects those in taglines anyway).
 
 ## Before you schedule (today)
@@ -23,7 +25,7 @@ Tone: the problem first, then the fix. Plain words, no hype, no "best" or "#1" (
 | Launch tags (3) | Chrome Extensions · Open Source · Productivity | 3 |
 | Thumbnail | `design/store/producthunt/thumbnail-240x240.png` | 240 × 240 |
 | Gallery | `design/store/producthunt/gallery-1-1270x760.png` … `gallery-4-1270x760.png`, in order | 1270 × 760 |
-| Video | Optional, and it has to be a YouTube link. Add it only if you upload the approved film (`design/store/film/byte-launch-v4-1080p60.mp4`, thumbnail `poster-v4.png`) to YouTube. Without it the gallery carries the page, and X carries the film. | |
+| Video | https://www.youtube.com/watch?v=P0-Bcq4zOsk (the approved v4 film, uploaded 18 Dec) | |
 
 YouTube's brand rules forbid "YouTube" in a product's name but allow "for YouTube" in a description, so the name stays `BYTE` and the tagline uses "for YouTube".
 
@@ -33,7 +35,7 @@ YouTube's brand rules forbid "YouTube" in a product's name but allow "for YouTub
 Two things kept bugging me on YouTube. Searching from a video stops the video. And Shorts slowly took over my Home page. BYTE fixes both. Your video keeps playing in the corner while you search, Shorts are gone for real, and you pick how many videos fit in a row. A quiet bar shows which channels fill your feed, so you can tell when it turns into a loop. Free and open source. No accounts, no tracking, nothing leaves your browser.
 ```
 
-## First comment (post it the moment the launch goes live)
+## First comment (saved with the launch; Product Hunt pins it when it goes live)
 
 ```text
 Hey Product Hunt 👋 I'm Souvik.
@@ -59,9 +61,9 @@ One question I'd love your honest answer to: what's the one thing on YouTube you
 
 ## On the day
 
-- Post the first comment at 1:31 PM IST, then reply to every comment, ideally within the hour.
+- At 1:31 PM IST, check the first comment is pinned, then reply to every comment, ideally within the hour.
 - Share the launch link with friends and on WhatsApp, asking for **feedback**, never for upvotes. Product Hunt removes launches that ask for votes, and it catches vote rings.
-- At about 8 PM IST the X post goes out, with the PH link in its first reply (see `x-playbook.md`).
+- The X post went out on Friday 18 Dec. On Saturday, add the reply with the PH link under it (see `x-playbook.md`).
 - Expect tens of points, not a top 5. The goal is feedback and a few real users.
 
 ## After

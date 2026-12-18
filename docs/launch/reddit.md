@@ -64,6 +64,12 @@ Code: https://github.com/souvikmishra/byte
 I'd love to hear what breaks for you, or what you'd want it to switch off next.
 ```
 
+### Firefox update (a comment on your own post, 18 Dec)
+
+```text
+Update: BYTE is on Firefox now too: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
+```
+
 ## 2 · r/webdev, Showoff Saturday (Sat 19 Dec)
 
 Use the Showoff Saturday flair. The sub wants the build, not a pitch. Lead with how it works.
@@ -83,7 +89,7 @@ Notes for the post, to write in your own words:
 
 The film works well here. Tell the maker's story: why you built it, and what you learned.
 
-**Title:** I built a small YouTube extension for myself, and now it's on the Chrome Web Store
+**Title:** I built a small YouTube extension for myself, and now it's out for Chrome and Firefox
 
 ```text
 I got tired of two things on YouTube: a search stops whatever I'm watching, and my Home page slowly filled up with Shorts. So I built BYTE, a browser extension that fixes both and stays out of the way.

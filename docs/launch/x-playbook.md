@@ -1,6 +1,6 @@
 # BYTE Launch Playbook: X (Twitter)
 
-A practical guide for launching BYTE 1.0.0 on X from your **real personal account** (`@0xkivous`), built around the launch film: the Cinetic re-make (KIV-29) if it's approved in time, otherwise the 43.6 s film (`design/store/film/byte-launch-1080p.mp4`).
+A practical guide for launching BYTE 1.0.0 on X from your **real personal account** (`@0xkivous`), built around the launch film: the 18.4 s Cinetic re-make, approved 18 Dec (`design/store/film/byte-launch-v4-1080p60.mp4`).
 
 ---
 
@@ -8,7 +8,7 @@ A practical guide for launching BYTE 1.0.0 on X from your **real personal accoun
 
 **Post from your real personal X account. Do not create a new brand account to launch.**
 
-- **Matches the film:** Beat 10 of the launch video literally says *"I got tired of fighting YouTube. So I built BYTE."* A real builder sharing what they made performs dramatically better than a brand-new logo account.
+- **Matches the post:** the root post is in the first person ("So I built BYTE"). A real builder sharing what they made performs dramatically better than a brand-new logo account.
 - **Avoids cold-start throttling:** A fresh 0-follower account has no trust score and almost zero initial distribution—especially when sharing links. Your real account has history and real people who will see and reply in the first 30–60 minutes.
 - **Zero upkeep overhead:** BYTE is free and open source; running a separate social handle creates dead-account maintenance later.
 - *(Optional)* You can park a handle like `@byte_ext` later if you want to hold the name and point its bio back to your personal profile—just don't launch from it.
@@ -24,7 +24,7 @@ A practical guide for launching BYTE 1.0.0 on X from your **real personal accoun
 Decided 18 Dec 2026 (KIV-15, KIV-31): **launch with Chrome only.** The Chrome Web Store link also covers Brave and Edge. Firefox is still in review, so it gets its own follow-up post when it goes live (KIV-14).
 
 1. **The Chrome listing is live**, and installing from it works: Shorts hidden, Keep playing works, the channel bar loads.
-2. **The film plays well muted on your phone.** Upload it to an X draft and preview it. Use the new Cinetic film if it's approved by 6 PM IST on Saturday; otherwise use `design/store/film/byte-launch-1080p.mp4`.
+2. **The film plays well muted on your phone.** Upload it to an X draft and preview it. Use `design/store/film/byte-launch-v4-1080p60.mp4` (approved 18 Dec; 60 fps, 18.4 s). Its end card says "For Chrome, Edge and Brave. Firefox coming soon.", which matches Reply 1.
 3. **The share link unfurls.** Paste `https://souvikmishra.github.io/byte/` into the composer and wait for the preview card.
 4. **The Product Hunt launch is live** (from 1:31 PM IST on Saturday), so Reply 1 can link it.
 5. **You've checked the YouTube fact in Reply 2.** On your phone, check that YouTube's own Shorts limit (the 0-minute setting) exists as described. It's from 9to5Google and Engadget, April 2026. Then send the same request through YouTube's in-app **Send feedback**, so Reply 2 is true.

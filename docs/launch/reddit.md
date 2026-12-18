@@ -53,7 +53,7 @@ What it does:
 - Can hide thumbnails and the promo sections
 - Adds a small bar on Home that shows which channels fill your feed
 
-It's free and open source (MIT), with no tracking: the extension makes no network requests, and a test in CI fails if one is ever added. YouTube changes its page often, so each feature checks itself, and if a check fails BYTE steps back on that page instead of breaking YouTube.
+It's free and open source (MIT), with no tracking. BYTE makes no requests of its own. The one thing it can do is make your browser load a channel picture from YouTube's own servers, for the channel bar. A test in CI fails if the code ever gains a network call like fetch, or a remote script. YouTube changes its page often, so the grid, the Shorts hiding and the channel bar each check themselves. If a check fails, BYTE steps back on that page instead of breaking YouTube.
 
 Works in Chrome, Edge, Brave and Firefox.
 
@@ -79,7 +79,7 @@ Use the Showoff Saturday flair. The sub wants the build, not a pitch. Lead with 
 Notes for the post, to write in your own words:
 - What it is, in one line: a free MV3 extension (Chrome and Firefox) that hides Shorts, keeps a video playing while you search, and shows which channels fill your feed.
 - No framework, no bundler, no runtime dependencies. One content script at `document_start`, and the pure logic in `lib/core.js` so the unit tests can `require()` it.
-- YouTube is a moving target. Every selector lives in one named list per feature. Each feature declares a health check, and a failure has to hold for a while before it counts. Then BYTE falls back to YouTube's own layout for that page visit, and tells you on the page, on the toolbar icon and in the popup. A fallback never reveals something you chose to hide.
+- YouTube is a moving target. Every selector lives in one named list per feature. The grid, Shorts hiding and the channel bar each declare a health check, and a failure has to hold for a while before it counts. Then BYTE falls back to YouTube's own layout for that page visit, and tells you on the page, on the toolbar icon and in the popup. A fallback never reveals something you chose to hide.
 - Motion only uses the Web Animations API, never inline styles, so BYTE's own MutationObserver doesn't see its own animations. Every phase ends on a timer rather than on `animation.finished`.
 - Testing: offline Playwright specs against a fake youtube.com page served through `page.route`, plus a live suite. Running the live suite too often gets your network a Google CAPTCHA, which is why the offline harness exists.
 - Ask for one specific kind of feedback, e.g. "How do you deal with a DOM that changes without notice?"
@@ -98,7 +98,7 @@ It keeps your video playing in the corner while you search, hides Shorts, and sh
 
 It's free, open source and has no tracking. It runs in Chrome, Edge, Brave and Firefox.
 
-The hardest part was that YouTube changes its page without warning. Each feature checks that it still works, and if it doesn't, BYTE steps back on that page instead of breaking YouTube.
+The hardest part was that YouTube changes its page without warning. The grid, the Shorts hiding and the channel bar each check that they still work. If one doesn't, BYTE steps back on that page instead of breaking YouTube.
 
 Chrome: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
 Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
@@ -115,7 +115,7 @@ Use the **Promotional** flair, and write it in your own words: this sub bans AI-
 
 Notes for the post:
 - MIT licence, plain JS with no build step, so anyone can read what runs on their YouTube page in a few minutes.
-- No network requests, and `PRIVACY.md` says so. A unit test fails CI if shipped code gains a network call or a remote script.
+- No requests of its own, and `PRIVACY.md` says so. The one exception: the channel bar can make the browser load a channel picture from YouTube's own servers. A unit test fails CI if shipped code gains a network call like `fetch`, or a remote script.
 - How to contribute: YouTube renames things often, and a report from the "Report a problem" link carries only the feature, the check, the page kind, the version and the browser.
 - The design files and the launch film's source are in the repo too (`design/`, `video/`).
 - Ask what they'd like it to switch off next.
@@ -123,6 +123,6 @@ Notes for the post:
 ## Replies you'll likely need
 
 - *"Does it work on Arc / Vivaldi / Opera?"* Any Chromium browser can install it from the Chrome Web Store. I've tested Chrome and Brave myself. (Only claim browsers you've tried.)
-- *"Why not uBlock filters?"* Filters can hide the Shorts shelf. BYTE also keeps the video playing while you search, sets videos per row, and checks itself when YouTube changes.
+- *"Why not uBlock filters?"* Filters can hide the Shorts shelf. BYTE also keeps the video playing while you search, sets videos per row, and checks its grid, Shorts hiding and channel bar when YouTube changes.
 - *"What data do you collect?"* None. Link `PRIVACY.md`.
 - *"Firefox?"* Yes: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/ (approved 18 Dec).

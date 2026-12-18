@@ -108,8 +108,8 @@ Fill in `<N>` and `<X>` from your own popup on your Home feed, so the line is tr
   3. Stay online for the first **2 hours** and reply thoughtfully to every question, bug note, or quote-tweet. Early back-and-forth replies strongly boost distribution on X.
 - **Handling common replies:**
   - *"Does it work on Brave / Arc / Edge / Vivaldi?"* → Yes! Any Chromium browser installs straight from the Chrome Web Store link.
-  - *"Is it safe / what data do you collect?"* → Zero. Open-source MIT, plain JS with no build step, and an automated test fails CI if any network call is ever added. Link `PRIVACY.md`.
-  - *"YouTube changes its DOM all the time — won't this break?"* → Built self-healing health checks: if YouTube breaks a feature, BYTE steps back on that page instead of breaking YouTube, and gives a one-click privacy-safe report.
+  - *"Is it safe / what data do you collect?"* → None. Open-source MIT, plain JS with no build step. BYTE makes no requests of its own; the channel bar can make your browser load a channel picture from YouTube's own servers. An automated test fails CI if the code gains a network call like `fetch`. Link `PRIVACY.md`.
+  - *"YouTube changes its DOM all the time — won't this break?"* → The grid, Shorts hiding and the channel bar have health checks: if YouTube breaks one, BYTE steps back on that page instead of breaking YouTube, and gives a one-click privacy-safe report.
 
 ---
 
@@ -117,7 +117,7 @@ Fill in `<N>` and `<X>` from your own popup on your Home feed, so the line is tr
 
 - **Day 3–4 (Engineering / craft post):** Share one sharp behind-the-scenes detail—developers and makers share these heavily:
   - *Idea 1:* "How BYTE checks if YouTube broke its own DOM and gracefully pauses just that feature instead of wrecking your page" (include `design/screenshots/popup/broken-channel-bar.png`).
-  - *Idea 2:* "Zero frameworks, zero bundler, zero network requests—how a 100% plain-JS Chrome + Firefox MV3 extension tests itself."
+  - *Idea 2:* "Zero frameworks, zero bundler, no network calls of its own—how a 100% plain-JS Chrome + Firefox MV3 extension tests itself."
 - **Day 7–10 (Momentum quote-tweet):** Quote-tweet your Day 1 launch post with a real update (e.g., *"v1.0.1 is live based on feedback from the first [N] people who tried BYTE..."* or a genuine surprise you saw from early users).
 - **Compounding channels (spread across Days 2–5, not all at once):** Show HN, relevant subreddits (checking each sub's self-promotion rules first), Product Hunt, and AlternativeTo.
 

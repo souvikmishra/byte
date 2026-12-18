@@ -1,6 +1,6 @@
 # BYTE Launch Playbook: X (Twitter)
 
-A practical guide for launching BYTE 1.0.0 on X from your **real personal account** (`@0xkivous`), built around the 43.6 s launch film (`design/store/film/byte-launch-1080p.mp4`).
+A practical guide for launching BYTE 1.0.0 on X from your **real personal account** (`@0xkivous`), built around the launch film: the Cinetic re-make (KIV-29) if it's approved in time, otherwise the 43.6 s film (`design/store/film/byte-launch-1080p.mp4`).
 
 ---
 
@@ -19,96 +19,75 @@ A practical guide for launching BYTE 1.0.0 on X from your **real personal accoun
 
 ---
 
-## 2. Pre-flight gate (do NOT post until all 6 are true)
+## 2. Pre-flight gate (do NOT post until all of these are true)
 
-1. **Both stores are live and approved** (Chrome Web Store + Firefox Add-ons). Never tweet "coming soon."
-2. **Store smoke test passed:** Uninstall your unpacked dev build, install BYTE from the live Chrome Web Store and Firefox AMO URLs, and verify Shorts hide, Keep playing works, and the channel bar loads.
-3. **`README.md` has live install links** (no `coming soon`), and `https://buymeacoffee.com/0xkivous` resolves cleanly.
-4. **GitHub Social Preview uploaded** (`design/store/github/social-preview-1280x640.png`) so the GitHub link in Reply 1 unfurls cleanly.
-5. **YouTube video uploaded** and linked in Chrome Web Store (so people clicking from X see the film in slot 1 of the store page).
-6. **Mobile muted check:** Upload `design/store/film/byte-launch-1080p.mp4` (43.6 s, 6.67 MB, H.264/AAC) into an X draft and preview it **on your phone with sound muted**—roughly 75% of X views happen muted on mobile. Confirm the title cards and callouts read cleanly.
+Decided 18 Dec 2026 (KIV-15, KIV-31): **launch with Chrome only.** The Chrome Web Store link also covers Brave and Edge. Firefox is still in review, so it gets its own follow-up post when it goes live (KIV-14).
+
+1. **The Chrome listing is live**, and installing from it works: Shorts hidden, Keep playing works, the channel bar loads.
+2. **The film plays well muted on your phone.** Upload it to an X draft and preview it. Use the new Cinetic film if it's approved by 6 PM IST on Saturday; otherwise use `design/store/film/byte-launch-1080p.mp4`.
+3. **The share link unfurls.** Paste `https://souvikmishra.github.io/byte/` into the composer and wait for the preview card.
+4. **The Product Hunt launch is live** (from 1:31 PM IST on Saturday), so Reply 1 can link it.
+5. **You've checked the YouTube fact in Reply 2.** On your phone, check that YouTube's own Shorts limit (the 0-minute setting) exists as described. It's from 9to5Google and Engadget, April 2026. Then send the same request through YouTube's in-app **Send feedback**, so Reply 2 is true.
 
 ---
 
-## 3. Post architecture (why this gets reach)
+## 3. Post architecture
 
-- **Root post = native video + ZERO external links.** X's feed algorithm suppresses outbound links in root posts. Uploading `byte-launch-1080p.mp4` natively keeps people watching inside the feed.
-- **Reply 1 (posted within 10 seconds) = install links + privacy/OSS proof.** People who finish the video immediately tap the thread for the link.
-- **Reply 2 (optional, right after or 10 min later) = the "mirror" hook + screenshot.** Attach `design/store/chrome/shot-2.png` or `shot-3.png`. The channel-loop stat is the most quote-tweetable part of BYTE.
+- **The root post is a native video with no link and no tag.** People watch inside the feed. Whether X still penalises links is disputed, so the link goes in a reply either way.
+- **Reply 1 (within a minute):** the install link, the code, and the Product Hunt link.
+- **Reply 2: the only YouTube tag, written as credit plus feedback.** @TeamYouTube is a support queue that tells people to switch extensions off, and @YouTube only broadcasts. A tag in the root post that says "I fixed your site" reads as a complaint. A thank-you with a feature request is the version someone at YouTube might actually share.
+- **Reply 3 (optional, an hour later):** the channel-bar hook with a screenshot.
 
 ---
 
 ## 4. Ready-to-post copy
 
-Pick **one** root post variant below (Variant A is recommended because it mirrors the film's ending).
+Soft and honest: the problem, then the fix. No hype words, no dashes.
 
-### Root post — Variant A (Founder story, recommended)
-Attach: `design/store/film/byte-launch-1080p.mp4` (native upload, no link in this post)
-
-```text
-Every time I search something mid-video on YouTube, it kills what I was watching.
-And my Home feed is half Shorts and the same 4 channels on repeat.
-
-So I built BYTE.
-
-Free, open source, zero tracking — links below.
-```
-
-### Root post — Variant B (Pain-point first)
-Attach: `design/store/film/byte-launch-1080p.mp4`
+### Root post
+Attach the film (native upload). No link, no tag.
 
 ```text
-YouTube kills your video the moment you search for something.
-And "Show fewer Shorts" never actually sticks.
+YouTube stops your video the moment you search for something else. And Shorts slowly took over my Home page.
 
-I got tired of fighting YouTube, so I built BYTE — a tiny free extension for Chrome & Firefox.
+So I built BYTE. It keeps your video playing in the corner while you search, hides Shorts, and shows which channels keep filling your feed.
 
-Links in the reply ↓
+Free, open source, no tracking.
 ```
 
-### Root post — Variant C (Minimal — let the film carry it)
-Attach: `design/store/film/byte-launch-1080p.mp4`
+### Reply 1 (right after the root)
+```text
+Get it here (Chrome, Brave, Edge): https://souvikmishra.github.io/byte/
+Code: https://github.com/souvikmishra/byte
+
+It's on Product Hunt today too: <PH launch link>
+Firefox is in review.
+```
+
+### Reply 2 (the YouTube credit, a few minutes later)
+```text
+Credit where due: @YouTube's option to turn Shorts off on mobile was a good change. BYTE is my take on it for desktop, plus keeping a video playing while you search.
+
+I'd love to see both built in, and I've sent it through Send feedback too.
+```
+
+### Reply 3 (optional, about an hour later)
+Attach `design/store/chrome/shot-2.png` (or `shot-3.png`).
 
 ```text
-I got tired of fighting YouTube, so I built BYTE.
+The part I didn't expect to like most: a quiet bar at the top of Home that shows which channels fill your feed.
 
-• Keep playing in the corner when you search or browse
-• Hide Shorts (for real)
-• Fit more videos per row
-• See which channels fill your feed
-
-Free & open source. Links below ↓
+Mine was <N> channels taking up <X>% of it. Curious what yours looks like.
 ```
-
-### Reply 1 (post immediately after root — within 10 seconds)
-```text
-Get BYTE free:
-
-Chrome / Brave / Edge: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
-Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
-Source code (MIT): https://github.com/souvikmishra/byte
-
-No servers, no accounts, no analytics. Only asks for access to youtube.com — nothing leaves your browser.
-```
-
-### Reply 2 (the "feed mirror" curiosity hook)
-Attach: `design/store/chrome/shot-2.png` (or `design/store/chrome/shot-3.png`)
-
-```text
-My favorite part isn't even hiding Shorts.
-
-BYTE puts a quiet bar at the top of your feed showing how many channels actually make up your Home page.
-
-Turns out most feeds are a loop of 3–4 channels. Curious what yours looks like.
-```
+Fill in `<N>` and `<X>` from your own popup on your Home feed, so the line is true.
 
 ---
 
 ## 5. Launch day execution
 
-- **Best window:** Tuesday–Thursday, **9:00–11:00 AM ET / 6:30–8:30 PM IST** (overlaps active US morning and Europe/India evening feeds).
+- **When:** **Saturday 19 Dec, about 8 PM IST (9:30 AM ET)**, while the Product Hunt launch is live and US mornings are awake. Tuesday to Thursday mornings ET are stronger in general, but this date lines X up with Product Hunt.
 - **First 60 minutes matter most:**
-  1. Publish Root → immediately post Reply 1 → post Reply 2 → **Pin** Root to your profile.
+  1. Publish the root post, then Reply 1 straight away, then Reply 2 a few minutes later. **Pin** the root post to your profile.
   2. Share the X post link directly with 5–10 friends who already tried BYTE during soft launch (never ask for fake upvotes or copy-paste comments—genuine replies like *"installed on Brave, 4 channels were 62% of my feed"* drive real discovery).
   3. Stay online for the first **2 hours** and reply thoughtfully to every question, bug note, or quote-tweet. Early back-and-forth replies strongly boost distribution on X.
 - **Handling common replies:**

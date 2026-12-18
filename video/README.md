@@ -70,6 +70,39 @@ The toolbar icon in the browser bar is the shipped one (`Mark.markSVG`: 16 cells
 - BYTE's motion uses the durations and curve in `lib/core.js` `MOTION`, played at 1.3x length (`SLOW` in `script.ts`) so it reads on video.
 - The popup is shown at exactly 2x, so its 24px logo lands on a 48px grid. The end card logo is `logoSVG(96)`, on whole pixels.
 
+## Film v4 (Cinetic, 18.4 s at 60 fps)
+
+`src/v4/Film.tsx` (composition `ByteFilmV4`) is the launch film re-made with Cinetic Studio. It came from design review round 8: opening C and lo-fi music. The old `ByteFilm` stays as the fallback. Its one idea is that the video never stops: the sourdough tutorial keeps playing while BYTE changes the page around it. There is no laptop (`<Stage bare>`); the page fills the frame under a band that holds the one line of words.
+
+The music is "Lo-Fi Chillhop" by AtlasAudio (`loFiChillhop` in the manifest). It runs at 75 BPM, so a beat lasts 0.8 s. Film 0 sits on its first downbeat, and every cut lands on a beat.
+
+| Time | What |
+|---|---|
+| 0.0 | The camera starts tight on the Shorts shelf. "Shorts, gone." The shelf leaves as the camera pulls back. "More on every row." The grid goes from 4 to 5 a row. |
+| 4.8 | Tight on the search box over the tutorial. Enter, and the video flies into the corner. "Search, and it keeps playing." |
+| 8.0 | Home, with the video still in the corner. The channel bar arrives and unfolds, then the camera pushes in until its names can be read. "See which channels fill your feed." |
+| 12.0 | The BYTE logo, "Free and open source.", "For Chrome, Edge and Brave. Firefox coming soon." and the share link. The page sinks into ink and the corner video keeps playing. A pointer comes in and closes the mini player on a beat (15.2 s), then the card holds still for 2.5 s. |
+
+To render and master it:
+
+```bash
+# In a clean checkout, prepare what the render reads (npm run render does these itself; this direct render doesn't):
+npm run sounds              # downloads the Pixabay music and effects into public/pixabay/
+node scripts/prep-fx.mjs    # cuts the effects into public/pixabay/fx/
+npm run gen                 # builds src/gen/page.json, which src/Stage.tsx imports
+npx remotion render src/index.ts ByteFilmV4 out/v4/raw.mp4 --codec h264 --crf 16 --audio-bitrate 320k --color-space bt709
+# Two-pass loudnorm to -14.5 LUFS integrated (true peak -1.5 dB), then tag the colour as BT.709 without re-encoding:
+ffmpeg -i out/v4/raw.mp4 -af loudnorm=I=-14.5:TP=-1.5:LRA=11:print_format=json -f null -   # pass 1: read the measured_* values
+ffmpeg -i out/v4/raw.mp4 -c:v copy -af loudnorm=...measured values...,aresample=48000 -c:a aac -b:a 256k out/v4/film.mp4
+ffmpeg -i out/v4/film.mp4 -map 0 -c copy -shortest -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1 -movflags +faststart ../design/store/film/byte-launch-v4-1080p60.mp4
+```
+
+Checks on the 18 Dec master:
+- 1104 frames at 60 fps, 18.4 s (the end card was lengthened after the owner's review, for the pointer and the line about browsers).
+- BT.709 primaries, transfer and matrix.
+- −15.1 LUFS integrated, −1.5 dBFS true peak.
+- Cinetic's pace review (`tempo.py`). A first cut at 20.8 s had three still passages. Each section was shortened by whole beats rather than given filler. The still passages that remain are the reading windows and the end card.
+
 ## Design review round 7
 
 `src/r7/` holds the scenes (a watch page, the search, its results, the stopped player; the film uses them with its v3 data) and the `R7` composition: three caption treatments on the same moments. `node scripts/review7.cjs` renders its stills and clips into `out/r7/` and writes `design/reviews/2026-12-08-round-7-film-captions.html` with them embedded (`node scripts/review7.cjs page` rewrites the page only).

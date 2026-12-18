@@ -444,7 +444,10 @@ test('the share page has a full preview card and forwards to the store', () => {
   assert.equal(meta('og:image:height'), String(png.readUInt32BE(20)));
 
   // Script only: a preview bot could follow a meta refresh to the store page.
-  assert.ok(html.includes(`location.replace('${store}')`), 'forwards to the store');
-  assert.ok(html.includes(`<a href="${store}">`), 'has a link if the script does not run');
+  // Firefox goes to Firefox Add-ons (the README's link), every other browser to the Chrome Web Store.
+  const amo = read('README.md').match(/https:\/\/addons\.mozilla\.org\/firefox\/addon\/[a-z0-9-]+\//)[0];
+  assert.ok(html.includes(`location.replace(/Firefox\\//.test(navigator.userAgent) ? '${amo}' : '${store}')`), 'forwards to the right store');
+  assert.ok(html.includes(`<a href="${store}">`), 'has a Chrome link if the script does not run');
+  assert.ok(html.includes(`<a href="${amo}">`), 'has a Firefox link if the script does not run');
   assert.doesNotMatch(html, /http-equiv/i);
 });

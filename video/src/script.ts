@@ -33,6 +33,12 @@ export const L = {
   // The whole page from YouTube's header down (the browser bar is above the frame), placed so the
   // mini player's corner box sits as far from the frame's bottom edge as from its right (100px).
   page: { s: 1.4, x: -42, y: -ly(0) * 1.4 },
+  // Film v4 (bare Stage, no laptop): the whole page fitted to the frame's height (709px of page → 1080),
+  // centred; the 43px either side is YouTube's own background, so it reads as full-bleed.
+  full: { s: 1080 / 709, x: (1920 - 1204 * (1080 / 709)) / 2 - 135 * (1080 / 709), y: -ly(0) * (1080 / 709) },
+  // Film v4: the page under a 170px band for the line (one place to read, never over the product):
+  // 709px of page fills the 910px below the band, centred left to right.
+  under: { s: 910 / 709, x: (1920 - 1204 * (910 / 709)) / 2 - 135 * (910 / 709), y: 170 - ly(0) * (910 / 709) },
 };
 // Page rects (page px) the film points at, measured from the copy's CSS.
 export type PageRect = { x: number; y: number; w: number; h: number };

@@ -5,3 +5,5 @@ src/gen/
 *.log
 .DS_Store
 public/pixabay/
+.venv/
+public/cc/

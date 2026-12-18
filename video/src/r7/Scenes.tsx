@@ -143,7 +143,7 @@ export const Results: React.FC<{ query?: string; mini?: number; t?: number; shor
 
 // The video leaves the player for YouTube's mini player: the picture moves and shrinks from the
 // player's rect to the mini player's (0..0.8 of fly), then the mini player's title row fades in.
-const MiniFly: React.FC<{ data: SceneData; fly: number; at: number }> = ({ data, fly, at }) => {
+export const MiniFly: React.FC<{ data: SceneData; fly: number; at: number }> = ({ data, fly, at }) => {
   const v = data.playing;
   const p = Easing.bezier(0.2, 0.8, 0.2, 1)(Math.min(1, fly / 0.8));
   const a = RECT.player, b = RECT.miniVid;

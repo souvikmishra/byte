@@ -156,6 +156,20 @@ async function capture(page, hostSel, w, h, file) {
         await capture(page, '[data-gal="3"] [data-main]', 1280, 800, `chrome/${theme === 'light' ? 'light/' : ''}shot-${n}.png`);
       }
     }
+    // Product Hunt gallery: shots 1–4 (dark) re-placed for PH's 1270×760. The canvas loses 10px
+    // of width and 40px of height. The caption column re-centres by itself, the logo stays in its
+    // corner, and the laptop, the floating popup and the before–after label move 10px left and 20px
+    // up, by whole pixels, so the shot keeps its margins and stays centred vertically.
+    for (let n = 1; n <= 4; n++) {
+      await open(page, `${ROUND5}?theme=dark&accent=${ACCENT}&logo=1&shot=${n}`);
+      await page.evaluate(() => {
+        const cv = document.querySelector('[data-gal="3"] [data-main] > .cv');
+        cv.style.width = '1270px';
+        cv.style.height = '760px';
+        for (const el of cv.children) if (!el.matches('.lg1, .cap-col')) el.style.translate = '-10px -20px';
+      });
+      await capture(page, '[data-gal="3"] [data-main]', 1270, 760, `producthunt/gallery-${n}-1270x760.png`);
+    }
     // Small promo tile: tile T1 (always ink).
     await open(page, `${ROUND6}?theme=dark&accent=${ACCENT}`);
     await capture(page, '[data-host="T1-1"]', 440, 280, 'chrome/tile-440x280.png');

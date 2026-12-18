@@ -26,7 +26,7 @@ Decided 18 Dec 2026 (KIV-15, KIV-31): **launch with Chrome only.** The Chrome We
 1. **The Chrome listing is live**, and installing from it works: Shorts hidden, Keep playing works, the channel bar loads.
 2. **The film plays well muted on your phone.** Upload it to an X draft and preview it. Use `design/store/film/byte-launch-v4-1080p60.mp4` (approved 18 Dec; 60 fps, 18.4 s). Its end card says "For Chrome, Edge and Brave. Firefox coming soon.", which matches Reply 1.
 3. **The share link unfurls.** Paste `https://souvikmishra.github.io/byte/` into the composer and wait for the preview card.
-4. **The Product Hunt launch is live** (from 1:31 PM IST on Saturday), so Reply 1 can link it.
+4. **X goes first** (moved 18 Dec: posting Friday 18 Dec, the evening before Product Hunt). Reply 1 has no Product Hunt link, and the Product Hunt reply goes under the root post on Saturday, once that launch is live (from 1:31 PM IST).
 5. **You've checked the YouTube fact in Reply 2.** On your phone, check that YouTube's own Shorts limit (the 0-minute setting) exists as described. It's from 9to5Google and Engadget, April 2026. Then send the same request through YouTube's in-app **Send feedback**, so Reply 2 is true.
 
 ---
@@ -34,7 +34,8 @@ Decided 18 Dec 2026 (KIV-15, KIV-31): **launch with Chrome only.** The Chrome We
 ## 3. Post architecture
 
 - **The root post is a native video with no link and no tag.** People watch inside the feed. Whether X still penalises links is disputed, so the link goes in a reply either way.
-- **Reply 1 (within a minute):** the install link, the code, and the Product Hunt link.
+- **Reply 1 (within a minute):** the install link and the code.
+- **Saturday reply:** the Product Hunt link, once that launch is live.
 - **Reply 2: the only YouTube tag, written as credit plus feedback.** @TeamYouTube is a support queue that tells people to switch extensions off, and @YouTube only broadcasts. A tag in the root post that says "I fixed your site" reads as a complaint. A thank-you with a feature request is the version someone at YouTube might actually share.
 - **Reply 3 (optional, an hour later):** the channel-bar hook with a screenshot.
 
@@ -60,7 +61,6 @@ Free, open source, no tracking.
 Get it here (Chrome, Brave, Edge): https://souvikmishra.github.io/byte/
 Code: https://github.com/souvikmishra/byte
 
-It's on Product Hunt today too: <PH launch link>
 Firefox is in review.
 ```
 
@@ -69,6 +69,15 @@ Firefox is in review.
 Credit where due: @YouTube's option to turn Shorts off on mobile was a good change. BYTE is my take on it for desktop, plus keeping a video playing while you search.
 
 I'd love to see both built in, and I've sent it through Send feedback too.
+```
+
+### Product Hunt reply (Saturday, after 1:31 PM IST)
+Reply under the root post, so everyone who saw the film sees it.
+
+```text
+BYTE is on Product Hunt today: <PH launch link>
+
+If you've tried it, I'd love to hear what worked and what didn't, there or here.
 ```
 
 ### Reply 3 (optional, about an hour later)
@@ -85,7 +94,7 @@ Fill in `<N>` and `<X>` from your own popup on your Home feed, so the line is tr
 
 ## 5. Launch day execution
 
-- **When:** **Saturday 19 Dec, about 8 PM IST (9:30 AM ET)**, while the Product Hunt launch is live and US mornings are awake. Tuesday to Thursday mornings ET are stronger in general, but this date lines X up with Product Hunt.
+- **When:** **Friday 18 Dec, about 8 PM IST (9:30 AM ET)**, when US mornings are awake (moved from Saturday on 18 Dec). Product Hunt follows on Saturday at 1:31 PM IST and gets its own reply under the root post.
 - **First 60 minutes matter most:**
   1. Publish the root post, then Reply 1 straight away, then Reply 2 a few minutes later. **Pin** the root post to your profile.
   2. Share the X post link directly with 5–10 friends who already tried BYTE during soft launch (never ask for fake upvotes or copy-paste comments—genuine replies like *"installed on Brave, 4 channels were 62% of my feed"* drive real discovery).

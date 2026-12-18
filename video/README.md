@@ -86,6 +86,10 @@ The music is "Lo-Fi Chillhop" by AtlasAudio (`loFiChillhop` in the manifest). It
 To render and master it:
 
 ```bash
+# In a clean checkout, prepare what the render reads (npm run render does these itself; this direct render doesn't):
+npm run sounds              # downloads the Pixabay music and effects into public/pixabay/
+node scripts/prep-fx.mjs    # cuts the effects into public/pixabay/fx/
+npm run gen                 # builds src/gen/page.json, which src/Stage.tsx imports
 npx remotion render src/index.ts ByteFilmV4 out/v4/raw.mp4 --codec h264 --crf 16 --audio-bitrate 320k --color-space bt709
 # Two-pass loudnorm to -14.5 LUFS integrated (true peak -1.5 dB), then tag the colour as BT.709 without re-encoding:
 ffmpeg -i out/v4/raw.mp4 -af loudnorm=I=-14.5:TP=-1.5:LRA=11:print_format=json -f null -   # pass 1: read the measured_* values

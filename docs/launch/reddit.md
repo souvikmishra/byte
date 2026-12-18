@@ -33,6 +33,7 @@ If someone in a "No" community asks for a way to hide Shorts, answering them wit
 ## Links
 
 - Chrome Web Store: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+- Firefox Add-ons: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
 - Code: https://github.com/souvikmishra/byte
 - The film: `design/store/film/byte-launch-v4-1080p60.mp4`. Upload it as a native Reddit video where a post can carry one.
 
@@ -54,9 +55,10 @@ What it does:
 
 It's free and open source (MIT), with no tracking: the extension makes no network requests, and a test in CI fails if one is ever added. YouTube changes its page often, so each feature checks itself, and if a check fails BYTE steps back on that page instead of breaking YouTube.
 
-Works in Chrome, Edge and Brave. Firefox is in review.
+Works in Chrome, Edge, Brave and Firefox.
 
 Chrome Web Store: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+Firefox Add-ons: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
 Code: https://github.com/souvikmishra/byte
 
 I'd love to hear what breaks for you, or what you'd want it to switch off next.
@@ -88,11 +90,12 @@ I got tired of two things on YouTube: a search stops whatever I'm watching, and 
 
 It keeps your video playing in the corner while you search, hides Shorts, and shows a small bar with which channels fill your Home feed. Mine was mostly four channels, which I hadn't noticed.
 
-It's free, open source and has no tracking. It runs in Chrome, Edge and Brave; Firefox is in review.
+It's free, open source and has no tracking. It runs in Chrome, Edge, Brave and Firefox.
 
 The hardest part was that YouTube changes its page without warning. Each feature checks that it still works, and if it doesn't, BYTE steps back on that page instead of breaking YouTube.
 
-Store: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+Chrome: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
+Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
 Code: https://github.com/souvikmishra/byte
 
 Feedback welcome, especially what's confusing in the popup.
@@ -116,4 +119,4 @@ Notes for the post:
 - *"Does it work on Arc / Vivaldi / Opera?"* Any Chromium browser can install it from the Chrome Web Store. I've tested Chrome and Brave myself. (Only claim browsers you've tried.)
 - *"Why not uBlock filters?"* Filters can hide the Shorts shelf. BYTE also keeps the video playing while you search, sets videos per row, and checks itself when YouTube changes.
 - *"What data do you collect?"* None. Link `PRIVACY.md`.
-- *"Firefox?"* It's in review on Firefox Add-ons. I'll post when it's live.
+- *"Firefox?"* Yes: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/ (approved 18 Dec).

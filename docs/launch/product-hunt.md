@@ -2,7 +2,7 @@
 
 The launch goes live **Saturday 19 Dec 2026 at 12:01 AM PT (1:31 PM IST)** and runs for 24 hours. Linear: KIV-30.
 
-**Booked 18 Dec** through the Product Hunt MCP (launch 1369736, edit at https://www.producthunt.com/posts/byte-ea2bd0e3-9fc1-41ed-b903-38ccad0e43c4/edit), with everything below, plus the film on YouTube (https://www.youtube.com/watch?v=P0-Bcq4zOsk) as its video. Product Hunt also added a GitHub topic. The first comment is saved, and Product Hunt pins it when the launch goes live.
+**Booked 18 Dec** through the Product Hunt MCP (launch 1369736, edit at https://www.producthunt.com/posts/byte-ea2bd0e3-9fc1-41ed-b903-38ccad0e43c4/edit), with everything below, plus the film on YouTube (https://www.youtube.com/watch?v=P0-Bcq4zOsk) as its video. Product Hunt also added a GitHub topic. The first comment is saved, and Product Hunt pins it when the launch goes live. After Firefox Add-ons approved BYTE (18 Dec), the Firefox link was added and the comment's last line changed to "It works on Chrome, Brave, Edge and Firefox."
 
 Tone: the problem first, then the fix. Plain words, no hype, no "best" or "#1" (PH rejects those in taglines anyway).
 
@@ -54,7 +54,7 @@ So I built a small extension that:
 
 What it doesn't do: no account, no servers, no analytics. Everything stays in your browser, and the code is on GitHub (MIT) if you want to check.
 
-It works on Chrome, Brave and Edge today. Firefox is in review.
+It works on Chrome, Brave, Edge and Firefox.
 
 One question I'd love your honest answer to: what's the one thing on YouTube you wish you could switch off?
 ```

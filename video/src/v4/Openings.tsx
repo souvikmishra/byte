@@ -105,11 +105,14 @@ const OpenA: React.FC = () => {
 };
 // The mini player over Stage's Home, in canvas space: the page rect at L.under.
 // With `cam` (the segment's script), it follows that camera, so it stays fixed to the page's window.
-export const HomeMini: React.FC<{ from: number; cam?: Script }> = ({ from, cam }) => {
+// With `closeAt`, it is closed then (its ✕ clicked): it fades out over 11 frames.
+export const HomeMini: React.FC<{ from: number; cam?: Script; closeAt?: number }> = ({ from, cam, closeAt }) => {
   const now = useNow();
   const l = cam ? camera(cam, now) : L.under;
+  const shut = closeAt === undefined ? 1 : interpolate(now, [closeAt, closeAt + 11 / V4_FPS], [1, 0], { ...clamp, easing: EASE });
+  if (shut <= 0) return null;
   return (
-    <div style={{ position: 'absolute', left: l.x + 135 * l.s, top: l.y + (30 + 44) * l.s, width: 1204, height: 709, scale: String(l.s), transformOrigin: '0 0' }}>
+    <div style={{ position: 'absolute', left: l.x + 135 * l.s, top: l.y + (30 + 44) * l.s, width: 1204, height: 709, scale: String(l.s), transformOrigin: '0 0', opacity: shut }}>
       <div className="yt r7" style={{ position: 'relative', width: 1204, height: 709, background: 'transparent' }}>
         <MiniFly data={V3} fly={1} at={from + now} />
       </div>

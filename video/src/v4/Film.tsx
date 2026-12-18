@@ -1,5 +1,5 @@
 // Film v4, the launch film (Cinetic Studio, round 8 picks: opening C, lo-fi music).
-// 1920 × 1080 at 60 fps, 16 s, readable on mute. The one idea: the video never stops. The
+// 1920 × 1080 at 60 fps, 18.4 s, readable on mute. The one idea: the video never stops. The
 // sourdough tutorial is the one object the film carries; BYTE changes the page around it.
 //
 // Cut on the music: "Lo-Fi Chillhop" (AtlasAudio, Pixabay) runs at 75 BPM, a beat every 0.8 s, and
@@ -13,7 +13,10 @@
 //        corner and keeps playing. "Search, and it keeps playing."
 //   8.0  Home with the video still in the corner; the channel bar arrives and unfolds.
 //        "See which channels fill your feed."
-//  12.0  End: the BYTE logo, "Free and open source.", the share link; the corner video still playing.
+//  12.0  End: the BYTE logo, "Free and open source.", where it runs (Chrome, Edge and Brave; Firefox
+//        coming soon) and the share link, the corner video still playing. A pointer comes in and
+//        closes the mini player on a beat (15.2 s): the viewer, not YouTube, stops the video. Then a
+//        clean 2.5 s hold.
 import React from 'react';
 import { AbsoluteFill, Audio, Easing, Sequence, interpolate, staticFile, useVideoConfig } from 'remotion';
 import { Stage } from '../Stage';
@@ -27,7 +30,7 @@ const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 const Q = V3.query!;
 const BEAT = 0.8;
-const SEG = { open: 6 * BEAT, search: 4 * BEAT, bar: 5 * BEAT, end: 5 * BEAT };
+const SEG = { open: 6 * BEAT, search: 4 * BEAT, bar: 5 * BEAT, end: 8 * BEAT };
 const AT = { search: SEG.open, bar: SEG.open + SEG.search, end: SEG.open + SEG.search + SEG.bar };
 export const V4_SECONDS = AT.end + SEG.end;
 export const V4_FRAMES = Math.round(V4_SECONDS * V4_FPS);
@@ -102,6 +105,35 @@ const BarSeg: React.FC = () => {
 
 // ── 4 · End ──
 const SANS = '-apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Roboto, sans-serif';
+// The end: words first, then the pointer. The mini player's ✕ sits at canvas (1684, 722) under L.under
+// (page px 1166, 430: RECT.mini's top-right corner, 22px in). The click lands on beat 19 (film 15.2 s).
+const END = { logo: 0.15, free: 0.55, where: 1.35, link: 1.75, enter: 1.85, hover: 2.85, click: 3.2, away: 3.75, gone: 4.05 };
+const CLOSE_X = { x: 1684, y: 722 };
+const EndCursor: React.FC = () => {
+  const now = useNow();
+  if (now < END.enter || now > END.gone) return null;
+  const ts = [END.enter, END.hover, END.click, END.away];
+  const xs = [1990, CLOSE_X.x - 2, CLOSE_X.x, CLOSE_X.x + 70];
+  const ys = [1110, CLOSE_X.y - 3, CLOSE_X.y, CLOSE_X.y + 150];
+  const io = Easing.inOut(Easing.cubic);
+  const x = interpolate(now, ts, xs, { ...clamp, easing: io });
+  const y = interpolate(now, ts, ys, { ...clamp, easing: io });
+  const press = interpolate(now, [END.click - 0.07, END.click, END.click + 0.1], [1, 0.86, 1], clamp);
+  const fade = interpolate(now, [END.enter, END.enter + 0.1, END.gone - 0.2, END.gone], [0, 1, 1, 0], clamp);
+  // The ✕'s hover circle, as on YouTube, while the pointer rests on it.
+  const hover = interpolate(now, [END.hover - 0.12, END.hover, END.click, END.click + 0.1], [0, 1, 1, 0], clamp);
+  return (
+    <>
+      <div style={{ position: 'absolute', left: CLOSE_X.x - 26, top: CLOSE_X.y - 26, width: 52, height: 52, borderRadius: 26, background: 'rgba(255,255,255,.16)', opacity: hover }} />
+      <svg width={40} height={59} viewBox="0 0 17 25" style={{
+        position: 'absolute', left: 0, top: 0, translate: `${(x - 3).toFixed(2)}px ${(y - 3).toFixed(2)}px`, scale: String(press), transformOrigin: '3px 3px',
+        opacity: fade, filter: 'drop-shadow(0 3px 6px rgba(0,0,0,.45))',
+      }}>
+        <path d="M1.5 1.5v19.2l4.6-4.4 3.1 7.2 3.3-1.4-3.1-7.1h6.4z" fill="#fff" stroke="#111" strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    </>
+  );
+};
 const EndSeg: React.FC = () => {
   const now = useNow();
   const up = (t0: number, dist = 14) => {
@@ -116,12 +148,15 @@ const EndSeg: React.FC = () => {
       <style>{SCENE_CSS}</style>
       <Stage bare script={s} />
       <AbsoluteFill style={{ background: INK, opacity: dim }} />
-      <HomeMini from={clockAt(AT.end)} />
+      <HomeMini from={clockAt(AT.end)} closeAt={END.click} />
       <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', paddingBottom: 170 }}>
-        <Logo h={96} style={{ marginBottom: 48, ...up(0.15) }} />
-        <p style={{ margin: 0, fontFamily: SANS, fontWeight: 560, fontSize: 64, lineHeight: 1.15, letterSpacing: '-0.02em', color: '#F4F4F5', ...up(0.55) }}>Free and open source.</p>
-        <p style={{ margin: '28px 0 0', fontFamily: SANS, fontWeight: 450, fontSize: 34, lineHeight: 1.2, color: '#9F9FA8', ...up(1.15) }}>souvikmishra.github.io/byte</p>
+        <Logo h={96} style={{ marginBottom: 48, ...up(END.logo) }} />
+        <p style={{ margin: 0, fontFamily: SANS, fontWeight: 560, fontSize: 64, lineHeight: 1.15, letterSpacing: '-0.02em', color: '#F4F4F5', ...up(END.free) }}>Free and open source.</p>
+        <p style={{ margin: '26px 0 0', fontFamily: SANS, fontWeight: 480, fontSize: 36, lineHeight: 1.25, color: '#D4D4D8', ...up(END.where) }}>
+          For Chrome, Edge and Brave. <span style={{ color: '#9F9FA8' }}>Firefox coming soon.</span></p>
+        <p style={{ margin: '18px 0 0', fontFamily: SANS, fontWeight: 450, fontSize: 30, lineHeight: 1.2, color: '#9F9FA8', ...up(END.link) }}>souvikmishra.github.io/byte</p>
       </AbsoluteFill>
+      <EndCursor />
     </AbsoluteFill>
   );
 };
@@ -136,6 +171,7 @@ const CUES: [number, keyof typeof SFX][] = [
   [AT.search + S.nav + 0.3 - AIR_PEAK, 'land'],      // the video lands in the corner
   [AT.bar + BAR.show, 'pop'],                        // the channel bar arrives
   [AT.bar + BAR.open - AIR_PEAK + 0.2, 'hush'],      // and unfolds
+  [AT.end + END.click - 0.01, 'click'],             // the pointer closes the mini player
 ];
 
 export const ByteFilmV4: React.FC<{ music?: boolean }> = ({ music = true }) => {

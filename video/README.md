@@ -70,7 +70,7 @@ The toolbar icon in the browser bar is the shipped one (`Mark.markSVG`: 16 cells
 - BYTE's motion uses the durations and curve in `lib/core.js` `MOTION`, played at 1.3x length (`SLOW` in `script.ts`) so it reads on video.
 - The popup is shown at exactly 2x, so its 24px logo lands on a 48px grid. The end card logo is `logoSVG(96)`, on whole pixels.
 
-## Film v4 (Cinetic, 16 s at 60 fps)
+## Film v4 (Cinetic, 18.4 s at 60 fps)
 
 `src/v4/Film.tsx` (composition `ByteFilmV4`) is the launch film re-made with Cinetic Studio. It came from design review round 8: opening C and lo-fi music. The old `ByteFilm` stays as the fallback. Its one idea is that the video never stops: the sourdough tutorial keeps playing while BYTE changes the page around it. There is no laptop (`<Stage bare>`); the page fills the frame under a band that holds the one line of words.
 
@@ -81,7 +81,7 @@ The music is "Lo-Fi Chillhop" by AtlasAudio (`loFiChillhop` in the manifest). It
 | 0.0 | The camera starts tight on the Shorts shelf. "Shorts, gone." The shelf leaves as the camera pulls back. "More on every row." The grid goes from 4 to 5 a row. |
 | 4.8 | Tight on the search box over the tutorial. Enter, and the video flies into the corner. "Search, and it keeps playing." |
 | 8.0 | Home, with the video still in the corner. The channel bar arrives and unfolds, then the camera pushes in until its names can be read. "See which channels fill your feed." |
-| 12.0 | The BYTE logo, "Free and open source." and the share link. The page sinks into ink; the corner video keeps playing. |
+| 12.0 | The BYTE logo, "Free and open source.", "For Chrome, Edge and Brave. Firefox coming soon." and the share link. The page sinks into ink and the corner video keeps playing. A pointer comes in and closes the mini player on a beat (15.2 s), then the card holds still for 2.5 s. |
 
 To render and master it:
 
@@ -94,7 +94,7 @@ ffmpeg -i out/v4/film.mp4 -map 0 -c copy -shortest -bsf:v h264_metadata=colour_p
 ```
 
 Checks on the 18 Dec master:
-- 960 frames at 60 fps, 16.0 s.
+- 1104 frames at 60 fps, 18.4 s (the end card was lengthened after the owner's review, for the pointer and the line about browsers).
 - BT.709 primaries, transfer and matrix.
 - −15.1 LUFS integrated, −1.5 dBFS true peak.
 - Cinetic's pace review (`tempo.py`). A first cut at 20.8 s had three still passages. Each section was shortened by whole beats rather than given filler. The still passages that remain are the reading windows and the end card.

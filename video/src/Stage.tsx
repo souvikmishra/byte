@@ -543,7 +543,14 @@ ${P.wireframeCSS}
 
 // `panel`: a Stage shown small inside another scene (the beat 7 comparison): no sounds, and the dim
 // without its blur (a backdrop blur inside a scaled box samples the wrong part of the page).
-export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; children?: React.ReactNode; panel?: boolean }> = ({ script, screen, children, panel }) => {
+// `bare` (film v4): no laptop. The lid, base, hinge and shadow are hidden, the browser bar keeps its place but isn't drawn, and the
+// ground is YouTube's own dark background, so the page fills the frame (a camera at L.full).
+const BARE_CSS = `.lap-shadow, .lap-base, .lap-hinge, .lap-cam { display: none !important; }
+.lap-lid { background: none !important; box-shadow: none !important; border-radius: 0 !important; }
+.lap-screen { border-radius: 0 !important; }
+.win-bar { visibility: hidden; }
+.lap-screen, .lap-screen .win { background: #0f0f0f !important; }`;
+export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; children?: React.ReactNode; panel?: boolean; bare?: boolean }> = ({ script, screen, children, panel, bare }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const now = frame / fps;
@@ -551,8 +558,8 @@ export const Stage: React.FC<{ script: Script; screen?: React.ReactNode; childre
   const popupOpen = script.popup.some(([a, b]) => now >= a && now < b + 0.2);
   return (
     <ScriptCtx.Provider value={script}>
-      <AbsoluteFill data-yt="dark" className="art" style={{ background: 'linear-gradient(160deg, #222226, #121214)', fontFamily: 'var(--sys)', WebkitFontSmoothing: 'antialiased' }}>
-        <style>{BASE_CSS}</style>
+      <AbsoluteFill data-yt="dark" className="art" style={{ background: bare ? '#0f0f0f' : 'linear-gradient(160deg, #222226, #121214)', fontFamily: 'var(--sys)', WebkitFontSmoothing: 'antialiased' }}>
+        <style>{bare ? BASE_CSS + BARE_CSS : BASE_CSS}</style>
         <div className="lap" style={{ left: 0, top: 0, translate: `${lap.x}px ${lap.y}px`, scale: String(lap.s) }}>
           <Laptop popupOpen={popupOpen} screen={screen} />
         </div>

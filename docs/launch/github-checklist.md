@@ -9,7 +9,7 @@ Everything in the codebase (`.github/workflows/ci.yml`, issue/PR templates, `FUN
 - [x] **Verify tip/support link:** `https://buymeacoffee.com/0xkivous` is live and wired in `README.md` and `.github/FUNDING.yml`.
 - [ ] **Merge `launch-film` to `main`** via PR (confirm the new `CI` GitHub Action passes green on the PR). Merge or squash—never rebase-merge.
 - [ ] **Clean up merged branches** (local & remote): delete `launch-film`, `release-prep`, `rebrand-byte`, and `test-harness-and-miniplayer` once confirmed merged so the branch list stays clean.
-- [ ] **Upload GitHub Social Preview:**
+- [x] **Upload GitHub Social Preview:**
   - Repo **Settings → General → Social preview → Edit → Upload an image**
   - Upload `design/store/github/social-preview-1280x640.png` (1280×640, RGB).
 - [ ] **Configure the "About" sidebar** (gear icon on the repo homepage):

@@ -29,7 +29,7 @@ Tone: the problem first, then the fix. Plain words, no hype, no "best" or "#1" (
 
 YouTube's brand rules forbid "YouTube" in a product's name but allow "for YouTube" in a description, so the name stays `BYTE` and the tagline uses "for YouTube".
 
-### Description (500 characters max; this is 432)
+### Description (500 characters max; this is 455)
 
 ```text
 Two things kept bugging me on YouTube. Searching from a video stops the video. And Shorts slowly took over my Home page. BYTE fixes both. Your video keeps playing in the corner while you search, Shorts are gone for real, and you pick how many videos fit in a row. A quiet bar shows which channels fill your feed, so you can tell when it turns into a loop. Free and open source for Chrome and Firefox. No accounts, no tracking, nothing leaves your browser.

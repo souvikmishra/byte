@@ -76,8 +76,6 @@ Posted X can't be edited, so the news goes in the thread, under Reply 2.
 Update: BYTE is on Firefox now too.
 
 https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
-
-The link above (souvikmishra.github.io/byte) now sends Firefox users to the right store as well.
 ```
 
 ### Product Hunt reply (Saturday, after 1:31 PM IST)

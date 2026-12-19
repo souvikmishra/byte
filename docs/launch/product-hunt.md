@@ -68,5 +68,25 @@ One question I'd love your honest answer to: what's the one thing on YouTube you
 
 ## After
 
-- Add the PH launch link to the README badges if it got any traction.
+- No README badge: the launch got no traction (see Result).
 - Note what people asked for in Linear.
+
+## Result (19 Dec)
+
+Read through the Product Hunt MCP on Sun 20 Dec:
+
+- **3 points.** 44th for the day, 916th for the week.
+- **No comments from anyone else.** The only comment is the pinned first comment.
+- We expected tens of points, and it came in below that.
+
+What probably held it back. This is a reading, not measured:
+
+- The account had no following on Product Hunt, and there was no "coming soon" page before the launch.
+- Nobody was lined up to try BYTE and comment in the first hours, which is when a launch gets seen.
+- Saturday has fewer visitors than a weekday, but also less competition. Whether that helped or hurt is a guess.
+
+Next time:
+
+- Spend a few weeks being active on Product Hunt first: comment on other launches and follow makers.
+- Put up a "coming soon" page.
+- Line up friends who will try BYTE on the day and leave honest comments. Never ask for votes.

@@ -1,0 +1,57 @@
+<!-- The end of a Home feed (signed in) as YouTube renders it, 20 Dec 2026,
+     trimmed: the rich grid and its load-more element (ytd-continuation-item-
+     renderer) with YouTube's skeleton list (ytd-ghost-grid-renderer, six
+     cards: YouTube's own row length times its rows). The <style> holds the
+     live page's rules that place grid cards and skeletons, copied from its
+     stylesheets; the fake cards stand in for video lockups (a 16:9 picture
+     and three lines of text). The spec puts its cards at the CARDS marker
+     comment in #contents. Used by
+     test/e2e/skeletons-offline.spec.js. -->
+<ytd-browse class="style-scope ytd-page-manager" page-subtype="home" role="main">
+  <style>
+    ytd-browse[page-subtype="home"] ytd-rich-grid-renderer {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      --ytd-rich-grid-item-margin: 16px; --ytd-rich-grid-row-margin: 36px; --ytd-rich-grid-gutter-margin: 16px;
+      --ytd-rich-grid-item-max-width: 700px;
+      --ytd-rich-grid-content-max-width: calc(var(--ytd-rich-grid-items-per-row)*(var(--ytd-rich-grid-item-max-width) + var(--ytd-rich-grid-item-margin)) - var(--ytd-rich-grid-item-margin));
+    }
+    ytd-browse[page-subtype="home"] #contents.ytd-rich-grid-renderer {
+      width: calc(100% - var(--ytd-rich-grid-gutter-margin)*2);
+      max-width: calc(var(--ytd-rich-grid-content-max-width) + var(--ytd-rich-grid-item-margin));
+      padding-top: 24px; margin-left: var(--ytd-rich-grid-gutter-margin); margin-right: var(--ytd-rich-grid-gutter-margin);
+      display: flex; flex-wrap: wrap; justify-content: flex-start;
+    }
+    ytd-browse[page-subtype="home"] #contents > ytd-rich-item-renderer.ytd-rich-grid-renderer {
+      display: block; position: relative; box-sizing: content-box; padding: 0; flex: initial;
+      margin-left: calc(var(--ytd-rich-grid-item-margin)/2); margin-right: calc(var(--ytd-rich-grid-item-margin)/2);
+      margin-bottom: var(--ytd-rich-grid-row-margin);
+      width: calc(100%/var(--ytd-rich-grid-items-per-row) - var(--ytd-rich-grid-item-margin));
+    }
+    ytd-browse[page-subtype="home"] ytd-continuation-item-renderer { min-width: 1px; flex: 1 1 1e-09px; display: flex; flex-direction: column; align-items: center; }
+    ytd-browse[page-subtype="home"] ytd-continuation-item-renderer.ytd-rich-grid-renderer { flex: 1 1 auto; }
+    #ghost-cards.ytd-continuation-item-renderer, #ghost-comment-section.ytd-continuation-item-renderer { width: 100%; }
+    tp-yt-paper-spinner.ytd-continuation-item-renderer { display: block; width: 28px; height: 28px; margin: 16px 0; }
+    #button.ytd-continuation-item-renderer { width: 100%; }
+    .ytdGhostGridRendererHost { display: flex; justify-content: center; --ytd-ghost-grid-items-per-row: 3; --ytd-ghost-grid-min-width: 280px; }
+    .ytdGhostGridRendererGhostGrid { display: flex; flex-wrap: wrap; width: 100%; max-width: calc(var(--ytd-rich-grid-content-max-width) + var(--ytd-rich-grid-item-margin)); }
+    .ytdGhostGridRendererGhostCard { margin-left: calc(var(--ytd-rich-grid-item-margin)/2); margin-right: calc(var(--ytd-rich-grid-item-margin)/2); margin-bottom: 40px; max-width: var(--ytd-rich-grid-item-max-width); width: calc(100%/var(--ytd-rich-grid-items-per-row) - var(--ytd-rich-grid-item-margin)); }
+    .ytdGhostGridRendererSkeletonBgColor { background-color: rgba(0, 0, 0, .1); }
+    .ytdGhostGridRendererRichThumbnail { height: 0; padding-top: 56.25%; width: 100%; border-radius: 12px; }
+    .ytdGhostGridRendererDetails { display: flex; }
+    .ytdGhostGridRendererChannelAvatar { border-radius: 50%; margin-top: 12px; margin-right: 12px; height: 36px; width: 36px; }
+    .ytdGhostGridRendererDetailsTextShell { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; }
+    .ytdGhostGridRendererTextShell { border-radius: 2px; margin-top: 12px; padding-bottom: 4px; height: 12px; }
+    .ytdGhostGridRendererRichVideoTitle { width: 90%; }
+    .ytdGhostGridRendererVideoMeta { width: 60%; }
+    /* Fake video lockups. */
+    .fx-thumb { aspect-ratio: 16 / 9; border-radius: 12px; background: #ccc; }
+    .fx-text { height: 78px; }
+  </style>
+  <ytd-two-column-browse-results-renderer class="style-scope ytd-browse">
+    <div id="primary" class="style-scope ytd-two-column-browse-results-renderer">
+      <ytd-rich-grid-renderer class="style-scope ytd-two-column-browse-results-renderer">
+        <div id="contents" class="style-scope ytd-rich-grid-renderer"><!--CARDS--><ytd-continuation-item-renderer class="style-scope ytd-rich-grid-renderer" engagement-panel=""><div id="ghost-cards" class="style-scope ytd-continuation-item-renderer"><ytd-ghost-grid-renderer class="ytdGhostGridRendererHost style-scope ytd-continuation-item-renderer"><div class="ytdGhostGridRendererGhostGrid"><div class="ytdGhostGridRendererGhostCard"><div class="ytdGhostGridRendererRichThumbnail ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetails"><div class="ytdGhostGridRendererChannelAvatar ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetailsTextShell"><div class="ytdGhostGridRendererRichVideoTitle ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererVideoMeta ytdGhostGridRendererRichVideoMeta ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div></div></div></div><div class="ytdGhostGridRendererGhostCard"><div class="ytdGhostGridRendererRichThumbnail ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetails"><div class="ytdGhostGridRendererChannelAvatar ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetailsTextShell"><div class="ytdGhostGridRendererRichVideoTitle ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererVideoMeta ytdGhostGridRendererRichVideoMeta ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div></div></div></div><div class="ytdGhostGridRendererGhostCard"><div class="ytdGhostGridRendererRichThumbnail ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetails"><div class="ytdGhostGridRendererChannelAvatar ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetailsTextShell"><div class="ytdGhostGridRendererRichVideoTitle ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererVideoMeta ytdGhostGridRendererRichVideoMeta ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div></div></div></div><div class="ytdGhostGridRendererGhostCard"><div class="ytdGhostGridRendererRichThumbnail ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetails"><div class="ytdGhostGridRendererChannelAvatar ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetailsTextShell"><div class="ytdGhostGridRendererRichVideoTitle ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererVideoMeta ytdGhostGridRendererRichVideoMeta ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div></div></div></div><div class="ytdGhostGridRendererGhostCard"><div class="ytdGhostGridRendererRichThumbnail ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetails"><div class="ytdGhostGridRendererChannelAvatar ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetailsTextShell"><div class="ytdGhostGridRendererRichVideoTitle ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererVideoMeta ytdGhostGridRendererRichVideoMeta ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div></div></div></div><div class="ytdGhostGridRendererGhostCard"><div class="ytdGhostGridRendererRichThumbnail ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetails"><div class="ytdGhostGridRendererChannelAvatar ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererDetailsTextShell"><div class="ytdGhostGridRendererRichVideoTitle ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div><div class="ytdGhostGridRendererVideoMeta ytdGhostGridRendererRichVideoMeta ytdGhostGridRendererTextShell ytdGhostGridRendererSkeletonBgColor"></div></div></div></div></div></ytd-ghost-grid-renderer></div><div id="ghost-comment-section" class="style-scope ytd-continuation-item-renderer"></div><tp-yt-paper-spinner id="spinner" class="style-scope ytd-continuation-item-renderer"></tp-yt-paper-spinner><div id="button" class="style-scope ytd-continuation-item-renderer" hidden=""></div></ytd-continuation-item-renderer></div>
+      </ytd-rich-grid-renderer>
+    </div>
+  </ytd-two-column-browse-results-renderer>
+</ytd-browse>

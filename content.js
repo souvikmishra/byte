@@ -15,8 +15,7 @@
   const INSIGHT_BAR_ID  = 'byte-insight';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const DURATION_ATTR   = 'data-byte-dur';
-  const GHOST_CLONE     = 'byte-ghost-clone';
-  const GHOST_HIDDEN    = Core.GHOST_HIDDEN;
+  const GHOST_STYLE_ID  = 'byte-ghost-style';
   const STORAGE         = Core.STORAGE;
 
   // ── State ─────────────────────────────────────────────
@@ -110,24 +109,112 @@
     if (el.textContent !== css) el.textContent = css;
   }
 
-  // YouTube stamps skeleton rows at its own row size; keep its row count but use ours.
+  // ── Load-more skeletons (KIV-11) ──────────────────────
+  // The skeletons finish the grid's last row, then add one full row: BYTE's
+  // own block of copies of YouTube's skeleton card, inside the load-more
+  // element, which is pulled up by the last row's height (Core.ghostPlan,
+  // Core.buildGhostCSS). Nothing is added to #contents or to YouTube's own
+  // skeleton list. Anything unexpected leaves YouTube's skeletons as they are.
+
+  let ghostWatch   = null; // ResizeObserver on a card of the last row
+  let ghostWatched = null;
+  const ghostResync = debounce(() => syncGhostCards(), 120);
+
   function syncGhostCards() {
     const columns = state.gridColumns;
-    document.querySelectorAll('ytd-rich-grid-renderer ytd-ghost-grid-renderer:not([is-shorts]) .ghost-grid').forEach(grid => {
-      const cards  = grid.querySelectorAll(`.ghost-card:not(.${GHOST_CLONE})`);
-      const clones = grid.querySelectorAll(`.${GHOST_CLONE}`);
-      const perRow = Number(grid.closest('ytd-ghost-grid-renderer').getAttribute('items-per-row')) || cards.length || 1;
-      // Grid off: no target, so every skeleton card is back and clones go.
-      const target = columns === null ? cards.length : Math.ceil(cards.length / perRow) * columns;
-      const extra  = Math.max(0, target - cards.length);
-      cards.forEach((card, i) => card.classList.toggle(GHOST_HIDDEN, i >= target));
-      for (let i = clones.length; i < extra; i++) {
-        const clone = cards[0].cloneNode(true);
-        clone.classList.add(GHOST_CLONE);
-        grid.appendChild(clone);
+    const pulls = [];
+    let watch = null;
+    for (const cont of document.querySelectorAll(Core.GHOST_SELECTORS.continuation)) {
+      let plan = null;
+      try { plan = columns === null ? null : ghostLayout(cont, columns); } catch (_) { plan = null; }
+      if (!plan) { clearGhosts(cont); continue; }
+      renderGhosts(cont, plan);
+      if (plan.pull) { pulls.push(plan.pull); watch = watch || plan.lastCard; }
+    }
+    applyGhostStyle(columns === null ? null : Core.buildGhostCSS(pulls));
+    watchGhostRow(watch);
+  }
+
+  // What the skeletons need: the last row's card count and height, and
+  // YouTube's own skeleton list to copy from. Layout boxes (offset*), so a
+  // running FLIP transform is not measured.
+  function ghostLayout(cont, columns) {
+    const S = Core.GHOST_SELECTORS;
+    if (!cont.offsetHeight) return null; // on a page that isn't showing
+    const holder = cont.querySelector(`:scope > ${S.holder}`);
+    const host = holder && !holder.hidden && holder.querySelector(`:scope > ${S.host}`);
+    if (!host || host.matches(S.shortsHost)) return null;
+    const grid = host.firstElementChild;
+    const template = grid && grid.firstElementChild;
+    if (!template) return null;
+
+    let last = cont.previousElementSibling;
+    while (last && !last.offsetHeight) last = last.previousElementSibling;
+    let partial = 0, line = 0;
+    if (last && last.matches(S.card)) {
+      const top = last.offsetTop;
+      for (let el = last; el; el = el.previousElementSibling) {
+        if (!el.offsetHeight) continue;
+        if (!el.matches(S.card) || el.offsetTop !== top) break;
+        const cs = getComputedStyle(el);
+        line = Math.max(line, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom));
+        partial++;
       }
-      for (let i = extra; i < clones.length; i++) clones[i].remove();
-    });
+    }
+    const plan = Core.ghostPlan({ partial, columns });
+    if (!plan) return null;
+    return { ...plan, pull: plan.spacers ? Math.round(line) : 0, lastCard: last, holder, host, grid, template };
+  }
+
+  function renderGhosts(cont, plan) {
+    const key = `${plan.spacers}/${plan.ghosts}`;
+    let block = plan.holder.querySelector(`:scope > .${Core.GHOST_BLOCK}`);
+    if (!block || block.getAttribute('data-plan') !== key) {
+      // YouTube's own classes on plain copies: the same look, theme and shimmer.
+      const next = document.createElement('div');
+      next.className = `${plan.host.className} ${Core.GHOST_BLOCK}`;
+      next.setAttribute('data-plan', key);
+      next.setAttribute('aria-hidden', 'true');
+      const grid = plan.grid.cloneNode(false);
+      for (let i = 0; i < plan.spacers + plan.ghosts; i++) {
+        const card = plan.template.cloneNode(true);
+        card.classList.add(Core.GHOST_CARD);
+        if (i < plan.spacers) card.classList.add(Core.GHOST_SPACER);
+        grid.appendChild(card);
+      }
+      next.appendChild(grid);
+      if (block) block.replaceWith(next); else plan.holder.appendChild(next);
+    }
+    const pull = String(plan.pull);
+    if (cont.getAttribute(Core.GHOST_ATTR) !== pull) cont.setAttribute(Core.GHOST_ATTR, pull);
+  }
+
+  function clearGhosts(cont) {
+    const block = cont.querySelector(`.${Core.GHOST_BLOCK}`);
+    if (block) block.remove();
+    if (cont.hasAttribute(Core.GHOST_ATTR)) cont.removeAttribute(Core.GHOST_ATTR);
+  }
+
+  function applyGhostStyle(css) {
+    let el = document.getElementById(GHOST_STYLE_ID);
+    if (css === null) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('style');
+      el.id = GHOST_STYLE_ID;
+      (document.head || document.documentElement).appendChild(el);
+    }
+    if (el.textContent !== css) el.textContent = css;
+  }
+
+  // The last row's height changes without a DOM change: a resize, the
+  // sidebar, a card that renders late (content-visibility). Measure again.
+  function watchGhostRow(el) {
+    if (el === ghostWatched) return;
+    ghostWatched = el;
+    if (ghostWatch) ghostWatch.disconnect();
+    if (!el || typeof ResizeObserver !== 'function') return;
+    if (!ghostWatch) ghostWatch = new ResizeObserver(() => ghostResync());
+    ghostWatch.observe(el);
   }
 
   // ── Thumbnail hide + duration injection ───────────────

@@ -92,6 +92,7 @@ h1 { font-size: 26px; letter-spacing: -.015em; line-height: 1.25; margin: 40px 0
 .answer p { margin: 0; }
 kbd { font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--wash); }
 @media (max-width: 1100px) { .vers { grid-template-columns: repeat(2, 320px); } }
+@media (prefers-reduced-motion: reduce) { body, .vtag, .lean { transition: none; } }
 </style>
 </head>
 <body>
@@ -245,6 +246,9 @@ document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click',
   if (act === 'play') { state.play = v === 'on'; if (state.play) loop(); else stopLoop(); }
   b.parentElement.querySelectorAll('[data-act]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
   for (const w of ready.values()) applyTo(w);
+  // A hold timed at the old speed would end too late or too soon for the release, which the popups now
+  // time at the new one: let go now (after the popups have the new speed) and rest at the new speed.
+  if (act === 'speed' && held) release();
 }));
 
 function press(type) {
@@ -262,18 +266,24 @@ function say(text, held) {
 }
 
 let timers = [];
+let held = false;   // the loop is holding the button
+const at = (ms, fn) => timers.push(setTimeout(fn, ms / state.speed));
 function stopLoop() {
   timers.forEach(clearTimeout); timers = [];
-  press('pointerup');
+  press('pointerup'); held = false;
   say('Loop off: press and hold the button in any popup', false);
+}
+function release() {
+  timers.forEach(clearTimeout); timers = [];
+  press('pointerup'); held = false;
+  say('Released: “With BYTE”, then the mirror', false);
+  at(REST_MS, loop);
 }
 function loop() {
   timers.forEach(clearTimeout); timers = [];
-  const at = (ms, fn) => timers.push(setTimeout(fn, ms / state.speed));
-  press('pointerdown');
+  press('pointerdown'); held = true;
   say('Holding “Hold to compare”', true);
-  at(HOLD_MS, () => { press('pointerup'); say('Released: “With BYTE”, then the mirror', false); });
-  at(HOLD_MS + REST_MS, loop);
+  at(HOLD_MS, release);
 }
 // Start once every frame has drawn its mirror.
 const start = setInterval(() => {

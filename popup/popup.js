@@ -127,6 +127,7 @@
     }
     gridCount.textContent = String(settings.gridColumns);
     gridDec.disabled = settings.gridColumns <= Core.GRID_MIN;
+    gridInc.disabled = settings.gridColumns >= Core.GRID_MAX;
 
     const paused = settings.paused;
     document.body.classList.toggle('paused', paused);
@@ -184,7 +185,9 @@
   gridDec.addEventListener('click', () => {
     if (settings.gridColumns > Core.GRID_MIN) save({ [S.GRID]: settings.gridColumns - 1 });
   });
-  gridInc.addEventListener('click', () => save({ [S.GRID]: settings.gridColumns + 1 }));
+  gridInc.addEventListener('click', () => {
+    if (settings.gridColumns < Core.GRID_MAX) save({ [S.GRID]: settings.gridColumns + 1 });
+  });
   pauseBtn.addEventListener('click', () => save({ [S.PAUSED]: !settings.paused }));
   themeSelect.addEventListener('change', () => save({ [S.THEME]: themeSelect.value }));
   for (const dot of dots) dot.addEventListener('click', () => save({ [S.ACCENT]: dot.dataset.accent }));

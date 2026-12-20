@@ -86,6 +86,12 @@ test('readSettings: grid columns must be an integer >= GRID_MIN', () => {
   assert.equal(Core.readSettings({ [Core.STORAGE.GRID]: 7 }).gridColumns, 7);
 });
 
+test('readSettings: grid columns stop at GRID_MAX (15, the owner\'s limit)', () => {
+  assert.equal(Core.GRID_MAX, 15);
+  assert.equal(Core.readSettings({ [Core.STORAGE.GRID]: 15 }).gridColumns, 15);
+  for (const v of [16, 40, 1e9]) assert.equal(Core.readSettings({ [Core.STORAGE.GRID]: v }).gridColumns, Core.GRID_MAX, String(v));
+});
+
 test('storage keys are unique and namespaced', () => {
   const keys = Object.values(Core.STORAGE);
   assert.equal(new Set(keys).size, keys.length);

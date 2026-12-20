@@ -252,6 +252,24 @@ test('the videos-per-row row (a stepper) gets the line too; paused BYTE shows no
   await expect(suggest(page)).toHaveText('Suggest a feature');
 });
 
+test('videos per row: + stops at 15, and − turns it back on', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP }, { byte_grid_columns: 14 });
+  await expect(page.locator('#grid-inc')).toBeEnabled();
+  await page.locator('#grid-inc').click();
+  await expect(page.locator('#grid-count')).toHaveText('15');
+  await expect(page.locator('#grid-inc')).toBeDisabled();
+  await expect(page.locator('#grid-dec')).toBeEnabled();
+  await page.locator('#grid-dec').click();
+  await expect(page.locator('#grid-count')).toHaveText('14');
+  await expect(page.locator('#grid-inc')).toBeEnabled();
+});
+
+test('videos per row: a stored value above 15 shows as 15, with + off', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP }, { byte_grid_columns: 22 });
+  await expect(page.locator('#grid-count')).toHaveText('15');
+  await expect(page.locator('#grid-inc')).toBeDisabled();
+});
+
 test('a health change the tab reports while the popup is open shows at once (that tab only)', async ({ page }) => {
   await open(page, { page: 'subscriptions', channelCounts: LOOP, health: [] });
   await expect(headline(page)).toHaveText('4 channels');

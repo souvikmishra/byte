@@ -2,7 +2,12 @@
 
 All notable changes to BYTE are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-20
+
+A fix release.
+
+### Fixed
+- **Loading skeletons:** At any number of videos per row, the loading cards now finish the last row next to your videos, then add one full row, instead of starting a new row and leaving a gap that looked like a skipped row. YouTube had also renamed its skeleton markup, which had stopped BYTE's earlier adjustment from working.
 
 ### Changed
 - **Hold to compare:** No more green banner sliding over the picture. A small "Without BYTE" / "With BYTE" label now sits beside the button, which stays shown pressed while you hold, so nothing covers either label. What BYTE changes on the page is still announced to screen readers.

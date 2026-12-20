@@ -96,6 +96,16 @@ test('hidden Shorts at the end of the grid take no slot', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('control: the same Shorts with hiding off show and take grid slots', async ({ page }) => {
+  const errors = await home(page, { extra: shortsCard(1) + shortsCard(2), stored: { byte_hide_shorts: false } });
+  // 9 videos: 4 on the last row, 1 skeleton beside them, then 5.
+  await expect.poll(() => ghostCount(page)).toBe(6);
+  const l = await layout(page);
+  expect(l.items).toHaveLength(9);
+  expectFinishesRow(l, 5);
+  expect(errors).toEqual([]);
+});
+
 test('the videos on the last row stay clickable under the pulled-up load-more element', async ({ page }) => {
   const errors = await home(page);
   await expect.poll(() => ghostCount(page)).toBe(8);

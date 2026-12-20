@@ -202,6 +202,7 @@
   const sharePctEl = $('mirror-share-pct');
   const captionEl = $('wf-caption');
   const summaryEl = $('summary');
+  const compareLabel = $('compare-label');
   const compareBtn = $('compare');
   const whereEl = $('where');
   const suggestEl = $('suggest');
@@ -339,6 +340,11 @@
     if (id) showPreview(); else showMirror();
   }
 
+  function setCompareLabel(kind, text) {
+    compareLabel.dataset.kind = kind;
+    compareLabel.lastChild.textContent = text;
+  }
+
   function startCompare() {
     if (holding || compareBtn.disabled) return;
     holding = true;
@@ -350,7 +356,8 @@
     summaryEl.textContent = parts.length
       ? 'BYTE changes this page: ' + parts.join(' · ')
       : "BYTE isn't changing anything on this page.";
-    captionEl.textContent = 'YouTube without BYTE';
+    captionEl.textContent = '';
+    setCompareLabel('off', 'Without BYTE');
     wireframe.render(Core.effectiveState(settings, { comparing: true }));
     winEl.classList.add('show-pic', 'holding');
   }
@@ -369,7 +376,7 @@
       return;
     }
     // Show BYTE's version coming back, then return to the mirror.
-    captionEl.textContent = 'With BYTE';
+    setCompareLabel('on', 'With BYTE');
     wireframe.render(Core.effectiveState(settings));
     winEl.classList.add('returning'); // keep the button while "With BYTE" shows
     backTimer = setTimeout(showMirror, BACK_TO_MIRROR_MS);

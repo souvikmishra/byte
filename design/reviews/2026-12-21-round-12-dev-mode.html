@@ -109,7 +109,8 @@ body[data-theme="light"] .yt ytd-statement-banner-renderer #action-button { back
 body[data-theme="light"] .dev { --paper: #ffffff; --paper-a: rgba(255,255,255,.9); --ink: #18181b; --ink2: #52525b; --ink3: #a1a1aa;
   --line: rgba(0,0,0,.06); --line2: rgba(0,0,0,.1); --wash: rgba(0,0,0,.04); --wash2: rgba(0,0,0,.07); --field: rgba(0,0,0,.03);
   --hi: inset 0 1px 0 rgba(255,255,255,.7); --shadow: 0 1px 2px rgba(0,0,0,.06), 0 10px 28px -10px rgba(0,0,0,.22); }
-.dev button { font: inherit; color: inherit; }
+/* No specificity, so each button's own class sets its colour (Copy prompt's dark text on the accent) */
+:where(.dev) button { font: inherit; color: inherit; }
 .dev :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dev kbd { display: inline-block; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--line2); border-radius: 5px; background: var(--wash);
   color: var(--ink2); font: 500 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
@@ -128,7 +129,7 @@ body[data-theme="light"] .dev { --paper: #ffffff; --paper-a: rgba(255,255,255,.9
 .q.icon { width: 32px; padding: 0; justify-content: center; }
 .q.sm { width: 28px; height: 28px; border-radius: 7px; }
 .q[data-held="true"] { background: var(--ink); color: var(--paper); }
-.primary { height: 32px; padding: 0 13px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.primary { height: 32px; padding: 0 13px; border: 0; border-radius: 8px; background: var(--accent-text-fill, var(--accent)); color: var(--on-accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .primary:hover:not(:disabled) { filter: brightness(1.05); }
 .primary:disabled { opacity: .35; cursor: default; }
 .link { height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--ink2); cursor: pointer; font-size: 12.5px; font-weight: 500; }
@@ -1513,13 +1514,30 @@ document.getElementById('prompt-copy').addEventListener('click', e => copyPrompt
 function pressed(group, v) { group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 const swTheme = document.getElementById('sw-theme');
 swTheme.addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; state.theme = v; document.body.dataset.theme = v; pressed(swTheme, v); });
+// A fill that carries text must reach 4.5:1 with its text colour. The palette's own accent
+// is kept wherever it passes; otherwise it is darkened (or lightened, for dark text) just enough.
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function lumOf([r, g, b]) { return [r, g, b].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); }
+function ratioOf(a, b) { const [x, y] = [lumOf(a), lumOf(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); }
+function textFill(accent, on) {
+  const fg = hexRGB(on), toward = lumOf(fg) > .5 ? 0 : 255;
+  let c = hexRGB(accent);
+  for (let i = 0; i < 40 && ratioOf(c, fg) < 4.5; i++) c = c.map(v => Math.round(v + (toward - v) * .04));
+  return `rgb(${c.join(', ')})`;
+}
+function applyAccent(a) {
+  const r = document.documentElement.style;
+  r.setProperty('--accent', a.accent);
+  r.setProperty('--on-accent', a.on);
+  r.setProperty('--accent-text-fill', textFill(a.accent, a.on));
+}
+applyAccent(state.accent);
 const swAccent = document.getElementById('sw-accent');
 swAccent.innerHTML = ACCENTS.map(a => `<button data-v="${a.id}" style="background:${a.accent}" aria-label="${a.name}" aria-pressed="${a === state.accent}"></button>`).join('');
 swAccent.addEventListener('click', e => {
   const a = ACCENTS.find(x => x.id === e.target.dataset.v); if (!a) return;
   state.accent = a; pressed(swAccent, a.id);
-  document.documentElement.style.setProperty('--accent', a.accent);
-  document.documentElement.style.setProperty('--on-accent', a.on);
+  applyAccent(a);
   Object.values(frames).forEach(render);
 });
 const swMotion = document.getElementById('sw-motion');

@@ -73,6 +73,19 @@ test('the share button sends the share link', async ({ browser }) => {
   await page.context().close();
 });
 
+test('a share that works clears the error from one that failed', async ({ browser }) => {
+  const page = await open(browser, android, { init: () => {
+    let tries = 0;
+    navigator.share = async () => { if (!tries++) throw new Error('no share sheet'); };
+  } });
+  const share = page.getByRole('button', { name: 'Send to my laptop' });
+  await share.click();
+  await expect(page.getByRole('status')).toContainText('Copy the link instead');
+  await share.click();
+  await expect(page.getByRole('status')).toBeEmpty();
+  await page.context().close();
+});
+
 test('with no share sheet, only Copy shows, and it copies', async ({ browser }) => {
   const page = await open(browser, android, { init: () => {
     Object.defineProperty(navigator, 'share', { value: undefined });

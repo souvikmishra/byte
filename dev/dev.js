@@ -1,5 +1,5 @@
 // BYTE dev mode, the page side. Never ships (see dev/README.md).
-// ⌥⇧D on YouTube turns it on: point at things and click to hide them, see what
+// Option-click YouTube's logo turns it on: point at things and click to hide them, see what
 // you hid, copy a prompt that builds it for real. The pure logic is in
 // dev-core.js; the look is review round 12, map N1.
 //
@@ -280,13 +280,13 @@
       h('button', { class: 'q icon', 'data-act': 'peek', 'aria-label': 'Hold to see them all', 'data-tip': 'Hold to see them all', disabled: !n }, icon('eye')),
       h('span', { class: 'sep' }),
       h('button', { class: 'primary', 'data-act': 'copy', disabled: !all, 'data-tip': all > n ? `All ${all} picks, from every page` : null }, 'Copy prompt'),
-      h('button', { class: 'q icon', 'data-act': 'exit', 'aria-label': 'Leave dev mode', 'data-tip': 'Leave dev mode', 'data-key': '⌥⇧D' }, icon('x')));
+      h('button', { class: 'q icon', 'data-act': 'exit', 'aria-label': 'Leave dev mode', 'data-tip': 'Leave dev mode' }, icon('x')));
   }
   function menuEl() {
     return h('div', { class: 'surface menu', role: 'menu', 'aria-label': 'Dev tools' },
       Dev.DEV_TOOLS.map(t => h('button', { class: 'mi', role: 'menuitemradio', 'aria-checked': String(t.id === S.tool), 'data-act': 'tool', 'data-v': t.id },
         icon(t.icon), h('span', { class: 'grow' }, t.label), h('kbd', {}, t.key), t.id === S.tool ? icon('check', 'tick') : h('span', { class: 'tick' }))),
-      h('div', { class: 'mf' }, h('kbd', {}, '⌥⇧D'), 'or ⌥-click the logo to leave'));
+      h('div', { class: 'mf' }, h('kbd', {}, '⌥'), 'click the logo to leave'));
   }
   function optsEl(p) {
     const seg = (v, text) => h('button', { 'data-act': 'scope', 'data-v': v, 'aria-pressed': String(p.scope === v) }, text);
@@ -608,26 +608,17 @@
     if (tool) { chooseTool(tool.id); return true; }
     return false;
   }
-  // The D key, also when a remapper or input method leaves out its code.
-  const isD = e => e.code === 'KeyD' || (!e.code && (e.keyCode === 68 || /^[dÎ]$/i.test(e.key)));
   window.addEventListener('keydown', e => {
     const mine = !!host && e.target === host;
     const el = mine ? root.activeElement : e.target;
-    if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && isD(e)) {
-      if (el && el.closest && el.closest(FIELD)) { if (mine) e.stopImmediatePropagation(); return; }
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (!e.repeat) setDev(!S.on);
-      return;
-    }
     if (!S.on || e.isComposing) { if (mine) e.stopImmediatePropagation(); return; }
     if (onKey(e, el)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // Typing a note must not press YouTube's one-key shortcuts.
     if (mine) e.stopImmediatePropagation();
   }, true);
 
-  // Option-click on YouTube's logo does the same, for when another app or
-  // extension takes the shortcut. Registered first, so picking can't eat it.
+  // Option-click on YouTube's logo turns dev mode on and off. Registered
+  // before picking's listeners, so picking can't eat it.
   window.addEventListener('click', e => {
     if (!e.altKey || e.button !== 0 || !(e.target instanceof Element) || !e.target.closest('ytd-topbar-logo-renderer')) return;
     e.preventDefault(); // the browser would download the link

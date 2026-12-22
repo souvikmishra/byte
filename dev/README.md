@@ -2,7 +2,7 @@
 
 For whoever works on BYTE. It never ships: `manifest.json` loads it from the unpacked folder, and `scripts/build-zips.cjs` drops it from every store build (a unit test checks).
 
-**⌥⇧D** (Alt+Shift+D) on YouTube turns it on and off. So does **Option-click (Alt-click) on YouTube's logo**, for when another app takes the shortcut. YouTube's logo is bitten while it's on.
+**Option-click (Alt-click) YouTube's logo** to turn it on and off. YouTube's logo is bitten while it's on.
 
 - **Point and click** to hide something. ↑ / ↓ picks the thing around it or inside it.
 - **"N hidden"** opens the list: options (⋯), show again (↺), click a name to go there.

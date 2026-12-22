@@ -45,7 +45,7 @@ The owner tidies YouTube by pointing at things. Dev mode lets them hide anything
 ## What it does
 
 **On and off**
-- ⌥⇧D (Alt+Shift+D) turns it on or off. It's ignored while typing in a field.
+- Option-click (Alt-click) on YouTube's logo turns it on or off. (22 Dec: replaces ⌥⇧D, which didn't work in the owner's Brave; the owner asked to keep only this.)
 - The on/off state is kept in `localStorage['byte-dev']`.
 
 **The bitten logo**
@@ -63,7 +63,7 @@ The owner tidies YouTube by pointing at things. Dev mode lets them hide anything
 **Tool menu (M1)**
 - Built from `DEV_TOOLS` in `dev/dev-core.js`: `{ id, label, key, start, stop }`. A new tool is one entry plus its own module.
 - ↑/↓ and Enter move and choose; Esc closes.
-- Footer: "⌥⇧D leaves dev mode".
+- Footer: "⌥ click the logo to leave".
 
 **Hide elements: picking**
 - Pointing at something outlines it, with a plain label: "Video card · The quiet genius of city buses · 15 like it".
@@ -132,13 +132,13 @@ The owner tidies YouTube by pointing at things. Dev mode lets them hide anything
   - `markGrid` output is unchanged for 16, 24 and 32 cells;
   - the bite's cleared cells equal the mark's.
 - **`test/e2e/dev-offline.spec.js`:**
-  - ⌥⇧D bites the logo and shows the bar;
+  - Option-click bites the logo and shows the bar;
   - a pick hides the element and lists it;
   - pointing shows the preview;
   - a mark goes to the pick;
   - undo restores it;
   - the prompt holds the selector;
-  - ⌥⇧D again heals the logo and removes everything.
+  - Option-click again heals the logo and removes everything.
 - **Build:** `npm run build`, then `unzip -l` shows no `dev/`.
 
 ## My calls (the owner can overrule)

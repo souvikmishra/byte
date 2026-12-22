@@ -25,7 +25,7 @@ function buildHome() {
 const card = (page, i) => page.locator(`ytd-rich-item-renderer:has(a[href="/watch?v=video${String(i).padStart(6, '0')}"])`);
 const news = page => page.locator('ytd-rich-section-renderer');
 const act = (page, name) => page.locator(`#byte-dev-host [data-act="${name}"]`);
-const toggle = page => page.keyboard.press('Alt+Shift+KeyD');
+const toggle = page => page.locator('ytd-topbar-logo-renderer #logo').click({ modifiers: ['Alt'] });
 
 async function devHome(page, stored) {
   const errors = await open(page, HOME, stored, { dev: true });
@@ -39,7 +39,7 @@ async function devHome(page, stored) {
 const pickNews = async page => { await news(page).locator('h2').click(); await expect(news(page)).toBeHidden(); };
 const pickCard = async (page, i) => { await card(page, i).locator('h3').click(); await expect(card(page, i)).toBeHidden(); };
 
-test('⌥⇧D bites the logo and shows the bar; again heals it and leaves nothing behind', async ({ page }) => {
+test('⌥-click on the logo bites it and shows the bar; again heals it and leaves nothing behind', async ({ page }) => {
   const errors = await devHome(page);
   const clip = () => page.evaluate(() => getComputedStyle(document.querySelector('ytd-topbar-logo-renderer svg > g')).clipPath);
   await expect.poll(clip).toMatch(/^path\(/);
@@ -57,22 +57,13 @@ test('⌥⇧D bites the logo and shows the bar; again heals it and leaves nothin
   expect(errors).toEqual([]);
 });
 
-test('the shortcut is ignored while typing', async ({ page }) => {
-  await open(page, HOME, {}, { dev: true });
-  await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<input id="q">'); document.getElementById('q').focus(); });
-  await toggle(page);
-  await expect(page.locator('#byte-dev-host')).toHaveCount(0);
-  await page.evaluate(() => document.getElementById('q').blur());
-  await toggle(page);
-  await expect(page.locator('#byte-dev-host')).toHaveCount(1);
-});
-
 test('⌥-click on the logo turns it on and off, even while picking; a plain click stays YouTube’s', async ({ page }) => {
   const errors = await open(page, HOME, {}, { dev: true });
   await page.evaluate(buildHome);
   await page.evaluate(() => { window.__clicks = 0; document.addEventListener('click', e => { window.__clicks++; e.preventDefault(); }); });
   const logo = page.locator('ytd-topbar-logo-renderer #logo');
   await logo.click();
+  await page.keyboard.press('Alt+Shift+KeyD'); // the old shortcut is gone
   await expect(page.locator('#byte-dev-host')).toHaveCount(0);
   expect(await page.evaluate(() => window.__clicks)).toBe(1);
   await logo.click({ modifiers: ['Alt'] });
@@ -81,12 +72,6 @@ test('⌥-click on the logo turns it on and off, even while picking; a plain cli
   await expect(page.locator('#byte-dev-host')).toHaveCount(0);
   expect(await page.evaluate(() => window.__clicks)).toBe(1);
   expect(errors).toEqual([]);
-});
-
-test('the shortcut works when the key arrives without its code', async ({ page }) => {
-  await open(page, HOME, {}, { dev: true });
-  await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Î', altKey: true, shiftKey: true, bubbles: true })));
-  await expect(page.locator('#byte-dev-host')).toHaveCount(1);
 });
 
 test('pointing names a thing in words; ↑ takes its parent; a click hides and lists it; undo brings it back', async ({ page }) => {

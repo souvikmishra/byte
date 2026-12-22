@@ -52,7 +52,7 @@ The owner tidies YouTube by pointing at things. Dev mode lets them hide anything
 - While dev mode is on, YouTube's play button is bitten, using `Mark.biteGrid` on the logo's 24-cell grid.
 - The bite is a square tile as tall as the button, set at its right end. Crumbs are drawn in the button's red.
 - Chomp: 110 ms. It heals when dev mode turns off. Reduced motion: no chomp.
-- Done in CSS: a mask and a pseudo-element in `<style id="byte-dev-bite">`, never changing YouTube's SVG.
+- Done in CSS: a `clip-path` on the button's `<g>` in `<style id="byte-dev-bite">`, never changing YouTube's SVG. The crumbs are cells left unclipped. (Built this way after checking the live logo, 22 Dec; first planned as a mask and a pseudo-element.)
 
 **The bar** (centred at the bottom, translucent)
 - Left to right: BYTE's mark, the tool button ("Hide elements ⌃"), a "Picking" toggle with a small accent dot, "N hidden" (opens the list), an eye you hold to peek, Copy prompt, and ✕.

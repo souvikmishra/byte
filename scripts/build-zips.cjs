@@ -17,6 +17,8 @@ const SHIP_ENTRIES = ['background.js', 'content.js', 'LICENSE', 'lib', 'popup', 
 
 function targetManifest(manifest, target) {
   const out = JSON.parse(JSON.stringify(manifest));
+  // Dev mode (dev/) is for the unpacked folder only: never in a store build.
+  for (const cs of out.content_scripts || []) cs.js = cs.js.filter(f => !f.startsWith('dev/'));
   if (target === 'chrome') {
     if (out.background) delete out.background.scripts;
     delete out.browser_specific_settings;

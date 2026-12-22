@@ -10,6 +10,7 @@ module.exports = {
     'CLAUDE.md',
     'docs',
     'design',
+    'dev',
     'icons.yaml',
     'scripts',
     'site',

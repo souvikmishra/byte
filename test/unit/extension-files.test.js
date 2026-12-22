@@ -61,9 +61,9 @@ test('install defaults match what content.js assumes for missing keys', () => {
   assert.deepEqual(Core.readSettings(installDefaults()), Core.readSettings({}));
 });
 
-test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before content.js', () => {
+test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before content.js, dev mode last', () => {
   const [cs] = manifest.content_scripts;
-  assert.deepEqual(cs.js, ['lib/core.js', 'lib/mark.js', 'content.js']);
+  assert.deepEqual(cs.js, ['lib/core.js', 'lib/mark.js', 'content.js', 'dev/dev-core.js', 'dev/dev.js']);
   assert.equal(cs.run_at, 'document_start');
 });
 
@@ -184,7 +184,7 @@ function runContent({ matchMedia = () => ({ matches: false }), data = {} } = {})
   const location = { pathname: '/', search: '', hash: '', hostname: 'www.youtube.com' };
   const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia, location });
   ctx.globalThis = ctx;
-  for (const f of manifest.content_scripts[0].js) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of manifest.content_scripts[0].js.filter(x => !x.startsWith('dev/'))) vm.runInContext(read(f), ctx, { filename: f });
   return {
     appended, removed, getKeys: () => getKeys,
     change(next) { data.current = next; onChanged({ byte_hide_shorts: { newValue: next.byte_hide_shorts } }, 'local'); },
@@ -414,6 +414,24 @@ test('targetManifest builds clean Chrome and Firefox manifests from the shared r
   assert.deepEqual(firefox.background.scripts, ['lib/core.js', 'lib/mark.js', 'background.js']);
   assert.equal('service_worker' in firefox.background, false);
   assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+});
+
+// Dev mode (dev/) is for the unpacked folder only.
+test('store builds contain no dev mode', t => {
+  const { stageTarget } = require('../../scripts/build-zips.cjs');
+  const os = require('node:os');
+  for (const target of ['chrome', 'firefox']) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `byte-test-${target}-`));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    stageTarget(target, dir);
+    const staged = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    assert.deepEqual(staged.content_scripts[0].js, ['lib/core.js', 'lib/mark.js', 'content.js']);
+    assert.equal(fs.existsSync(path.join(dir, 'dev')), false);
+    for (const f of fs.readdirSync(dir, { recursive: true }).map(String)) {
+      if (!/\.(js|json|html|css)$/.test(f)) continue;
+      assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /\bdev\/|ByteDev\b|byte-dev\b/, `${target}: ${f}`);
+    }
+  }
 });
 
 // The share page exists because WhatsApp only reads the first 300 KB of a page

@@ -20,15 +20,87 @@
 <meta name="theme-color" content="#141414">
 <!-- Forward with script only. A preview bot could follow an HTTP redirect or a
      meta refresh to the store page, whose own tags sit too far down for WhatsApp.
-     Firefox goes to Firefox Add-ons; every other browser to the Chrome Web Store. -->
-<script>location.replace(/Firefox\//.test(navigator.userAgent) ? 'https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/' : 'https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg');</script>
+     Firefox goes to Firefox Add-ons; every other browser to the Chrome Web Store.
+     Phones and tablets can't install BYTE, so they stay here and get a way to send
+     themselves the link. iPads say "Macintosh" but, unlike Macs, have a touch screen. -->
+<script>
+  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+    document.documentElement.className = 'phone';
+  } else {
+    location.replace(/Firefox\//.test(navigator.userAgent) ? 'https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/' : 'https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg');
+  }
+</script>
 <style>
-  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #141414; font: 600 18px/1.5 system-ui, sans-serif; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #141414; font: 600 18px/1.5 system-ui, sans-serif; }
   main { display: grid; gap: 8px; padding: 24px; text-align: center; }
   a { color: #f5f5f5; text-underline-offset: 4px; }
+
+  #phone, .phone #stores { display: none; }
+  .phone #phone { display: block; box-sizing: border-box; width: 100%; max-width: 420px; padding: 32px 24px; text-align: left; font-weight: 400; font-size: 17px; color: #a1a1aa; }
+  #phone svg { display: block; width: 172px; height: 48px; }
+  #phone h1 { margin: 32px 0 12px; font-size: 32px; line-height: 1.15; font-weight: 700; color: #f4f4f5; text-wrap: balance; }
+  #phone p { margin: 0; text-wrap: pretty; }
+  #phone .link { margin: 28px 0 12px; padding: 14px 12px; border: 1px solid #3a3a40; border-radius: 12px; color: #f4f4f5; font-size: 15px; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+  #phone button { display: block; width: 100%; min-height: 52px; margin: 0 0 12px; border: 1px solid #3a3a40; border-radius: 12px; background: #202024; color: #f4f4f5; font: 600 17px/1.2 system-ui, sans-serif; cursor: pointer; }
+  #phone button.main { border-color: #c6f135; background: #c6f135; color: #141414; }
+  #phone button[hidden] { display: none; }
+  #phone :focus-visible { outline: 3px solid #f4f4f5; outline-offset: 3px; }
+  #phone #status { min-height: 1.5em; color: #f4f4f5; font-size: 15px; }
+  #phone .more { margin-top: 20px; font-size: 15px; }
+  #phone .more a { display: inline-block; padding: 10px 0; color: #a1a1aa; }
 </style>
 </head>
 <body>
-<main><a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Get BYTE on the Chrome Web Store</a><a href="https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/">Get BYTE for Firefox</a></main>
+<main id="stores"><a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Get BYTE on the Chrome Web Store</a><a href="https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/">Get BYTE for Firefox</a></main>
+<main id="phone">
+  <!-- design/brand/logo-lime-on-dark.svg, its squares written as paths to keep this page small -->
+  <svg role="img" aria-label="BYTE" width="344" height="96" viewBox="0 0 86 24" shape-rendering="crispEdges"><path fill="#C6F135" transform="scale(1)" d="M2 0h1v1h-1zM1 1h2v1h-2zM0 2h3v1h-3zM0 3h4v1h-4zM14 3h4v1h-4zM0 4h5v1h-5zM14 4h4v1h-4zM0 5h4v1h-4zM14 5h4v1h-4zM0 6h4v1h-4zM14 6h4v1h-4zM0 7h4v1h-4zM0 8h4v1h-4zM0 9h5v1h-5zM0 10h7v1h-7zM16 10h4v1h-4zM0 11h8v1h-8zM16 11h4v1h-4zM0 12h8v1h-8zM16 12h4v1h-4zM0 13h8v1h-8zM16 13h4v1h-4zM0 14h8v1h-8zM0 15h9v1h-9zM0 16h13v1h-13zM0 17h13v1h-13zM0 18h14v1h-14zM0 19h15v1h-15zM19 19h1v1h-1zM0 20h21v1h-21zM0 21h22v1h-22zM1 22h22v1h-22zM2 23h20v1h-20z"/><path fill="#F4F4F5" transform="translate(32 4) scale(2)" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM16 4h1v1h-1zM17 4h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM16 6h1v1h-1zM17 6h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM21 4h1v1h-1zM21 5h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM23 7h1v1h-1zM24 7h1v1h-1zM25 7h1v1h-1zM26 7h1v1h-1zM24.882 3.738h1.25v1.25h-1.25zM23.758 1.257h1.25v1.25h-1.25z"/></svg>
+  <h1>BYTE works on your laptop</h1>
+  <p>It hides Shorts on YouTube and shows which channels fill your feed. Phones can’t install it, so send yourself the link.</p>
+  <p class="link" id="link">https://souvikmishra.github.io/byte/</p>
+  <button type="button" id="share" class="main" hidden>Send to my laptop</button>
+  <button type="button" id="copy">Copy link</button>
+  <p id="status" role="status"></p>
+  <p class="more">Free for Chrome, Brave, Edge and Firefox.<br><a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">See it on the Chrome Web Store</a></p>
+</main>
+<script>
+  (function () {
+    var link = document.getElementById('link');
+    var url = link.textContent;
+    var share = document.getElementById('share');
+    var copy = document.getElementById('copy');
+    var status = document.getElementById('status');
+
+    // In-app browsers (Instagram on Android, for one) may have no share sheet:
+    // Copy is the main button there.
+    if (navigator.share) share.hidden = false;
+    else copy.className = 'main';
+
+    share.onclick = function () {
+      status.textContent = '';
+      navigator.share({ title: 'BYTE: Hide Shorts for YouTube', url: url }).catch(function (error) {
+        if (error.name !== 'AbortError') status.textContent = 'Sharing didn’t open. Copy the link instead.';
+      });
+    };
+
+    copy.onclick = function () {
+      var done = function () { status.textContent = 'Copied. Paste it in a chat or email to yourself.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, copyOldWay);
+      else copyOldWay();
+
+      function copyOldWay() {
+        var range = document.createRange();
+        range.selectNodeContents(link);
+        var selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        var copied = false;
+        try { copied = document.execCommand('copy'); } catch (error) { /* reported below */ }
+        if (copied) done();
+        else status.textContent = 'Couldn’t copy. Press and hold the link to copy it.';
+      }
+    };
+  })();
+</script>
 </body>
 </html>

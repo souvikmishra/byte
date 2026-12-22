@@ -286,7 +286,7 @@
     return h('div', { class: 'surface menu', role: 'menu', 'aria-label': 'Dev tools' },
       Dev.DEV_TOOLS.map(t => h('button', { class: 'mi', role: 'menuitemradio', 'aria-checked': String(t.id === S.tool), 'data-act': 'tool', 'data-v': t.id },
         icon(t.icon), h('span', { class: 'grow' }, t.label), h('kbd', {}, t.key), t.id === S.tool ? icon('check', 'tick') : h('span', { class: 'tick' }))),
-      h('div', { class: 'mf' }, h('kbd', {}, '⌥⇧D'), 'leaves dev mode'));
+      h('div', { class: 'mf' }, h('kbd', {}, '⌥⇧D'), 'or ⌥-click the logo to leave'));
   }
   function optsEl(p) {
     const seg = (v, text) => h('button', { 'data-act': 'scope', 'data-v': v, 'aria-pressed': String(p.scope === v) }, text);
@@ -608,10 +608,12 @@
     if (tool) { chooseTool(tool.id); return true; }
     return false;
   }
+  // The D key, also when a remapper or input method leaves out its code.
+  const isD = e => e.code === 'KeyD' || (!e.code && (e.keyCode === 68 || /^[dÎ]$/i.test(e.key)));
   window.addEventListener('keydown', e => {
     const mine = !!host && e.target === host;
     const el = mine ? root.activeElement : e.target;
-    if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyD') {
+    if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && isD(e)) {
       if (el && el.closest && el.closest(FIELD)) { if (mine) e.stopImmediatePropagation(); return; }
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -622,6 +624,15 @@
     if (onKey(e, el)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // Typing a note must not press YouTube's one-key shortcuts.
     if (mine) e.stopImmediatePropagation();
+  }, true);
+
+  // Option-click on YouTube's logo does the same, for when another app or
+  // extension takes the shortcut. Registered first, so picking can't eat it.
+  window.addEventListener('click', e => {
+    if (!e.altKey || e.button !== 0 || !(e.target instanceof Element) || !e.target.closest('ytd-topbar-logo-renderer')) return;
+    e.preventDefault(); // the browser would download the link
+    e.stopImmediatePropagation();
+    setDev(!S.on);
   }, true);
 
   // ── The bitten logo ───────────────────────────────────

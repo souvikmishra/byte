@@ -67,6 +67,28 @@ test('the shortcut is ignored while typing', async ({ page }) => {
   await expect(page.locator('#byte-dev-host')).toHaveCount(1);
 });
 
+test('⌥-click on the logo turns it on and off, even while picking; a plain click stays YouTube’s', async ({ page }) => {
+  const errors = await open(page, HOME, {}, { dev: true });
+  await page.evaluate(buildHome);
+  await page.evaluate(() => { window.__clicks = 0; document.addEventListener('click', e => { window.__clicks++; e.preventDefault(); }); });
+  const logo = page.locator('ytd-topbar-logo-renderer #logo');
+  await logo.click();
+  await expect(page.locator('#byte-dev-host')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__clicks)).toBe(1);
+  await logo.click({ modifiers: ['Alt'] });
+  await expect(act(page, 'picking')).toHaveAttribute('aria-pressed', 'true');
+  await logo.click({ modifiers: ['Alt'] });
+  await expect(page.locator('#byte-dev-host')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__clicks)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('the shortcut works when the key arrives without its code', async ({ page }) => {
+  await open(page, HOME, {}, { dev: true });
+  await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Î', altKey: true, shiftKey: true, bubbles: true })));
+  await expect(page.locator('#byte-dev-host')).toHaveCount(1);
+});
+
 test('pointing names a thing in words; ↑ takes its parent; a click hides and lists it; undo brings it back', async ({ page }) => {
   const errors = await devHome(page);
   await card(page, 2).locator('h3').hover();

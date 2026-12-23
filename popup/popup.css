@@ -5,7 +5,7 @@
 }
 
 /* The accent is a registered colour so a palette change animates everywhere
-   it is used (switches, the mark, the paused button, the dots). Browsers
+   it is used (switches, the mark, the paused button, the Colour button's dot). Browsers
    without @property just switch instantly. */
 @property --accent {
   syntax: '<color>';
@@ -584,39 +584,50 @@ label.row { cursor: pointer; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Colour row: dots sit on the same right edge as the switches. */
-.accents {
+/* Colour row: a button like the Theme select, and the list it opens upward. */
+.accent-picker { position: relative; flex: none; display: flex; }
+#accent {
   display: flex;
-  gap: 4px;
-  margin-right: -5px; /* the 20px hit area holds a 10px dot: line the last dot up with the switches */
+  align-items: center;
+  gap: 6px;
 }
-.accent-dot {
-  width: 20px;
-  height: 20px;
-  border: 0;
+.dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: none;
-  cursor: pointer;
-  position: relative;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .25); /* keeps pale colours visible */
 }
-.accent-dot::before {
-  content: "";
+#accent .dot { width: 10px; height: 10px; }
+.accents {
   position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--dot);
-  box-shadow: 0 0 0 0 var(--ink);
-  transition: inset var(--tint) var(--ease), box-shadow var(--tint) var(--ease);
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  width: 148px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .08);
 }
-.accent-dot:hover::before { inset: 4px; }
-.accent-dot[aria-pressed="true"]::before {
-  inset: 4px;
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink);
+.accent-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
 }
-.accent-dot:focus-visible { outline-offset: 0; border-radius: 50%; }
+.accent-option:hover, .accent-option[aria-selected="true"] { background: var(--wash); }
+.accent-option[aria-selected="true"] { font-weight: 600; }
+.accent-option:focus-visible { outline-offset: -2px; }
 
-/* Theme select: native element (keyboard, list, a11y) with the stepper's look. */
-#theme {
+/* Theme select: native element (keyboard, list, a11y) with the stepper's look,
+   shared by the Colour button. */
+#theme, #accent {
   flex: none;
   appearance: none;
   height: 22px;
@@ -634,7 +645,7 @@ label.row { cursor: pointer; }
   cursor: pointer;
   transition: background-color var(--snap);
 }
-#theme:hover { background-color: var(--wash); }
+#theme:hover, #accent:hover, #accent[aria-expanded="true"] { background-color: var(--wash); }
 
 #suggest {
   display: flex;

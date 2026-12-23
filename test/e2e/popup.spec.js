@@ -26,8 +26,8 @@ test.describe('Popup', () => {
     await expect(page.locator('#toggle-thumbs')).not.toBeChecked();
     await expect(page.locator('#grid-count')).toHaveText('3');
     await expect(page.locator('#grid-dec')).toBeDisabled();
-    await expect(page.locator('[data-accent="lime"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-accent="cobalt"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-accent="lime"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-accent="cobalt"]')).toHaveAttribute('aria-selected', 'false');
     await expect(page.locator('#theme')).toHaveValue('system');
     await expect(page.locator('#pause')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#pause')).toHaveAttribute('aria-label', 'Pause BYTE');
@@ -84,16 +84,17 @@ test.describe('Popup', () => {
     await expect(page.locator('#shorts-count')).not.toHaveText('—');
     expect(await rootAccent(page)).toBe('#C6F135');
 
+    await page.locator('#accent').click();
     await page.locator('[data-accent="cobalt"]').click();
     await expect.poll(async () => (await extension.storageIn(page)).byte_accent).toBe('cobalt');
     expect(await rootAccent(page)).toBe('#3D5AFE');
-    await expect(page.locator('[data-accent="cobalt"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-accent="lime"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-accent="cobalt"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-accent="lime"]')).toHaveAttribute('aria-selected', 'false');
     await expect(page.locator('#mark svg')).toHaveAttribute('fill', '#3D5AFE');
 
     // Reopening the popup keeps the colour.
     await page.reload();
-    await expect(page.locator('[data-accent="cobalt"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-accent="cobalt"]')).toHaveAttribute('aria-selected', 'true');
     expect(await rootAccent(page)).toBe('#3D5AFE');
   });
 

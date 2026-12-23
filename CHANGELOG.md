@@ -2,6 +2,11 @@
 
 All notable changes to BYTE are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **More colours:** Eight new ones (Sky, Mint, Forest, Sunflower, Bubblegum, Magenta, Lilac, Cocoa), making twelve. The popup's Colour row is now a list with every colour's name.
+
 ## [1.0.1] - 2026-12-20
 
 A fix release.

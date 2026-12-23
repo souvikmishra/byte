@@ -96,22 +96,29 @@
 
   rowsEl.append(...Core.FEATURES.map(buildRow));
 
-  // Colour and Theme rows. Plain divs, not labels: a click on the text must not pick a dot.
-  const dots = Core.PALETTES.map(p => {
-    const dot = el('button', {
-      type: 'button', className: 'accent-dot', title: p.name,
-      dataset: { accent: p.id }, 'aria-label': `${p.name} colour`, 'aria-pressed': 'false',
-    });
-    dot.style.setProperty('--dot', p.accent);
-    return dot;
+  // Colour row: a button that opens a list of every colour with its name. Not a
+  // native select, which can't show the colours. The Colour and Theme rows are
+  // plain divs, not labels: a click on the text must not open or pick anything.
+  const accentName = el('span', { id: 'accent-name' });
+  const accentBtn = el('button', {
+    type: 'button', id: 'accent', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
+    'aria-controls': 'accents', 'aria-labelledby': 'label-accent accent-name',
+  }, [el('span', { className: 'dot', 'aria-hidden': 'true' }), accentName]);
+  const accentOptions = Core.PALETTES.map(p => {
+    const dot = el('span', { className: 'dot', 'aria-hidden': 'true' });
+    dot.style.background = p.accent;
+    return el('div', { role: 'option', className: 'accent-option', tabIndex: -1, dataset: { accent: p.id }, 'aria-selected': 'false' }, [dot, p.name]);
   });
+  const accentList = el('div', { id: 'accents', className: 'accents', role: 'listbox', 'aria-labelledby': 'label-accent', hidden: true }, accentOptions);
+  const accentPicker = el('span', { className: 'accent-picker' }, [accentBtn, accentList]);
+
   const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' };
   const themeSelect = el('select', { id: 'theme', 'aria-labelledby': 'label-theme' },
     Core.THEMES.map(t => el('option', { value: t, textContent: THEME_LABELS[t] })));
   $('prefs').append(
     el('div', { className: 'row' }, [
       el('span', { className: 'label', id: 'label-accent', textContent: 'Colour' }),
-      el('span', { id: 'accents', className: 'accents', role: 'group', 'aria-labelledby': 'label-accent' }, dots),
+      accentPicker,
     ]),
     el('div', { className: 'row' }, [
       el('span', { className: 'label', id: 'label-theme', textContent: 'Theme' }),
@@ -143,7 +150,8 @@
     // CSS paints the mark with var(--accent) so it re-tints with everything
     // else; the attribute keeps the markup itself in the chosen colour.
     $('mark').firstElementChild?.setAttribute('fill', palette.accent);
-    for (const dot of dots) dot.setAttribute('aria-pressed', String(dot.dataset.accent === palette.id));
+    accentName.textContent = palette.name;
+    for (const o of accentOptions) o.setAttribute('aria-selected', String(o.dataset.accent === palette.id));
 
     // system follows the OS: no attribute, so the CSS media query decides.
     if (settings.theme === 'system') root.removeAttribute('data-theme');
@@ -190,7 +198,44 @@
   });
   pauseBtn.addEventListener('click', () => save({ [S.PAUSED]: !settings.paused }));
   themeSelect.addEventListener('change', () => save({ [S.THEME]: themeSelect.value }));
-  for (const dot of dots) dot.addEventListener('click', () => save({ [S.ACCENT]: dot.dataset.accent }));
+
+  function openAccents(on, refocus = true) {
+    accentList.hidden = !on;
+    accentBtn.setAttribute('aria-expanded', String(on));
+    if (on) accentOptions.find(o => o.getAttribute('aria-selected') === 'true').focus({ preventScroll: true });
+    else if (refocus) accentBtn.focus({ preventScroll: true });
+  }
+  function pickAccent(option) {
+    save({ [S.ACCENT]: option.dataset.accent });
+    openAccents(false);
+  }
+  accentBtn.addEventListener('click', () => openAccents(accentList.hidden));
+  accentBtn.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    openAccents(true);
+  });
+  for (const o of accentOptions) o.addEventListener('click', () => pickAccent(o));
+  accentList.addEventListener('keydown', e => {
+    const at = accentOptions.indexOf(document.activeElement), last = accentOptions.length - 1;
+    let to = -1;
+    if (e.key === 'ArrowDown') to = Math.min(at + 1, last);
+    else if (e.key === 'ArrowUp') to = Math.max(at - 1, 0);
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = last;
+    else if ((e.key === 'Enter' || e.key === ' ') && at >= 0) { e.preventDefault(); pickAccent(accentOptions[at]); return; }
+    else if (e.key === 'Escape') { e.preventDefault(); openAccents(false); return; } // or the browser closes the popup
+    else if (/^[a-z]$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // A letter goes to the next colour that starts with it, like a native select.
+      const next = [...accentOptions.slice(at + 1), ...accentOptions.slice(0, at + 1)];
+      to = accentOptions.indexOf(next.find(o => o.textContent[0].toLowerCase() === e.key.toLowerCase()));
+    } else return;
+    e.preventDefault();
+    accentOptions[to]?.focus({ preventScroll: true });
+  });
+  // Leaving the list (Tab, or a click elsewhere) closes it.
+  document.addEventListener('pointerdown', e => { if (!accentList.hidden && !accentPicker.contains(e.target)) openAccents(false, false); });
+  accentPicker.addEventListener('focusout', e => { if (!accentList.hidden && e.relatedTarget && !accentPicker.contains(e.relatedTarget)) openAccents(false, false); });
 
   // ── Window: mirror, live picture, hold to compare ─────
 

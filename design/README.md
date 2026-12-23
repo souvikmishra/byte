@@ -28,7 +28,7 @@ Everything BYTE looks like, in one place. This folder is dev-only (`web-ext-conf
 
 ## Colour
 
-There are four accents, in `ByteCore.PALETTES`. **Lime is the default** for every install and for the store. The toolbar icon follows the chosen accent.
+There are twelve accents, in `ByteCore.PALETTES`, picked from a list in the popup's Colour row. **Lime is the default** for every install and for the store. The toolbar icon follows the chosen accent.
 
 | id | accent | text on accent |
 |---|---|---|
@@ -36,6 +36,14 @@ There are four accents, in `ByteCore.PALETTES`. **Lime is the default** for ever
 | cobalt | `#3D5AFE` | `#FFFFFF` |
 | tangerine | `#FF7A1A` | `#1A1208` |
 | violet | `#8B5CF6` | `#FFFFFF` |
+| sky | `#38BDF8` | `#0B1720` |
+| mint | `#2DD4A7` | `#0C1A15` |
+| forest | `#12834F` | `#FFFFFF` |
+| sunflower | `#FFC93C` | `#1A1405` |
+| bubblegum | `#FF6FB5` | `#1F0A14` |
+| magenta | `#C026D3` | `#FFFFFF` |
+| lilac | `#C4B5FD` | `#17122B` |
+| cocoa | `#A0643C` | `#FFFFFF` |
 
 Colour is the frosting, not the cake. Accents appear only where they mean something: the "loop" channels in the popup chart; on the page only the share strip's loop slices, the loop names' underline, the thin ring on loop channels' avatars in the unfolded list, and the notice's mark; switches that are on, the compare summary strip, and the icon.
 
@@ -127,7 +135,7 @@ These are made with sample data (a stubbed Home feed), not a real account.
 |---|---|---|---|---|
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
-All 25 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+All 27 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
 
 ## Design reviews
 

@@ -48,12 +48,31 @@ test('readSettings: only an explicit true turns paused on', () => {
 
 test('paletteFor falls back to lime', () => assert.equal(Core.paletteFor('nope').accent, '#C6F135'));
 
-test('PALETTES holds the four accents', () => {
+// onAccent draws only the switch knob and the pause icon: WCAG's 3:1 for graphics.
+test('PALETTES: onAccent is visible on every accent', () => {
+  const lum = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const p of Core.PALETTES) {
+    const [a, b] = [lum(p.accent), lum(p.onAccent)].sort((x, y) => y - x);
+    assert.ok((a + 0.05) / (b + 0.05) >= 3, p.id);
+  }
+});
+
+test('PALETTES holds the twelve accents', () => {
   assert.deepEqual(Core.PALETTES.map(p => [p.id, p.name, p.accent, p.onAccent]), [
     ['lime', 'Lime', '#C6F135', '#141414'],
     ['cobalt', 'Cobalt', '#3D5AFE', '#FFFFFF'],
     ['tangerine', 'Tangerine', '#FF7A1A', '#1A1208'],
     ['violet', 'Violet', '#8B5CF6', '#FFFFFF'],
+    ['sky', 'Sky', '#38BDF8', '#0B1720'],
+    ['mint', 'Mint', '#2DD4A7', '#0C1A15'],
+    ['forest', 'Forest', '#12834F', '#FFFFFF'],
+    ['sunflower', 'Sunflower', '#FFC93C', '#1A1405'],
+    ['bubblegum', 'Bubblegum', '#FF6FB5', '#1F0A14'],
+    ['magenta', 'Magenta', '#C026D3', '#FFFFFF'],
+    ['lilac', 'Lilac', '#C4B5FD', '#17122B'],
+    ['cocoa', 'Cocoa', '#A0643C', '#FFFFFF'],
   ]);
   assert.equal(Core.DEFAULT_ACCENT, 'lime');
   assert.equal(Core.paletteFor('cobalt').accent, '#3D5AFE');

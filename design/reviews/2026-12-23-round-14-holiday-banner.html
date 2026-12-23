@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 14, 23 Dec 2026: Hide promos also hides the holiday Premium banner</title>
+<style>
+:root { color-scheme: dark; --page: #0b0b0c; --page-ink: #ececef; --page-ink2: #9c9ca4; --page-line: #26262b; --accent: #C6F135; --ring: #C6F135; }
+body[data-theme="light"] { color-scheme: light; --page: #f4f4f5; --page-ink: #18181b; --page-ink2: #5c5c66; --page-line: #dcdce0; --ring: color-mix(in srgb, var(--accent) 82%, #000); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--page-ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 40px 28px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 14px; text-wrap: balance; }
+main > h2 { font-size: 20px; margin: 44px 0 4px; }
+main > p { margin: 0 0 10px; max-width: 78ch; color: var(--page-ink2); }
+main > ul { padding-left: 20px; max-width: 84ch; } main > ul li { margin: 5px 0; }
+.switches { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 12px 0; margin-top: 18px; background: var(--page); border-bottom: 1px solid var(--page-line); }
+.sw { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--page-ink2); }
+.seg { display: inline-flex; border: 1px solid var(--page-line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--page-ink); font: inherit; padding: 5px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--page-ink); color: var(--page); }
+.dots { display: inline-flex; gap: 6px; }
+.dots button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.dots button[aria-pressed="true"] { border-color: var(--page-ink); }
+main :focus-visible { outline: 2px solid var(--page-ink); outline-offset: 2px; }
+.frame { margin-top: 14px; border-radius: 14px; overflow: hidden; border: 1px solid var(--page-line); height: 700px; }
+.frame.short { height: 420px; }
+.frame .yt { height: 100%; overflow: auto; }
+/* ── YouTube copy ── */
+.yt { --yt-bg: #0f0f0f; --yt-text: #f1f1f1; --yt-text2: #aaa; --yt-raised: rgba(255,255,255,.1); --yt-outline: rgba(255,255,255,.1);
+  --yt-search-bg: #121212; --yt-search-bd: #303030; --yt-search-btn: #222; --yt-logo-ink: #fff; --yt-chip: rgba(255,255,255,.1); --yt-chip-on: #f1f1f1; --yt-chip-on-ink: #0f0f0f;
+  background: var(--yt-bg); color: var(--yt-text); font: 14px/1.4 Roboto, Arial, sans-serif; }
+body[data-theme="light"] .yt { --yt-bg: #fff; --yt-text: #0f0f0f; --yt-text2: #606060; --yt-raised: rgba(0,0,0,.05); --yt-outline: rgba(0,0,0,.1);
+  --yt-search-bg: #fff; --yt-search-bd: #d3d3d3; --yt-search-btn: #f8f8f8; --yt-logo-ink: #0f0f0f; --yt-chip: rgba(0,0,0,.05); --yt-chip-on: #0f0f0f; --yt-chip-on-ink: #fff; }
+.yt svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.yt ytd-masthead, .yt ytd-topbar-logo-renderer, .yt ytd-browse, .yt ytd-rich-grid-renderer, .yt ytd-guide-renderer, .yt ytd-guide-section-renderer,
+.yt ytd-rich-section-renderer, .yt ytd-rich-shelf-renderer, .yt ytd-statement-banner-renderer, .yt ytd-feed-filter-chip-bar-renderer { display: block; }
+.yt ytd-masthead { position: sticky; top: 0; z-index: 3; background: var(--yt-bg); }
+.yt-mast { display: flex; align-items: center; height: 56px; padding: 0 16px; gap: 16px; }
+.yt-mast .l { display: flex; align-items: center; gap: 16px; flex: none; width: 196px; }
+.yt-ibtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.yt ytd-topbar-logo-renderer a { display: flex; align-items: center; height: 56px; padding: 0 2px; color: inherit; text-decoration: none; }
+.yt-search { flex: 1; display: flex; justify-content: center; align-items: center; gap: 12px; min-width: 0; }
+.yt-search .box { flex: 1; max-width: 560px; display: flex; height: 40px; min-width: 0; }
+.yt-search .in { flex: 1; min-width: 0; border: 1px solid var(--yt-search-bd); border-right: 0; border-radius: 40px 0 0 40px; background: var(--yt-search-bg); padding: 0 16px; display: flex; align-items: center; color: var(--yt-text2); }
+.yt-search .go { width: 64px; display: grid; place-items: center; border: 1px solid var(--yt-search-bd); border-radius: 0 40px 40px 0; background: var(--yt-search-btn); }
+.yt-search .mic { background: var(--yt-raised); }
+.yt-mast .r { display: flex; align-items: center; gap: 8px; flex: none; }
+.yt-create { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; background: var(--yt-raised); font-weight: 500; }
+.yt-me { width: 32px; height: 32px; border-radius: 50%; margin: 0 6px; background: linear-gradient(135deg, #7a8b99, #4a5866); }
+.yt-body { display: flex; align-items: flex-start; }
+.yt ytd-guide-renderer { flex: none; width: 216px; padding: 8px 10px; position: sticky; top: 56px; }
+.yt ytd-guide-entry-renderer { display: flex; align-items: center; gap: 20px; height: 38px; padding: 0 12px; border-radius: 10px; white-space: nowrap; overflow: hidden; }
+.yt ytd-guide-entry-renderer[active] { background: var(--yt-raised); font-weight: 500; }
+.yt ytd-guide-section-renderer { border-bottom: 1px solid var(--yt-outline); padding: 8px 0; }
+.yt ytd-guide-section-renderer h4 { margin: 0; padding: 6px 12px; font-size: 15px; font-weight: 500; }
+.yt ytd-browse { flex: 1; min-width: 0; padding: 0 16px 0 8px; }
+.yt ytd-feed-filter-chip-bar-renderer { display: flex; gap: 10px; padding: 10px 0 16px; position: sticky; top: 56px; background: var(--yt-bg); z-index: 2; }
+.yt yt-chip-cloud-chip-renderer { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--yt-chip); font-weight: 500; white-space: nowrap; }
+.yt yt-chip-cloud-chip-renderer[selected] { background: var(--yt-chip-on); color: var(--yt-chip-on-ink); }
+.yt #contents { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.yt ytd-rich-item-renderer { display: block; width: calc(100% / 3 - 16px); margin: 0 8px 28px; }
+.yt ytd-rich-section-renderer { width: 100%; margin: 0 8px 28px; }
+.yt ytd-thumbnail { display: block; position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }
+.yt ytd-thumbnail span { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.8); color: #fff; font-size: 12px; font-weight: 500; padding: 1px 4px; border-radius: 4px; }
+.yt #details { display: flex; gap: 12px; padding-top: 10px; }
+.yt yt-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-weight: 500; font-size: 14px; }
+.yt #video-title { font-size: 15px; font-weight: 500; line-height: 21px; margin: 0 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.yt #metadata { color: var(--yt-text2); font-size: 13px; line-height: 19px; }
+.yt ytd-rich-shelf-renderer #title-container { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.yt ytd-rich-shelf-renderer #title { font-size: 20px; font-weight: 700; margin: 0; }
+.yt ytd-rich-shelf-renderer .shelf-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.yt ytd-rich-shelf-renderer[is-shorts] .shelf-items { grid-template-columns: repeat(5, 1fr); }
+.yt ytm-shorts-lockup-view-model { display: block; }
+.yt ytm-shorts-lockup-view-model .s-thumb { aspect-ratio: 9 / 16; border-radius: 12px; }
+.yt ytm-shorts-lockup-view-model h3 { font-size: 15px; margin: 8px 0 2px; font-weight: 500; }
+.yt .shorts-logo { width: 22px; height: 26px; border-radius: 6px; background: #f03; position: relative; }
+.yt .shorts-logo::after { content: ""; position: absolute; left: 8px; top: 8px; border: 5px solid transparent; border-left: 8px solid #fff; border-right: 0; }
+.yt .live { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #c00; color: #fff; }
+
+
+.yt ytd-browse { padding-top: 4px; }
+/* A stand-in for YouTube's banner: same nesting, sketched art */
+.yt ytd-statement-banner-renderer { display: block; border-radius: 12px; overflow: hidden; color: #fff; }
+.yt #foreground-content { display: flex; align-items: center; gap: 28px; min-height: 210px; padding: 24px 32px; background: linear-gradient(110deg, #3a0712, #8a1230 55%, #2a0a3a); }
+.yt .b-other #foreground-content { background: linear-gradient(110deg, #0d2233, #14506a 60%, #0b2a2a); }
+.yt #tile-container { width: 250px; aspect-ratio: 16 / 9; border-radius: 10px; background: radial-gradient(circle at 30% 35%, rgba(255,255,255,.5) 0 5%, transparent 6%), radial-gradient(circle at 70% 60%, rgba(255,255,255,.35) 0 9%, transparent 10%), rgba(255,255,255,.12); }
+.yt #dynamic-title { font-size: 28px; line-height: 1.2; margin: 0 0 6px; }
+.yt #subtitle { opacity: .85; margin-bottom: 14px; }
+.yt #primary-button { display: inline-block; padding: 9px 16px; border-radius: 18px; background: #fff; color: #0f0f0f; font-weight: 500; }
+/* BYTE's on-page notice, as content.js draws it */
+.byte-note { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 18px; padding: 10px 10px 10px 14px; border: 1px solid var(--yt-outline); border-radius: 12px; font: 400 14px/20px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--yt-text2); }
+.byte-note strong { color: var(--yt-text); font-weight: 600; }
+.byte-note .mk { width: 16px; height: 16px; color: var(--ring); flex: none; }
+.byte-note .acts { margin-left: auto; display: flex; gap: 14px; align-items: center; font-size: 12.5px; font-weight: 500; padding-right: 8px; }
+.end { margin-top: 40px; padding: 16px 18px; border: 1px dashed var(--page-line); border-radius: 12px; }
+</style>
+<style id="byte-promo-style"></style>
+</head>
+<body data-theme="dark">
+<main>
+<h1>Round 14: Hide promos also hides the holiday Premium banner</h1>
+<ul>
+  <li>Flip <b>Hide promos</b>: the holiday banner goes and the videos close up, with no gap.</li>
+  <li>Scroll down: another banner stays, because you asked for only this one.</li>
+  <li>Read the short notice in part 2.</li>
+</ul>
+
+<div class="switches" role="group" aria-label="Page switches">
+  <span class="sw">Hide promos <span class="seg" id="sw-promos"><button data-v="on" aria-pressed="true">On</button><button data-v="off" aria-pressed="false">Off</button></span></span>
+  <span class="sw">Theme <span class="seg" id="sw-theme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></span></span>
+  <span class="sw">Accent <span class="dots" id="sw-accent"></span></span>
+</div>
+
+<h2>1. Home</h2>
+<p>The switch above adds and removes the same CSS rule BYTE would use. The banner’s art and small text are stand-ins.</p>
+<div class="frame"><div class="yt" id="home"></div></div>
+
+<h2>2. If YouTube changes the banner and it gets through</h2>
+<p>BYTE keeps hiding what it can and says so once, like it does for Shorts.</p>
+<div class="frame short"><div class="yt" id="broken"></div></div>
+
+<h2>What I decided for you to check</h2>
+<ul>
+  <li><b>Matched by its exact title</b>, "2 months of ad-free holiday videos". If YouTube rewords the offer, or your YouTube isn't in English, that banner shows.</li>
+  <li><b>No new switch.</b> It's part of Hide promos, and the popup counts it as a promo shelf.</li>
+</ul>
+<p class="end">Tell Claude yes, or what to change.</p>
+</main>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = {
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>',
+  shorts: '<rect x="7" y="3" width="10" height="18" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>',
+  subs: '<rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M6 5h12M8.5 2h7"/>',
+  hist: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4.5l3 2"/>',
+  list: '<path d="M4 6h12M4 11h12M4 16h7M15 15v6l5-3z"/>',
+  later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/>',
+  like: '<path d="M7 10.5v10H4v-10zM7 10.5l4-7c1.6 0 2.5 1 2.2 2.7L12.6 10H19a1.5 1.5 0 0 1 1.5 1.8l-1.4 7.2a2 2 0 0 1-2 1.5H7"/>',
+  fire: '<path d="M12 21c-4 0-7-2.6-7-6.6 0-3 2-5 3.5-6.4.2 1.8 1 3 2.2 3.6C10.5 8 12 5 14.5 3c-.3 3 1.5 5 2.8 6.6A7 7 0 0 1 19 14.4C19 18.4 16 21 12 21z"/>',
+  music: '<circle cx="7" cy="17" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 17V6l10-2v11"/>',
+  game: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
+  news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+  prem: '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9.5 5 2.5-5 2.5z"/>',
+  kids: '<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  cross: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  fold: '<path d="m6 15 6-6 6 6"/>',
+  unfold: '<path d="m6 9 6 6 6-6"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.7M6.6 6.6C4.6 8 3.2 10 2.5 12c1 2.5 4.5 7 9.5 7 1.9 0 3.6-.6 5-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  target: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  eye: '<path d="M2.5 12C3.8 8.6 7.4 5 12 5s8.2 3.6 9.5 7c-1.3 3.4-4.9 7-9.5 7s-8.2-3.6-9.5-7z"/><circle cx="12" cy="12" r="3"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+};
+const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+const VIDEOS = [
+  ['I rebuilt my desk setup from scratch (again)', 'Desk Theory', '412K views · 2 days ago', '18:04', 210],
+  ['The quiet genius of city buses', 'Transit Notes', '1.2M views · 1 week ago', '24:51', 160],
+  ['30-minute dinners that actually taste like something', 'Pan & Pantry', '88K views · 5 hours ago', '12:30', 25],
+  ['Why your phone battery dies in the cold', 'Volt Lab', '640K views · 3 weeks ago', '9:12', 195],
+  ['A week of film photography in Kyoto', 'Grain Diaries', '230K views · 4 days ago', '21:40', 340],
+  ['Learn the 5 chords behind every pop song', 'Fretwise', '2.4M views · 1 year ago', '14:02', 280],
+  ['How a lighthouse keeper spends winter', 'Far North', '97K views · 6 days ago', '31:15', 200],
+  ['Building a tiny game in 48 hours', 'Pixel Sprint', '154K views · 2 weeks ago', '27:33', 120],
+  ['The best budget headphones of the year', 'Sound Check', '803K views · 1 month ago', '16:48', 0],
+  ['Restoring a 1970s typewriter', 'Second Life Shop', '1.9M views · 8 months ago', '38:20', 30],
+  ['What happens inside a data center', 'Under the Hood', '520K views · 3 days ago', '19:55', 230],
+  ['Sunday long run: 21 km and a lot of thinking', 'Miles & Mind', '41K views · 1 day ago', '11:09', 140],
+];
+const SHORTS = [['Tiny desk cable trick', '1.1M views', 300], ['One-pan breakfast', '890K views', 20], ['Bus stop rain sounds', '320K views', 210], ['Kyoto in 30 seconds', '2.2M views', 350], ['Fold a shirt in 2 s', '5.4M views', 100]];
+const thumbBg = h => `linear-gradient(135deg, hsl(${h} 45% 42%), hsl(${(h + 40) % 360} 50% 22%))`;
+const avBg = h => `hsl(${h} 40% 40%)`;
+function card([title, ch, meta, dur, hue]) {
+  return `<ytd-rich-item-renderer><ytd-thumbnail style="background:${thumbBg(hue)}"><span>${dur}</span></ytd-thumbnail>
+    <div id="details"><yt-avatar style="background:${avBg(hue)}">${esc(ch[0])}</yt-avatar><div><h3 id="video-title">${esc(title)}</h3><div id="metadata"><div id="channel-name">${esc(ch)}</div><div>${esc(meta)}</div></div></div></div></ytd-rich-item-renderer>`;
+}
+
+const HOLIDAY = '2 months of ad-free holiday videos';
+const RULE = ['#tile-container', '#dynamic-title > div']
+  .map(s => `ytd-rich-section-renderer:has(ytd-statement-banner-renderer ${s}[aria-label="${HOLIDAY}"])`).join(',\n') + ' { display: none !important; }';
+// `labelled: false` is a banner whose title attribute YouTube has moved.
+function banner(title, sub, cta, { cls = '', labelled = true } = {}) {
+  const l = labelled ? ` aria-label="${esc(title)}" role="link"` : '';
+  return `<ytd-rich-section-renderer page-subtype="home"><div id="content"><ytd-statement-banner-renderer class="${cls}"><div id="foreground-content">
+    <div class="showcase-image"><div id="tile-container"${l}></div></div>
+    <div id="details-container"><h3 id="dynamic-title"><div${l}>${esc(title)}</div></h3><div id="subtitle">${esc(sub)}</div><div id="primary-button">${esc(cta)}</div></div>
+  </div></ytd-statement-banner-renderer></div></ytd-rich-section-renderer>`;
+}
+const g = (ic, label, a = '') => `<ytd-guide-entry-renderer ${a}>${icon(ic)}<span>${label}</span></ytd-guide-entry-renderer>`;
+const logo = '<svg width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="YouTube (stand-in)"><rect width="29" height="20" rx="5.6" fill="#FF0033"/><path d="M11.5 5.8 19 10.05 11.5 14.3z" fill="#fff"/><text x="32.4" y="16.7" font-family="Roboto, Arial, sans-serif" font-weight="700" font-size="19.5" textLength="59.6" lengthAdjust="spacingAndGlyphs" fill="var(--yt-logo-ink)">YouTube</text></svg>';
+const home = (feed, note = '') => `<ytd-masthead><div class="yt-mast"><div class="l"><span class="yt-ibtn">${icon('menu')}</span>${logo}</div>
+    <div class="yt-search"><div class="box"><span class="in">Search</span><span class="go">${icon('search')}</span></div></div>
+    <div class="r"><span class="yt-ibtn">${icon('bell')}</span><span class="yt-me"></span></div></div></ytd-masthead>
+  <div class="yt-body"><ytd-guide-renderer><ytd-guide-section-renderer>${g('home', 'Home', 'active')}${g('subs', 'Subscriptions')}</ytd-guide-section-renderer>
+    <ytd-guide-section-renderer><h4>You</h4>${g('hist', 'History')}${g('list', 'Playlists')}${g('later', 'Watch later')}${g('like', 'Liked videos')}</ytd-guide-section-renderer></ytd-guide-renderer>
+  <ytd-browse page-subtype="home"><ytd-feed-filter-chip-bar-renderer>${['All', 'Music', 'Gaming', 'Live', 'Podcasts', 'Cooking', 'Recently uploaded'].map((c, i) => `<yt-chip-cloud-chip-renderer${i ? '' : ' selected'}>${c}</yt-chip-cloud-chip-renderer>`).join('')}</ytd-feed-filter-chip-bar-renderer>
+    ${note}<ytd-rich-grid-renderer><div id="contents">${feed}</div></ytd-rich-grid-renderer></ytd-browse></div>`;
+const row = (a, b) => VIDEOS.slice(a, b).map(card).join('');
+const holiday = o => banner(HOLIDAY, 'YouTube Premium: no ads, all through the holidays.', 'Try it free', o);
+const OTHER = banner('Your year in music is here', 'See the songs you kept coming back to.', 'Take a look', { cls: 'b-other' });
+const MARK = 'M1 0h1v1h-1zM0 1h2v1h-2zM0 2h3v1h-3zM9 2h3v1h-3zM0 3h3v1h-3zM9 3h3v1h-3zM0 4h3v1h-3zM9 4h3v1h-3zM0 5h3v1h-3zM0 6h3v1h-3zM0 7h5v1h-5zM11 7h3v1h-3zM0 8h5v1h-5zM11 8h3v1h-3zM0 9h5v1h-5zM11 9h3v1h-3zM0 10h6v1h-6zM0 11h9v1h-9zM0 12h9v1h-9zM0 13h14v1h-14zM0 14h15v1h-15zM1 15h14v1h-14z';
+const NOTE = `<div class="byte-note"><svg class="mk" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${MARK}"/></svg><span><strong>A promo got through on this page.</strong> YouTube may have changed it.</span><span class="acts"><span>Report</span><span aria-hidden="true">\u00d7</span></span></div>`;
+document.getElementById('home').innerHTML = home(row(0, 3) + holiday() + row(3, 6) + OTHER + row(6, 12));
+document.getElementById('broken').innerHTML = home(holiday({ labelled: false }) + row(0, 3), NOTE);
+
+const css = document.getElementById('byte-promo-style');
+function seg(id, fn) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    fn(b.dataset.v);
+  });
+}
+const promos = v => { css.textContent = v === 'on' ? RULE : ''; };
+document.getElementById('sw-accent').innerHTML = [["Lime","#C6F135"],["Cobalt","#3D5AFE"],["Tangerine","#FF7A1A"],["Violet","#8B5CF6"]].map(([n, h], i) => `<button data-v="${h}" aria-label="${n}" aria-pressed="${!i}" style="background:${h}"></button>`).join('');
+seg('sw-promos', promos);
+seg('sw-theme', v => { document.body.dataset.theme = v; });
+seg('sw-accent', v => document.body.style.setProperty('--accent', v));
+promos('on');
+</script>
+</body>
+</html>

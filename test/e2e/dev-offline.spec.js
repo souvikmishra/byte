@@ -168,6 +168,25 @@ test('same-named text buttons on two cards stay hidden together', async ({ page 
   await expect(saveBtn(4)).toBeVisible();
 });
 
+test('going to a pick again while it folds away shows it for its full time', async ({ page }) => {
+  await devHome(page);
+  await pickCard(page, 1);
+  await act(page, 'tray').click();
+  await act(page, 'go').first().click();
+  await expect(card(page, 1)).toBeVisible();
+  // Clicked the moment the fold starts; the old fold would end 180 ms later.
+  const later = await page.evaluate(() => new Promise(done => {
+    const el = document.querySelector('ytd-rich-item-renderer:has(a[href="/watch?v=video000001"])');
+    (function wait() {
+      if (!el.getAnimations().some(a => a.id === 'byte-dev-motion')) return requestAnimationFrame(wait);
+      document.querySelector('#byte-dev-host').shadowRoot.querySelector('[data-act="go"]').click();
+      setTimeout(() => done(el.getClientRects().length > 0), 400);
+    })();
+  }));
+  expect(later).toBe(true);
+  await expect(card(page, 1)).toBeHidden();
+});
+
 test('going to a pick inside a card that is hidden too shows both, then hides both', async ({ page }) => {
   await devHome(page);
   const thumb = card(page, 1).locator('yt-thumbnail-view-model');

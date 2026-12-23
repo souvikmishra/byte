@@ -173,7 +173,8 @@
     for (let p = el.parentElement; p; p = p.parentElement) { // a thumbnail sits inside its link
       if (p.tagName.toLowerCase() === 'a' && p.hasAttribute('href')) {
         const id = videoId(p.getAttribute('href'));
-        return id ? { type: 'inlink', value: id } : null;
+        if (id) return { type: 'inlink', value: id };
+        break; // a link to something else (a channel): the card around it may still tell it apart
       }
     }
     let owner = null;

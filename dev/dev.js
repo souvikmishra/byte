@@ -28,7 +28,7 @@
   let host = null, root = null, ui = null, side = null, card = null, tip = null, outline = null, label = null;
   let session = null; // AbortController: every listener of this "on"
   let watchers = [];
-  let flashTimer = 0, drawTimer = 0, frame = 0, tipTimer = 0, tipEl = null, tipHiddenAt = 0;
+  let flashTimer = 0, flashTurn = 0, drawTimer = 0, frame = 0, tipTimer = 0, tipEl = null, tipHiddenAt = 0;
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {
@@ -192,6 +192,7 @@
     const p = S.picks.find(x => x.id === id);
     if (!p) return;
     clearTimeout(flashTimer);
+    const turn = ++flashTurn; // a fold still running from before must not end this one
     S.flash = id;
     applyHide();
     const at = el && el.isConnected && live(el) ? el : matches(p)[0];
@@ -200,6 +201,7 @@
     }
     draw();
     flashTimer = setTimeout(() => fadeOut(S.peeking ? [] : matches(p).filter(rendered), 0.55, MS.FOLD, () => {
+      if (turn !== flashTurn) return;
       if (S.flash === id) S.flash = null;
       applyHide();
       draw();

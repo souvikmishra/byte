@@ -2,6 +2,11 @@
 
 All notable changes to BYTE are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - Unreleased
+
+### Added
+- **Hide promos:** Also hides YouTube's "2 months of ad-free holiday videos" banner on Home. Other banners stay, and so does this one if YouTube rewords its title. If a banner with that exact title still gets through, BYTE says so on the page.
+
 ## [1.0.1] - 2026-12-20
 
 A fix release.

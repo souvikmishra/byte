@@ -10,13 +10,14 @@ const Core = require('../../lib/core.js');
 const H = Core.HEALTH_CHECKS;
 const on = Core.effectiveState(Core.readSettings({}));
 
-test('three checks, each a plain description with a check id, page kinds and a fallback', () => {
-  assert.deepEqual(Object.keys(H), ['grid', 'shorts', 'channelBar']);
+test('four checks, each a plain description with a check id, page kinds and a fallback', () => {
+  assert.deepEqual(Object.keys(H), ['grid', 'shorts', 'promos', 'channelBar']);
   assert.deepEqual(Object.fromEntries(Object.entries(H).map(([f, c]) => [f, c.check])), {
-    grid: 'row-count', shorts: 'shorts-visible', channelBar: 'grid-found',
+    grid: 'row-count', shorts: 'shorts-visible', promos: 'promo-visible', channelBar: 'grid-found',
   });
   assert.deepEqual([...H.grid.pages], ['home', 'subscriptions']);
   assert.deepEqual([...H.shorts.pages], ['home', 'subscriptions', 'search']);
+  assert.deepEqual([...H.promos.pages], ['home']);
   assert.deepEqual([...H.channelBar.pages], ['home', 'subscriptions']);
   for (const [f, c] of Object.entries(H)) {
     assert.ok(Object.isFrozen(c), `${f} is frozen`);
@@ -57,6 +58,12 @@ test('shorts: only after the CSS has been on for a tick, and any visible Shorts 
   assert.equal(d({ cssTicks: 0, visible: 3 }), 'skip');
   assert.equal(d({ cssTicks: 1, visible: 0 }), 'pass');
   assert.equal(d({ cssTicks: 2, visible: 1 }), 'fail');
+});
+
+test('promos: a listed banner still showing fails; its fallback reveals nothing', () => {
+  assert.equal(H.promos.decide({ visible: 0 }), 'pass');
+  assert.equal(H.promos.decide({ visible: 1 }), 'fail');
+  assert.equal(Core.applyHealth(on, { ...Core.emptyHealth(), failed: { promos: 'promo-visible' } }).hidePromos, true);
 });
 
 test('channelBar: no cards is no verdict; cards without the grid fail', () => {
@@ -211,6 +218,8 @@ test('notice copy: the round 2 wording, adapted per feature', () => {
   }
   // Shorts: BYTE keeps hiding what it can, so there's nothing to turn off.
   assert.deepEqual(n('shorts', 'broken'), { lead: 'Some Shorts got through on this page.', rest: 'YouTube may have changed it.', turnOff: null });
+  assert.deepEqual(n('promos', 'broken'), { lead: 'A promo got through on this page.', rest: 'YouTube may have changed it.', turnOff: null });
+  assert.equal(n('promos', 'off').lead, 'Hide promos is off.');
   // Videos per row has no off switch, so no "Turn off" button.
   assert.equal(n('grid', 'broken').turnOff, null);
   assert.equal(n('nope', 'broken'), null);
@@ -224,16 +233,19 @@ test('healthTitle: the toolbar tooltip names what is paused', () => {
   assert.equal(Core.healthTitle([{ feature: 'shorts' }]), 'BYTE · Some Shorts got through on this page');
   assert.equal(Core.healthTitle([{ feature: 'grid' }, { feature: 'shorts' }]), 'BYTE · Videos per row paused on this page · Some Shorts got through on this page');
   assert.doesNotMatch(Core.healthTitle([{ feature: 'shorts' }]), /paused/i);
+  assert.equal(Core.healthTitle([{ feature: 'promos' }]), 'BYTE · A promo got through on this page');
 });
 
-test('popup row line: "Paused on this page", except Shorts, which isn’t paused', () => {
+test('popup row line: "Paused on this page", except Shorts and promos, which aren’t paused', () => {
   assert.equal(H.grid.rowNote, 'Paused on this page');
   assert.equal(H.channelBar.rowNote, 'Paused on this page');
   assert.equal(H.shorts.rowNote, 'Some got through on this page');
+  assert.equal(H.promos.rowNote, 'Some got through on this page');
 });
 
 test('health settings: each check names the setting its "Turn off" writes (none for the grid)', () => {
   assert.equal(H.shorts.storageKey, Core.STORAGE.HIDE_SHORTS);
+  assert.equal(H.promos.storageKey, Core.STORAGE.HIDE_PROMOS);
   assert.equal(H.channelBar.storageKey, Core.STORAGE.CHANNEL_BAR);
   assert.equal(H.grid.storageKey, null);
 });

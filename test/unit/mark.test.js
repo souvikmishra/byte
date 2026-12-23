@@ -14,6 +14,24 @@ test('32px mark matches the tuner', () => {
   const sha = crypto.createHash('sha256').update(ByteMark.markGrid(32).join('\n')).digest('hex');
   assert.equal(sha.slice(0, 16), 'aa97d0f7e33116c2');
 });
+test('24px mark (the logo) is unchanged', () => {
+  const sha = crypto.createHash('sha256').update(ByteMark.markGrid(24).join('\n')).digest('hex');
+  assert.equal(sha.slice(0, 16), '16aae942de3a6a4c');
+});
+test('biteGrid: the cells the mark is missing, and its crumbs', () => {
+  for (const N of [16, 24, 32]) {
+    const bite = ByteMark.biteGrid(N), mark = ByteMark.markGrid(N);
+    assert.equal(bite.length, N);
+    let eaten = 0, crumbs = 0, corners = 0;
+    bite.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === 'x') { eaten++; assert.equal(mark[y][x], '.', `bitten ${x},${y}`); }
+      else if (c === 'c') { crumbs++; assert.equal(mark[y][x], '#', `crumb ${x},${y}`); }
+      else if (mark[y][x] === '.') corners++; // the tile's own rounded corners
+    }));
+    assert.ok(eaten > N * N / 3 && crumbs > 0, `N=${N}: a real bite`);
+    assert.ok(corners < N, `N=${N}: only corner cells are missing without a bite`);
+  }
+});
 test('bitten E keeps only its bottom-left', () => {
   // E glyph cells that survive the bite, from the tuner:
   // rows 0-3 empty; row4 "#....."; row5 "#....."; row6 "##...."; row7 "######"

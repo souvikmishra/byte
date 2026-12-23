@@ -28,7 +28,7 @@ Everything BYTE looks like, in one place. This folder is dev-only (`web-ext-conf
 
 ## Colour
 
-There are four accents, in `ByteCore.PALETTES`. **Lime is the default** for every install and for the store. The toolbar icon follows the chosen accent.
+There are twelve accents, in `ByteCore.PALETTES`, picked from a list in the popup's Colour row. **Lime is the default** for every install and for the store. The toolbar icon follows the chosen accent.
 
 | id | accent | text on accent |
 |---|---|---|
@@ -36,6 +36,14 @@ There are four accents, in `ByteCore.PALETTES`. **Lime is the default** for ever
 | cobalt | `#3D5AFE` | `#FFFFFF` |
 | tangerine | `#FF7A1A` | `#1A1208` |
 | violet | `#8B5CF6` | `#FFFFFF` |
+| sky | `#38BDF8` | `#0B1720` |
+| mint | `#2DD4A7` | `#0C1A15` |
+| forest | `#12834F` | `#FFFFFF` |
+| sunflower | `#FFC93C` | `#1A1405` |
+| bubblegum | `#FF6FB5` | `#1F0A14` |
+| magenta | `#C026D3` | `#FFFFFF` |
+| lilac | `#C4B5FD` | `#17122B` |
+| cocoa | `#A0643C` | `#FFFFFF` |
 
 Colour is the frosting, not the cake. Accents appear only where they mean something: the "loop" channels in the popup chart; on the page only the share strip's loop slices, the loop names' underline, the thin ring on loop channels' avatars in the unfolded list, and the notice's mark; switches that are on, the compare summary strip, and the icon.
 
@@ -127,7 +135,7 @@ These are made with sample data (a stubbed Home feed), not a real account.
 |---|---|---|---|---|
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
-All 25 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+All 27 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
 
 ## Design reviews
 
@@ -143,4 +151,8 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Store page preview, 15 Dec 2026: interactive Chrome Web Store, Firefox Add-ons (AMO), and YouTube/GitHub social card previews with final copy, Dark/Light screenshot switcher, and publisher toggle](reviews/2026-12-15-store-page-preview.html)
 - [Round 8, 18 Dec 2026: launch film v4 directed with Cinetic Studio: three openings as 6 s proofs at 60 fps (outcome first, the interrupted search, the Shorts close-up), the words rehearsed on their own, and two CC BY tracks under the same picture](reviews/2026-12-18-round-8-cinetic-film.html)
 - [Round 9, 20 Dec 2026: the compare label the green banner covered: a first pass (a label on the picture, the banner naming it, the picture making room), then the owner's version, no banner and a label on the button's line (the button stays pressed, or fades)](reviews/2026-12-20-round-9-compare-caption.html)
+- [Round 10, 20 Dec 2026: dev mode (never shipped): three bites out of YouTube's logo, cut with `lib/mark.js`'s own bite (the play button, the last letter, a big chomp off the end), and three picks panels (a corner card, a side sheet, a bottom bar with a tray), each working on a copy of Home, plus the prompt it copies](reviews/2026-12-20-round-10-dev-mode.html)
+- [Round 11, 21 Dec 2026: dev mode (never shipped): the play button bite made from the mark's own cells (`biteGrid`, shared with `markGrid`) and shown next to the mark at the same cell size, and three tool menus for the bottom bar (a tool button with a menu, tool icons in the bar, a menu first)](reviews/2026-12-21-round-11-dev-mode.html)
+- [Round 12, 21 Dec 2026: dev mode (never shipped): the M1 bar made calmer (the accent only on Copy prompt, names and keys in tooltips), a list of picks with names and no selectors (point at one to see what you hid, click to go there), and three maps of what you hid (marks on the edge, a VS Code-style minimap, marks that open into the minimap)](reviews/2026-12-21-round-12-dev-mode.html)
+- [Round 13, 23 Dec 2026: more colours (KIV-52): the popup's Colour row as a dropdown, as a list, swatches, or swatches plus your own colour, with eight new colours](reviews/2026-12-23-round-13-more-colours.html)
 - [Round 15, 23 Dec 2026: Hide promos also hides the "2 months of ad-free holiday videos" banner on Home (KIV-64), and the notice if it gets through](reviews/2026-12-23-round-15-holiday-banner.html)

@@ -67,6 +67,8 @@ const SHOTS = [
   ['accent-cobalt', { data: { byte_accent: 'cobalt' } }],
   ['accent-tangerine-dark', { scheme: 'dark', data: { byte_accent: 'tangerine' } }],
   ['accent-violet', { data: { byte_accent: 'violet' } }],
+  ['colours-open-light', { data: { byte_accent: 'sky' } }, p => p.click('#accent')],
+  ['colours-open-dark', { scheme: 'dark', data: { byte_accent: 'bubblegum' } }, p => p.click('#accent')],
   ['theme-dark-on-light-system', { data: { byte_theme: 'dark' } }],
   ['theme-light-on-dark-system', { scheme: 'dark', data: { byte_theme: 'light' } }],
   ['subs-mirror', { status: { page: 'subscriptions', channelCounts: SAMPLE_COUNTS } }],

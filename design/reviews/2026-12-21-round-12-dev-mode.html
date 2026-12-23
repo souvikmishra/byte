@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 12, 21 Dec 2026: dev mode, a calmer bar and list, and a map of what you hid</title>
+<style>
+:root { color-scheme: dark; --page: #0b0b0c; --page-ink: #ececef; --page-ink2: #9c9ca4; --page-line: #26262b; --card: #141416;
+  --accent: #C6F135; --on-accent: #141414; --ease: cubic-bezier(.2, .8, .2, 1);
+  --frame-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 30px 60px -30px rgba(0,0,0,.8); }
+body[data-theme="light"] { color-scheme: light; --page: #f4f4f5; --page-ink: #18181b; --page-ink2: #5c5c66; --page-line: #dcdce0; --card: #fff;
+  --frame-shadow: 0 0 0 1px rgba(0,0,0,.07), 0 30px 60px -30px rgba(0,0,0,.25); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--page-ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 40px 28px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 10px; letter-spacing: -.01em; }
+h2 { font-size: 20px; margin: 56px 0 6px; }
+h3 { font-size: 15px; margin: 0; }
+p { margin: 0 0 10px; max-width: 78ch; }
+.muted { color: var(--page-ink2); }
+code, kbd { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+kbd { border: 1px solid var(--page-line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--card); }
+.switches { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 12px 0; margin: 18px 0 0; background: var(--page); border-bottom: 1px solid var(--page-line); }
+.sw { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--page-ink2); }
+.seg-p { display: inline-flex; border: 1px solid var(--page-line); border-radius: 8px; overflow: hidden; }
+.seg-p button { border: 0; background: none; color: var(--page-ink); font: inherit; font-size: 13px; padding: 5px 11px; cursor: pointer; }
+.seg-p button[aria-pressed="true"] { background: var(--page-ink); color: var(--page); }
+.dots { display: inline-flex; gap: 6px; }
+.dots button { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.dots button[aria-pressed="true"] { border-color: var(--page-ink); }
+.note { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; margin: 14px 0; }
+.btn-p { border: 1px solid var(--page-line); background: var(--card); color: var(--page-ink); border-radius: 8px; font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; }
+.btn-p:hover { border-color: var(--page-ink2); }
+
+ul.since { margin: 6px 0 12px; padding-left: 20px; } ul.since li { margin: 6px 0; max-width: 90ch; }
+
+/* ── YouTube copy ── */
+.yt { --yt-bg: #0f0f0f; --yt-text: #f1f1f1; --yt-text2: #aaa; --yt-raised: rgba(255,255,255,.1); --yt-outline: rgba(255,255,255,.1);
+  --yt-search-bg: #121212; --yt-search-bd: #303030; --yt-search-btn: #222; --yt-logo-ink: #fff; --yt-chip: rgba(255,255,255,.1); --yt-chip-on: #f1f1f1; --yt-chip-on-ink: #0f0f0f;
+  background: var(--yt-bg); color: var(--yt-text); font: 14px/1.4 Roboto, Arial, sans-serif; }
+body[data-theme="light"] .yt { --yt-bg: #fff; --yt-text: #0f0f0f; --yt-text2: #606060; --yt-raised: rgba(0,0,0,.05); --yt-outline: rgba(0,0,0,.1);
+  --yt-search-bg: #fff; --yt-search-bd: #d3d3d3; --yt-search-btn: #f8f8f8; --yt-logo-ink: #0f0f0f; --yt-chip: rgba(0,0,0,.05); --yt-chip-on: #0f0f0f; --yt-chip-on-ink: #fff; }
+.yt svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.yt ytd-masthead, .yt ytd-topbar-logo-renderer, .yt ytd-browse, .yt ytd-rich-grid-renderer, .yt ytd-guide-renderer, .yt ytd-guide-section-renderer,
+.yt ytd-rich-section-renderer, .yt ytd-rich-shelf-renderer, .yt ytd-statement-banner-renderer, .yt ytd-feed-filter-chip-bar-renderer { display: block; }
+.yt ytd-masthead { position: sticky; top: 0; z-index: 3; background: var(--yt-bg); }
+.yt-mast { display: flex; align-items: center; height: 56px; padding: 0 16px; gap: 16px; }
+.yt-mast .l { display: flex; align-items: center; gap: 16px; flex: none; width: 196px; }
+.yt-ibtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.yt ytd-topbar-logo-renderer a { display: flex; align-items: center; height: 56px; padding: 0 2px; color: inherit; text-decoration: none; }
+.yt-search { flex: 1; display: flex; justify-content: center; align-items: center; gap: 12px; min-width: 0; }
+.yt-search .box { flex: 1; max-width: 560px; display: flex; height: 40px; min-width: 0; }
+.yt-search .in { flex: 1; min-width: 0; border: 1px solid var(--yt-search-bd); border-right: 0; border-radius: 40px 0 0 40px; background: var(--yt-search-bg); padding: 0 16px; display: flex; align-items: center; color: var(--yt-text2); }
+.yt-search .go { width: 64px; display: grid; place-items: center; border: 1px solid var(--yt-search-bd); border-radius: 0 40px 40px 0; background: var(--yt-search-btn); }
+.yt-search .mic { background: var(--yt-raised); }
+.yt-mast .r { display: flex; align-items: center; gap: 8px; flex: none; }
+.yt-create { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; background: var(--yt-raised); font-weight: 500; }
+.yt-me { width: 32px; height: 32px; border-radius: 50%; margin: 0 6px; background: linear-gradient(135deg, #7a8b99, #4a5866); }
+.yt-body { display: flex; align-items: flex-start; }
+.yt ytd-guide-renderer { flex: none; width: 216px; padding: 8px 10px; position: sticky; top: 56px; }
+.yt ytd-guide-entry-renderer { display: flex; align-items: center; gap: 20px; height: 38px; padding: 0 12px; border-radius: 10px; white-space: nowrap; overflow: hidden; }
+.yt ytd-guide-entry-renderer[active] { background: var(--yt-raised); font-weight: 500; }
+.yt ytd-guide-section-renderer { border-bottom: 1px solid var(--yt-outline); padding: 8px 0; }
+.yt ytd-guide-section-renderer h4 { margin: 0; padding: 6px 12px; font-size: 15px; font-weight: 500; }
+.yt ytd-browse { flex: 1; min-width: 0; padding: 0 16px 0 8px; }
+.yt ytd-feed-filter-chip-bar-renderer { display: flex; gap: 10px; padding: 10px 0 16px; position: sticky; top: 56px; background: var(--yt-bg); z-index: 2; }
+.yt yt-chip-cloud-chip-renderer { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--yt-chip); font-weight: 500; white-space: nowrap; }
+.yt yt-chip-cloud-chip-renderer[selected] { background: var(--yt-chip-on); color: var(--yt-chip-on-ink); }
+.yt #contents { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.yt ytd-rich-item-renderer { display: block; width: calc(100% / 3 - 16px); margin: 0 8px 28px; }
+.yt ytd-rich-section-renderer { width: 100%; margin: 0 8px 28px; }
+.yt ytd-thumbnail { display: block; position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }
+.yt ytd-thumbnail span { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.8); color: #fff; font-size: 12px; font-weight: 500; padding: 1px 4px; border-radius: 4px; }
+.yt #details { display: flex; gap: 12px; padding-top: 10px; }
+.yt yt-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-weight: 500; font-size: 14px; }
+.yt #video-title { font-size: 15px; font-weight: 500; line-height: 21px; margin: 0 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.yt #metadata { color: var(--yt-text2); font-size: 13px; line-height: 19px; }
+.yt ytd-rich-shelf-renderer #title-container { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.yt ytd-rich-shelf-renderer #title { font-size: 20px; font-weight: 700; margin: 0; }
+.yt ytd-rich-shelf-renderer .shelf-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.yt ytd-rich-shelf-renderer[is-shorts] .shelf-items { grid-template-columns: repeat(5, 1fr); }
+.yt ytm-shorts-lockup-view-model { display: block; }
+.yt ytm-shorts-lockup-view-model .s-thumb { aspect-ratio: 9 / 16; border-radius: 12px; }
+.yt ytm-shorts-lockup-view-model h3 { font-size: 15px; margin: 8px 0 2px; font-weight: 500; }
+.yt .shorts-logo { width: 22px; height: 26px; border-radius: 6px; background: #f03; position: relative; }
+.yt .shorts-logo::after { content: ""; position: absolute; left: 8px; top: 8px; border: 5px solid transparent; border-left: 8px solid #fff; border-right: 0; }
+.yt ytd-statement-banner-renderer { border-radius: 12px; padding: 20px 22px; background: linear-gradient(110deg, #2b0a0f, #4a0d18 60%, #2b0a0f); color: #fff; display: flex; align-items: center; gap: 18px; }
+body[data-theme="light"] .yt ytd-statement-banner-renderer { background: linear-gradient(110deg, #fff0f2, #ffe1e6 60%, #fff0f2); color: #0f0f0f; }
+.yt ytd-statement-banner-renderer #title { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+.yt ytd-statement-banner-renderer #body { opacity: .8; }
+.yt ytd-statement-banner-renderer #action-button { margin-left: auto; padding: 9px 16px; border-radius: 18px; background: #fff; color: #0f0f0f; font-weight: 500; white-space: nowrap; }
+body[data-theme="light"] .yt ytd-statement-banner-renderer #action-button { background: #0f0f0f; color: #fff; }
+.yt .live { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #c00; color: #fff; }
+
+/* ── Frames ── */
+.frame { position: relative; margin-top: 16px; border-radius: 14px; overflow: hidden; box-shadow: var(--frame-shadow); height: 660px; }
+.frame .yt { height: 100%; overflow: auto; overscroll-behavior: contain; }
+.frame-cap { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 34px; }
+.frame-cap p { margin: 2px 0 0; }
+
+/* ── BYTE dev UI (popup tokens) ── */
+/* z-index scale: 15 outline · 16 label · 20 bar, tray, map · 22 menu · 24 preview · 26 tooltip · 30 toast */
+.frame .yt { scrollbar-width: none; }
+.frame .yt::-webkit-scrollbar { display: none; }
+.dev { --paper: #18181b; --paper-a: rgba(24,24,27,.9); --ink: #f4f4f5; --ink2: #a1a1aa; --ink3: #71717a;
+  --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12); --wash: rgba(255,255,255,.06); --wash2: rgba(255,255,255,.1); --field: rgba(0,0,0,.28);
+  --hi: inset 0 1px 0 rgba(255,255,255,.06); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px -8px rgba(0,0,0,.6);
+  font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+body[data-theme="light"] .dev { --paper: #ffffff; --paper-a: rgba(255,255,255,.9); --ink: #18181b; --ink2: #52525b; --ink3: #a1a1aa;
+  --line: rgba(0,0,0,.06); --line2: rgba(0,0,0,.1); --wash: rgba(0,0,0,.04); --wash2: rgba(0,0,0,.07); --field: rgba(0,0,0,.03);
+  --hi: inset 0 1px 0 rgba(255,255,255,.7); --shadow: 0 1px 2px rgba(0,0,0,.06), 0 10px 28px -10px rgba(0,0,0,.22); }
+/* No specificity, so each button's own class sets its colour (Copy prompt's dark text on the accent) */
+:where(.dev) button { font: inherit; color: inherit; }
+.dev :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dev kbd { display: inline-block; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--line2); border-radius: 5px; background: var(--wash);
+  color: var(--ink2); font: 500 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+.surface { position: absolute; z-index: 20; background: var(--paper-a); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--line2); box-shadow: var(--hi), var(--shadow); }
+/* Line icons only: the BYTE mark paints itself (fill on its own <svg>) */
+.dev svg[aria-hidden="true"] { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Quiet buttons: one look for every control but the one that matters */
+.q { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  color: var(--ink2); font-weight: 500; white-space: nowrap; user-select: none; }
+.q:hover:not(:disabled), .q[aria-expanded="true"] { background: var(--wash); color: var(--ink); }
+.q:disabled { opacity: .35; cursor: default; }
+.q svg { width: 15px; height: 15px; flex: none; }
+.q svg.chev { width: 12px; height: 12px; color: var(--ink3); stroke-width: 2; }
+.q.icon { width: 32px; padding: 0; justify-content: center; }
+.q.sm { width: 28px; height: 28px; border-radius: 7px; }
+.q[data-held="true"] { background: var(--ink); color: var(--paper); }
+.primary { height: 32px; padding: 0 13px; border: 0; border-radius: 8px; background: var(--accent-text-fill, var(--accent)); color: var(--on-accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.primary:hover:not(:disabled) { filter: brightness(1.05); }
+.primary:disabled { opacity: .35; cursor: default; }
+.link { height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--ink2); cursor: pointer; font-size: 12.5px; font-weight: 500; }
+.link:hover { background: var(--wash); color: var(--ink); }
+
+/* The bar (M1, made calmer) */
+.bar { left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 13px; white-space: nowrap; }
+.bar .mark { display: grid; place-items: center; width: 28px; height: 32px; }
+.bar .mark svg { stroke: none; }
+.bar .sep { width: 1px; height: 18px; background: var(--line2); margin: 0 5px; }
+.bar .tool { color: var(--ink); }
+.bar .pick-t .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink3); }
+.bar .pick-t[aria-pressed="true"] { color: var(--ink); }
+.bar .pick-t[aria-pressed="true"] .dot { background: var(--accent); }
+.bar .count { color: var(--ink); }
+.bar .count .n { min-width: 9px; text-align: right; }
+.bar .count[aria-expanded="true"] svg.chev { transform: rotate(180deg); }
+
+/* Tool menu, opens upward from the tool button */
+.menu { z-index: 22; width: 236px; padding: 4px; border-radius: 11px; transform-origin: 0 100%; }
+.menu[hidden] { display: none; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; cursor: pointer; text-align: left; color: var(--ink); font-weight: 500; }
+.mi:hover, .mi:focus-visible { background: var(--wash2); outline: none; }
+.mi svg { width: 15px; height: 15px; flex: none; color: var(--ink2); }
+.mi .grow { flex: 1; }
+.mi .tick { width: 14px; height: 14px; color: var(--ink); }
+.menu .mf { display: flex; align-items: center; gap: 6px; margin: 4px -4px -4px; padding: 7px 12px 8px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 12px; }
+
+/* The list of what you hid: names only; details on demand */
+.tray { left: calc(50% - 200px); bottom: 68px; width: 400px; max-height: 340px; border-radius: 13px; display: flex; flex-direction: column; transform-origin: 50% 100%; }
+.tray-h { display: flex; align-items: center; gap: 8px; padding: 10px 8px 4px 14px; flex: none; }
+.tray-h .t { font-weight: 600; }
+.tray-h .n { color: var(--ink3); }
+.tray-h .grow { flex: 1; }
+.rows { list-style: none; margin: 0; padding: 2px 4px 4px; overflow: auto; min-height: 0; }
+.row { border-radius: 8px; }
+.row-main { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 10px; border-radius: 8px; }
+.row.hot .row-main, .row.open .row-main { background: var(--wash); }
+.row .go { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; align-items: center; }
+.row .name { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.row .kind { color: var(--ink3); white-space: nowrap; flex: none; }
+.row .tag { flex: none; padding: 1px 7px; border-radius: 6px; background: var(--wash2); color: var(--ink2); font-size: 11.5px; font-weight: 500; }
+.row .acts { display: flex; gap: 0; opacity: 0; }
+.row.hot .acts, .row:focus-within .acts, .row.open .acts { opacity: 1; }
+.row .acts svg { width: 14px; height: 14px; }
+.opts { display: grid; grid-template-columns: 58px 1fr; gap: 8px 10px; align-items: center; padding: 8px 10px 12px; }
+.opts .ol { color: var(--ink3); font-size: 12px; }
+.opts select, .p-in { height: 28px; width: 100%; padding: 0 8px; border: 1px solid var(--line2); border-radius: 7px; background: var(--field); color: var(--ink); font: inherit; font-size: 12.5px; }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--wash); justify-self: start; }
+.seg button { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--ink2); font-size: 12.5px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.empty { padding: 2px 14px 14px; color: var(--ink2); text-wrap: pretty; }
+.empty .link { margin-left: -8px; color: var(--ink); }
+
+/* What you removed, on hover */
+.peek-card { z-index: 24; width: 256px; padding: 10px; border-radius: 12px; pointer-events: none; display: none; }
+.peek-card.on { display: block; }
+.peek-card .pk { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; color: var(--ink3); font-size: 11.5px; }
+.peek-card .thumbs { display: grid; gap: 4px; }
+.peek-card .th { border-radius: 6px; }
+.peek-card .tt { margin-top: 8px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.peek-card .ts { margin-top: 2px; color: var(--ink2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peek-card .go-hint { margin-top: 8px; color: var(--ink3); font-size: 11.5px; }
+
+/* Tooltips: the label and its key */
+.tip { position: absolute; z-index: 26; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; background: var(--ink); color: var(--paper);
+  font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; }
+.tip kbd { background: transparent; border-color: color-mix(in srgb, var(--paper) 30%, transparent); color: inherit; opacity: .75; }
+
+/* N1 · marks on the edge, N3 at rest */
+.ruler { position: absolute; z-index: 20; top: 68px; bottom: 14px; right: 3px; width: 16px; cursor: pointer; transition: opacity 120ms ease-out; }
+.ruler::before { content: ""; position: absolute; top: 0; bottom: 0; right: 4px; width: 6px; border-radius: 3px; background: var(--wash); }
+.ruler .thumb { position: absolute; right: 4px; width: 6px; border-radius: 3px; background: var(--wash2); box-shadow: inset 0 0 0 1px var(--line2); }
+.ruler .tick { position: absolute; right: 2px; width: 10px; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--accent); }
+.ruler .tick::after { content: ""; position: absolute; inset: -5px -3px; }
+.ruler.away { opacity: 0; } /* still catches the pointer, so the open map stays open at the very edge */
+/* N2 · minimap, N3 open */
+.map { top: 68px; right: 8px; padding: 8px 8px 8px 4px; border-radius: 11px; }
+.map .clip { overflow: hidden; }
+.map svg { display: block; overflow: visible; cursor: pointer; stroke: none; }
+.map .blocks { color: var(--ink); }
+.map .view { fill: var(--wash2); stroke: var(--line2); stroke-width: 1; }
+.map.n3 { transition: opacity 160ms ease-out, transform 160ms ease-out; }
+.map.n3:not(.open) { opacity: 0; transform: translateX(10px); pointer-events: none; }
+.mk { cursor: pointer; }
+.mk .hit { fill: transparent; }
+.mk .ln, .mk .tri { fill: var(--accent); }
+.mk .band { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 2; }
+.side.has-hot .mk:not(.hot), .side.has-hot .tick:not(.hot) { opacity: .3; }
+body.reduced .map.n3, body.reduced .ruler { transition: none; }
+
+/* Picking overlay */
+.pick-outline { position: absolute; z-index: 15; pointer-events: none; border: 2px solid var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 10%, transparent); display: none; }
+.pick-label { position: absolute; z-index: 16; pointer-events: none; display: none; padding: 4px 8px; border-radius: 7px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 500; white-space: nowrap; box-shadow: var(--shadow); }
+.pick-label i { font-style: normal; opacity: .65; }
+.frame.picking .yt, .frame.picking .yt * { cursor: crosshair !important; }
+.off-hint { z-index: 20; top: 64px; right: 16px; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 10px; }
+.off-hint svg { stroke: none; }
+.off-hint small { color: var(--ink3); }
+.toast { position: absolute; z-index: 30; left: 50%; top: 70px; transform: translateX(-50%); padding: 7px 12px; border-radius: 9px; background: var(--ink); color: var(--paper); font-weight: 500; pointer-events: none; opacity: 0; }
+
+/* Prompt */
+.prompt-wrap { margin-top: 14px; background: var(--card); border: 1px solid var(--page-line); border-radius: 14px; overflow: hidden; }
+.prompt-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--page-line); }
+.prompt-head .grow { flex: 1; color: var(--page-ink2); font-size: 13px; }
+pre#prompt-out { margin: 0; padding: 16px; max-height: 520px; overflow: auto; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+ul.decided { padding-left: 20px; } ul.decided li { margin: 6px 0; max-width: 90ch; }
+footer.end { margin-top: 48px; padding: 18px; border: 1px dashed var(--page-line); border-radius: 12px; font-size: 16px; }
+</style>
+</head>
+<body data-theme="dark">
+<main>
+<h1>Round 12 · Dev mode: a calmer bar, picks you can see, and a map of what you hid</h1>
+<p class="muted">21 Dec 2026 · KIV-41 · a tool for you while building BYTE. It never ships: the build strips <code>dev/</code> from the zips and the manifest.</p>
+<p><b>Since round 11</b> the bite is settled: it's the one in each frame's logo. You picked menu <b>M1</b>, and asked for:</p>
+<ul class="since">
+  <li><b>A more premium bar.</b> It now uses the accent once, on <b>Copy prompt</b>; every other control is quiet. Names and keys show in tooltips when you point at a control. <b>Undo all</b> moved into the list, and peek became an eye button you hold.</li>
+  <li><b>A calmer list, with no selectors.</b> Each pick is one line: its name and what kind of thing it is. The selector appears only in the prompt you copy. To see what you removed, point at a pick. Click it to go to that spot on the page. <b>Ship as</b>, all-or-one and a note sit behind <b>⋯</b>.</li>
+  <li><b>A map of what you hid, like VS Code's.</b> Three versions below, N1 to N3. Point at a mark to see what's gone, and click it to go there.</li>
+</ul>
+<p>Each frame is a working copy of Home with dev mode on. Three picks are already hidden, and the list is open.</p>
+
+<div class="switches" role="group" aria-label="Page switches">
+  <span class="sw">Theme <span class="seg-p" id="sw-theme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></span></span>
+  <span class="sw">Accent <span class="dots" id="sw-accent"></span></span>
+  <span class="sw">Motion <span class="seg-p" id="sw-motion"><button data-v="full">Full</button><button data-v="reduced">Reduced</button></span></span>
+  <span class="sw">Pointing at a pick shows <span class="seg-p" id="sw-hover"><button data-v="preview" aria-pressed="true">A preview</button><button data-v="place" aria-pressed="false">It in place</button></span></span>
+</div>
+
+<h2>1 · Three maps of what you hid</h2>
+<p class="muted">The bar and the list are the same in all three; only the map differs. Click the page to hide more and watch the marks appear. Keys act on the frame under your pointer:</p>
+<ul class="since muted">
+  <li><kbd>⌥⇧D</kbd> turns dev mode on and off.</li>
+  <li><kbd>H</kbd> starts picking.</li>
+  <li><kbd>Esc</kbd> closes the menu or the list first, then stops picking.</li>
+  <li>While picking, <kbd>↑</kbd> <kbd>↓</kbd> choose the bigger or smaller box.</li>
+</ul>
+
+<div class="frame-cap"><div><h3>N1 · Marks on the edge</h3><p class="muted">A thin strip on the right stands for the whole page, like the marks VS Code puts on its scrollbar. Each thing you hid is a tick where it was. Point at a tick to see what's gone, and click it to go there. The quietest version; you can drag the strip to scroll.</p></div></div>
+<div class="frame" id="frame-N1"></div>
+<div class="frame-cap"><div><h3>N2 · Minimap</h3><p class="muted">VS Code's minimap: a small drawing of the whole page on the right, with your view as a box you can drag. What you hid is marked where it was. It stays up the whole time dev mode is on, and it covers the right edge of the page.</p></div></div>
+<div class="frame" id="frame-N2"></div>
+<div class="frame-cap"><div><h3>N3 · Marks that open into the minimap</h3><p class="muted">N1's strip while you work. Point at it, or open the list, and it opens into N2's map; it folds away again when you leave. My lean: calm while you pick, and the full map when you're looking for something.</p></div></div>
+<div class="frame" id="frame-N3"></div>
+
+<h2>2 · The prompt you copy</h2>
+<p class="muted">Live from the frame you used last. On YouTube, <b>Copy prompt</b> puts exactly this on the clipboard. This is now the only place the selectors appear: Claude needs them, and you don't.</p>
+<div class="prompt-wrap"><div class="prompt-head"><span class="grow" id="prompt-src">From frame N1</span><button class="btn-p" id="prompt-copy">Copy</button></div><pre id="prompt-out"></pre></div>
+
+<h2>What I decided for you to check</h2>
+<ul class="decided">
+  <li><b>Names:</b> a pick is named by its own title ("Breaking news", "YouTube Premium") with its kind beside it. When it hides every match, it's named by its kind ("Video cards, all 15"). A tag shows only when <b>Ship as</b> isn't <b>Ask me</b>.</li>
+  <li><b>The preview is a sketch, not a copy.</b> When you pick something, dev mode notes its pictures, title and size, and the preview is drawn from those. Copying YouTube's own elements would re-run YouTube's code on them, so I don't. <b>It in place</b> shows the real thing, outlined, where it was.</li>
+  <li><b>Click a pick or a mark</b> and the page scrolls to it. The pick shows in place for under 2 seconds, then folds away again, so you see where it was.</li>
+  <li><b>The map covers the feed</b> (everything under the chips), where nearly all picks will be. A hidden thing is marked as a line where it folded away. It becomes a band when you show it.</li>
+  <li><b>On real YouTube</b>, the feed keeps growing as you scroll. The map is redrawn on the same 120 ms tick as the rest of BYTE. When the page outgrows the map, the map scrolls with you, as VS Code's does. The strip and the map sit just inside YouTube's scrollbar.</li>
+  <li><b>Motion:</b> the menu and the list rise in 150 ms and the map opens in 160 ms, all with the standard ease-out. With reduced motion, everything appears at once.</li>
+  <li><b>Kept from round 11:</b>
+    <ul>
+      <li>the approved bite;</li>
+      <li>the M1 menu, with <kbd>H</kbd> for Hide elements;</li>
+      <li><kbd>⌥⇧D</kbd>;</li>
+      <li>a pick hides every match, or <b>Only this one</b>;</li>
+      <li><b>Ship as</b> starts at <b>Ask me</b>;</li>
+      <li><code>dev/</code> never ships.</li>
+    </ul>
+  </li>
+</ul>
+
+<footer class="end">Tell Claude which map (N1, N2 or N3), whether pointing at a pick should show a preview or the thing in place, and whether the bar and the list feel right now, or what to change.</footer>
+</main>
+
+<script>
+// Pure geometry for the BYTE bite mark (the app icon) and the bitten-E wordmark.
+// No DOM, no chrome.* calls, so it runs in a content script, the popup, the
+// MV3 service worker and Node. Ported from the owner's tuner; the algorithm
+// (biteGeom, biteDist, inRound) is deliberately unchanged.
+//
+// Loaded two ways, like lib/core.js: `globalThis.ByteMark` in the extension,
+// `module.exports` when require()'d by the unit tests.
+(function (root) {
+  'use strict';
+
+  const MARK_PARAMS = Object.freeze({
+    size: 13.2, pos: 0.52, teeth: 5, tooth: 0.18, smooth: 0,
+    crumbs: 2, csize: 2.5, round: 2.6, grid: 32,
+  });
+  const DEFAULT_HEX = '#C6F135';
+  // Icon 2 (round 3): the outline tile on a tab where a feature stepped back.
+  // One neutral grey that reads on light and dark toolbars (an extension
+  // can't read the toolbar's theme).
+  const OUTLINE_HEX = '#8A8A93';
+
+  // 6x8 pixel caps with 2-pixel stems.
+  const FONT = {
+    B: ['111110', '110011', '110011', '111110', '110011', '110011', '110011', '111110'],
+    Y: ['110011', '110011', '110011', '011110', '001100', '001100', '001100', '001100'],
+    T: ['111111', '111111', '001100', '001100', '001100', '001100', '001100', '001100'],
+    E: ['111111', '110000', '110000', '111110', '110000', '110000', '110000', '111111'],
+  };
+  const WORD = 'BYTE';
+  const ADVANCE = 7;
+
+  // The bite: a jaw circle with `teeth` bumps on its rim, plus crumbs.
+  function biteGeom(W, H, scale, P) {
+    const t = P.pos;
+    const a = [W * 0.6, -scale], c = [W + scale * 0.2, -scale * 0.2], b = [W + scale, H * 0.4];
+    const lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    const ctr = t < 0.5 ? lerp(a, c, t * 2) : lerp(c, b, (t - 0.5) * 2);
+    const r = Math.max(0, P.size * scale);
+    const dx = ctr[0] - W / 2, dy = ctr[1] - H / 2, L = Math.hypot(dx, dy) || 1;
+    const d = [dx / L, dy / L];
+    const n = Math.max(1, Math.round(P.teeth));
+    const circles = [];
+    if (n === 1) circles.push([ctr[0], ctr[1], r]);
+    else {
+      const rt = Math.max(0.01, r * P.tooth), R = Math.max(0, r - rt * 0.45);
+      circles.push([ctr[0], ctr[1], R]);
+      const base = Math.atan2(-d[1], -d[0]);
+      const step = R > 0 ? 2 * Math.asin(Math.min(1, rt / R)) * 0.95 : 0;
+      for (let i = 0; i < n; i++) {
+        const th = base + (i - (n - 1) / 2) * step;
+        circles.push([ctr[0] + Math.cos(th) * R, ctr[1] + Math.sin(th) * R, rt]);
+      }
+    }
+    const crumbs = [];
+    for (let i = 0; i < Math.max(0, Math.round(P.crumbs)); i++) {
+      const ang = (i - (P.crumbs - 1) / 2) * 0.62, ca = Math.cos(ang), sa = Math.sin(ang);
+      const dir = [-(d[0] * ca - d[1] * sa), -(d[0] * sa + d[1] * ca)];
+      const dist = r * (i % 2 ? 0.5 : 0.7);
+      crumbs.push([ctr[0] + dir[0] * dist, ctr[1] + dir[1] * dist]);
+    }
+    return { circles, crumbs, k: Math.max(0, P.smooth) * scale };
+  }
+
+  // Smooth union of the teeth (signed distance; < 0 means bitten).
+  function biteDist(x, y, g) {
+    let d = Infinity;
+    for (const c of g.circles) {
+      const e = Math.hypot(x - c[0], y - c[1]) - c[2];
+      if (d === Infinity || g.k <= 0) { d = Math.min(d, e); continue; }
+      const h = Math.max(g.k - Math.abs(d - e), 0) / g.k;
+      d = Math.min(d, e) - h * h * g.k / 4;
+    }
+    return d;
+  }
+
+  function inRound(x, y, r) {
+    r = Math.min(Math.max(r, 0), 8);
+    const cx = Math.min(Math.max(x, r), 16 - r), cy = Math.min(Math.max(y, r), 16 - r);
+    return Math.hypot(x - cx, y - cy) <= r;
+  }
+
+  function gridSizeFor(px, params = MARK_PARAMS) {
+    return px <= 16 ? 16 : Math.min(params.grid, Math.max(1, Math.round(px)));
+  }
+
+  // N rows of '#' (lit) and '.' (clear), on a 16-unit tile sampled at N cells.
+  function markGrid(N, params = MARK_PARAMS) {
+    const g = biteGeom(16, 16, 1, params), s = 16 / N;
+    const cs = Math.max(params.csize, s);
+    const crumbCells = g.crumbs.map(([cx, cy]) => [
+      Math.round((cx - cs / 2) / s), Math.round((cy - cs / 2) / s), Math.max(1, Math.round(cs / s)),
+    ]);
+    const rows = [];
+    for (let y = 0; y < N; y++) {
+      let row = '';
+      for (let x = 0; x < N; x++) {
+        const px = (x + 0.5) * s, py = (y + 0.5) * s;
+        let on = inRound(px, py, params.round) && biteDist(px, py, g) >= 0;
+        if (!on) {
+          for (const [x0, y0, n] of crumbCells) {
+            if (x >= x0 && x < x0 + n && y >= y0 && y < y0 + n) { on = true; break; }
+          }
+        }
+        row += on ? '#' : '.';
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+
+  // The bite on a 16-unit tile sampled at N cells, one string per row:
+  // 'x' bitten, 'c' crumb, '.' untouched. markGrid lights the '.' cells inside
+  // the rounded tile and every 'c' cell; dev mode cuts the 'x' cells out of
+  // YouTube's play button, so both always bite the same cells.
+  function biteGrid(N, params = MARK_PARAMS) {
+    const g = biteGeom(16, 16, 1, params), s = 16 / N;
+    const cs = Math.max(params.csize, s);
+    const crumbCells = g.crumbs.map(([cx, cy]) => [
+      Math.round((cx - cs / 2) / s), Math.round((cy - cs / 2) / s), Math.max(1, Math.round(cs / s)),
+    ]);
+    const rows = [];
+    for (let y = 0; y < N; y++) {
+      let row = '';
+      for (let x = 0; x < N; x++) {
+        const crumb = crumbCells.some(([x0, y0, n]) => x >= x0 && x < x0 + n && y >= y0 && y < y0 + n);
+        row += crumb ? 'c' : biteDist((x + 0.5) * s, (y + 0.5) * s, g) < 0 ? 'x' : '.';
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  // markGrid rebuilt on biteGrid (what the build will ship); the page checks
+  // it against the shipped markGrid.
+  function markGridFromBite(N, params = MARK_PARAMS) {
+    const s = 16 / N;
+    return biteGrid(N, params).map((row, y) => [...row].map((c, x) =>
+      c === 'c' || (c === '.' && inRound((x + 0.5) * s, (y + 0.5) * s, params.round)) ? '#' : '.').join(''));
+  }
+
+  // Only #RGB / #RRGGBB reach markup or pixel data; anything else is lime.
+  function normalizeHex(hex) {
+    if (typeof hex !== 'string') return DEFAULT_HEX;
+    if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+    if (/^#[0-9a-fA-F]{3}$/.test(hex)) return '#' + [...hex.slice(1)].map(c => c + c).join('');
+    return DEFAULT_HEX;
+  }
+
+  function rgbOf(hex) {
+    const h = normalizeHex(hex);
+    return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  }
+
+  function markPixels(px, hex, params = MARK_PARAMS) {
+    const size = Math.max(1, Math.round(px));
+    return gridPixels(markGrid(gridSizeFor(size, params), params), size, hex);
+  }
+
+  // The mark's edge: a lit cell stays when a cell within `w` steps (up, down,
+  // left, right; Manhattan distance) is clear or off the tile. w = 1 at 16
+  // cells (the review's outline), 2 at 32, so the line is the same at 16px
+  // and on a 2x screen.
+  function markOutlineGrid(N, params = MARK_PARAMS) {
+    const full = markGrid(N, params);
+    const w = Math.max(1, Math.round(N / 16));
+    const lit = (x, y) => y >= 0 && y < N && x >= 0 && x < N && full[y][x] === '#';
+    return full.map((row, y) => [...row].map((c, x) => {
+      if (c !== '#') return '.';
+      for (let dy = -w; dy <= w; dy++) {
+        for (let dx = -w; dx <= w; dx++) {
+          const d = Math.abs(dx) + Math.abs(dy);
+          if (d >= 1 && d <= w && !lit(x + dx, y + dy)) return '#';
+        }
+      }
+      return '.';
+    }).join(''));
+  }
+
+  function gridPixels(grid, size, hex) {
+    const N = grid.length;
+    const [R, G, B] = rgbOf(hex);
+    const out = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      const row = grid[Math.min(N - 1, Math.floor(y * N / size))];
+      for (let x = 0; x < size; x++) {
+        if (row[Math.min(N - 1, Math.floor(x * N / size))] !== '#') continue;
+        const i = (y * size + x) * 4;
+        out[i] = R; out[i + 1] = G; out[i + 2] = B; out[i + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  function markOutlinePixels(px, hex = OUTLINE_HEX, params = MARK_PARAMS) {
+    const size = Math.max(1, Math.round(px));
+    return gridPixels(markOutlineGrid(gridSizeFor(size, params), params), size, hex);
+  }
+
+  // The BYTE logo is the popup's header, exactly: the mark sampled on its
+  // 24-cell grid at 24px, an 8px gap, then the wordmark 24px tall (16px caps).
+  // Store images, tiles and brand files scale this; they never re-sample the
+  // mark at another grid (a 32-cell mark bites differently).
+  const LOGO = Object.freeze({ grid: 24, mark: 24, gap: 8, word: 24 });
+
+  // 128x128 store icon: the logo's mark at 4px a cell (96px), centred, 16px
+  // transparent padding.
+  function storeIconPixels(hex, params = MARK_PARAMS) {
+    const out = new Uint8ClampedArray(128 * 128 * 4);
+    const mark = gridPixels(markGrid(LOGO.grid, params), 96, hex);
+    for (let y = 0; y < 96; y++) {
+      out.set(mark.subarray(y * 96 * 4, (y + 1) * 96 * 4), ((y + 16) * 128 + 16) * 4);
+    }
+    return out;
+  }
+
+  function wordmarkRects(params = MARK_PARAMS) {
+    const scale = 0.5, g = biteGeom(6, 8, scale, params);
+    const rects = [];
+    let x0 = 0;
+    [...WORD].forEach((letter, i) => {
+      FONT[letter].forEach((row, y) => [...row].forEach((c, x) => {
+        if (c !== '1') return;
+        if (i === WORD.length - 1 && biteDist(x + 0.5, y + 0.5, g) < 0) return;
+        rects.push({ x: x0 + x, y, w: 1, h: 1 });
+      }));
+      if (i === WORD.length - 1) {
+        const s = Math.max(0.6, params.csize * scale);
+        g.crumbs.forEach(([cx, cy]) => rects.push({ x: x0 + cx - s / 2, y: cy - s / 2, w: s, h: s }));
+      }
+      x0 += ADVANCE;
+    });
+    return { width: 27, height: 8, rects };
+  }
+
+  const num = n => String(+n.toFixed(3));
+
+  // One <rect> per run of lit cells, one unit per cell.
+  function gridRects(grid) {
+    let d = '';
+    grid.forEach((row, y) => {
+      for (const m of row.matchAll(/#+/g)) d += `<rect x="${m.index}" y="${y}" width="${m[0].length}" height="1"/>`;
+    });
+    return d;
+  }
+
+  function markSVG(px, hex, params = MARK_PARAMS) {
+    const size = Math.max(1, Math.round(px));
+    const grid = markGrid(gridSizeFor(size, params), params), N = grid.length;
+    const fill = normalizeHex(hex);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" fill="${fill}">${gridRects(grid)}</svg>`;
+  }
+
+  // The logo's mark alone (24-cell grid), drawn at any size.
+  function logoMarkSVG(px, hex, params = MARK_PARAMS) {
+    const size = Math.max(1, Math.round(px)), N = LOGO.grid;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" fill="${normalizeHex(hex)}">${gridRects(markGrid(N, params))}</svg>`;
+  }
+
+  // The whole logo (mark + wordmark) in the popup's own units (86 x 24),
+  // scaled to `heightPx`. The mark takes the accent; the wordmark is ink.
+  function logoSVG(heightPx, markHex, wordHex, params = MARK_PARAMS) {
+    const { width, height, rects } = wordmarkRects(params);
+    const pad = 2, k = LOGO.word / (height + pad * 2), wordX = LOGO.mark + LOGO.gap;
+    const W = wordX + width * k, H = LOGO.mark;
+    const h = Math.max(1, +heightPx || H);
+    const word = rects.map(r => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(r.w)}" height="${num(r.h)}"/>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(h * W / H)}" height="${num(h)}" viewBox="0 0 ${num(W)} ${H}" shape-rendering="crispEdges">`
+      + `<g fill="${normalizeHex(markHex)}" transform="scale(${num(LOGO.mark / LOGO.grid)})">${gridRects(markGrid(LOGO.grid, params))}</g>`
+      + `<g fill="${normalizeHex(wordHex)}" transform="translate(${num(wordX)} ${num(pad * k)}) scale(${num(k)})">${word}</g></svg>`;
+  }
+
+  function wordmarkSVG(heightPx, hex, params = MARK_PARAMS) {
+    const { width, height, rects } = wordmarkRects(params);
+    const fill = normalizeHex(hex);
+    const h = Math.max(1, +heightPx || height);
+    // Leave room above/below for the crumbs, which can sit outside the 27x8 box.
+    const pad = 2, vbH = height + pad * 2;
+    const body = rects.map(r => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(r.w)}" height="${num(r.h)}"/>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(h * width / vbH)}" height="${num(h)}" viewBox="0 ${-pad} ${width} ${vbH}" shape-rendering="crispEdges" fill="${fill}">${body}</svg>`;
+  }
+
+  const Mark = Object.freeze({
+    MARK_PARAMS,
+    biteGrid, // review page: the dev mode build adds it
+    markGridFromBite, // review page only
+    markGrid,
+    gridSizeFor,
+    markPixels,
+    OUTLINE_HEX,
+    markOutlineGrid,
+    markOutlinePixels,
+    storeIconPixels,
+    wordmarkRects,
+    markSVG,
+    wordmarkSVG,
+    LOGO,
+    logoMarkSVG,
+    logoSVG,
+  });
+
+  if (typeof module === 'object' && module.exports) module.exports = Mark;
+  else root.ByteMark = Mark;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+'use strict';
+const Mark = globalThis.ByteMark;
+const ACCENTS = [
+  { id: 'lime', name: 'Lime', accent: '#C6F135', on: '#141414' },
+  { id: 'cobalt', name: 'Cobalt', accent: '#3D5AFE', on: '#FFFFFF' },
+  { id: 'tangerine', name: 'Tangerine', accent: '#FF7A1A', on: '#1A1208' },
+  { id: 'violet', name: 'Violet', accent: '#8B5CF6', on: '#FFFFFF' },
+];
+const MOTION = { EASE: 'cubic-bezier(.2, .8, .2, 1)', HIDE_MS: 200, SHOW_MS: 260 };
+const state = { theme: 'dark', accent: ACCENTS[0], reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, hover: 'preview', lastFrame: 'N1' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ── Icons ──
+const I = {
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>',
+  shorts: '<rect x="7" y="3" width="10" height="18" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>',
+  subs: '<rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M6 5h12M8.5 2h7"/>',
+  hist: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4.5l3 2"/>',
+  list: '<path d="M4 6h12M4 11h12M4 16h7M15 15v6l5-3z"/>',
+  later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/>',
+  like: '<path d="M7 10.5v10H4v-10zM7 10.5l4-7c1.6 0 2.5 1 2.2 2.7L12.6 10H19a1.5 1.5 0 0 1 1.5 1.8l-1.4 7.2a2 2 0 0 1-2 1.5H7"/>',
+  fire: '<path d="M12 21c-4 0-7-2.6-7-6.6 0-3 2-5 3.5-6.4.2 1.8 1 3 2.2 3.6C10.5 8 12 5 14.5 3c-.3 3 1.5 5 2.8 6.6A7 7 0 0 1 19 14.4C19 18.4 16 21 12 21z"/>',
+  music: '<circle cx="7" cy="17" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 17V6l10-2v11"/>',
+  game: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>',
+  news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+  prem: '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9.5 5 2.5-5 2.5z"/>',
+  kids: '<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  cross: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  fold: '<path d="m6 15 6-6 6 6"/>',
+  unfold: '<path d="m6 9 6 6 6-6"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.4 3.7M6.6 6.6C4.6 8 3.2 10 2.5 12c1 2.5 4.5 7 9.5 7 1.9 0 3.6-.6 5-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  target: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  eye: '<path d="M2.5 12C3.8 8.6 7.4 5 12 5s8.2 3.6 9.5 7c-1.3 3.4-4.9 7-9.5 7s-8.2-3.6-9.5-7z"/><circle cx="12" cy="12" r="3"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+};
+const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+// ── The logo stand-in and BYTE's bite ──
+// Real logo: 93 × 20, play button 29 × 20 in #FF0033 with the triangle at x 11.5.
+// The bite: the button's right end is BYTE's tile (a square as tall as the
+// button), cut with Mark.biteGrid on the logo's 24-cell grid. 'x' cells are
+// cut out of the button; 'c' cells are crumbs, drawn in the button's red.
+const BTN = { w: 29, h: 20 };
+const BITE = { cells: Mark.LOGO.grid, size: 1 }; // tuners: any number
+const ZOOM_CELL = 8; // px a cell in the comparison, at 24 cells
+let uid = 0;
+const logos = [];
+function makeLogo(width = 93, { crop = false } = {}) {
+  const id = 'mk' + (++uid);
+  const vbW = crop ? BTN.w : 93;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${vbW} 20`);
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', width * 20 / vbW);
+  svg.setAttribute('overflow', 'visible');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', crop ? 'YouTube play button (stand-in), bitten' : 'YouTube (stand-in)');
+  svg.innerHTML = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-30" y="-30" width="153" height="80">
+      <rect x="-30" y="-30" width="153" height="80" fill="#fff"/><g class="cuts" fill="#000" shape-rendering="crispEdges"></g></mask></defs>
+    <g class="lg" style="transform-box: fill-box; transform-origin: center">
+      <g class="all"><g class="btn"><rect width="29" height="20" rx="5.6" fill="#FF0033"/><path d="M11.5 5.8 19 10.05 11.5 14.3z" fill="#fff"/></g>
+      <text class="word" x="32.4" y="16.7" font-family="Roboto, Arial, sans-serif" font-weight="700" font-size="19.5" textLength="59.6" lengthAdjust="spacingAndGlyphs" fill="var(--yt-logo-ink)">YouTube</text></g>
+      <g class="crumbs" shape-rendering="crispEdges"></g>
+      <g class="overlay" shape-rendering="crispEdges"></g>
+    </g>`;
+  if (crop) svg.querySelector('.word').remove(); // the zoom shows the button only
+  const L = { svg, id, bitten: false, overlay: false };
+  L.draw = (frac = 1) => drawBite(L, frac);
+  L.set = (on, animate) => {
+    L.bitten = on;
+    if (!on) { clearBite(L); return; }
+    if (animate && !state.reduced) chomp(L); else L.draw(1);
+  };
+  logos.push(L);
+  return L;
+}
+function tile() {
+  const S = BTN.h * BITE.size, N = Math.max(1, Math.round(BITE.cells));
+  return { S, N, s: S / N, tf: `translate(${BTN.w - S} 0) scale(${S / N})` };
+}
+// One <rect> per run of `ch` cells, in cell units (like lib/mark.js gridRects).
+function cellRects(rows, ch) {
+  let d = '';
+  rows.forEach((row, y) => { for (const m of row.matchAll(new RegExp(`[${ch}]+`, 'g'))) d += `<rect x="${m.index}" y="${y}" width="${m[0].length}" height="1"/>`; });
+  return d;
+}
+function clearBite(L) {
+  L.svg.querySelector('.btn').removeAttribute('mask');
+  L.svg.querySelector('.cuts').innerHTML = '';
+  L.svg.querySelector('.crumbs').innerHTML = '';
+  drawOverlay(L);
+}
+function drawBite(L, frac) {
+  const t = tile();
+  const P = frac < 1 ? Object.assign({}, Mark.MARK_PARAMS, { size: Mark.MARK_PARAMS.size * frac }) : Mark.MARK_PARAMS;
+  const rows = Mark.biteGrid(t.N, P);
+  L.svg.querySelector('.cuts').innerHTML = `<g transform="${t.tf}">${cellRects(rows, 'x')}</g>`;
+  L.svg.querySelector('.btn').setAttribute('mask', `url(#${L.id})`);
+  L.svg.querySelector('.crumbs').innerHTML = frac < 1 ? '' : `<g class="crumb-cells"><g transform="${t.tf}" fill="#FF0033">${cellRects(rows, 'c')}</g></g>`;
+  drawOverlay(L);
+}
+// BYTE's mark (its lit cells) laid over the tile, to check the cells line up.
+function drawOverlay(L) {
+  const t = tile();
+  L.svg.querySelector('.overlay').innerHTML = L.overlay
+    ? `<g transform="${t.tf}" fill="${state.accent.accent}" opacity=".6">${cellRects(Mark.markGrid(t.N), '#')}</g>` : '';
+}
+function chomp(L) {
+  const lg = L.svg.querySelector('.lg');
+  lg.getAnimations().forEach(a => a.cancel());
+  L.draw(0.55);
+  lg.animate([{ transform: 'scale(1)' }, { transform: 'scale(.95)' }], { duration: 110, easing: MOTION.EASE, fill: 'forwards' });
+  setTimeout(() => {
+    if (!L.bitten) return;
+    L.draw(1);
+    lg.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1)' }], { duration: MOTION.SHOW_MS, easing: MOTION.EASE, fill: 'forwards' });
+    const c = L.svg.querySelector('.crumb-cells');
+    if (c) c.animate([{ opacity: 0, transform: 'translateY(-2px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 40, easing: MOTION.EASE, fill: 'backwards' });
+  }, 110);
+}
+function refreshLogos() {
+  logos.forEach(L => { if (L.bitten) L.draw(1); else drawOverlay(L); });
+}
+
+// ── YouTube Home copy ──
+const VIDEOS = [
+  ['I rebuilt my desk setup from scratch (again)', 'Desk Theory', '412K views · 2 days ago', '18:04', 210],
+  ['The quiet genius of city buses', 'Transit Notes', '1.2M views · 1 week ago', '24:51', 160],
+  ['30-minute dinners that actually taste like something', 'Pan & Pantry', '88K views · 5 hours ago', '12:30', 25],
+  ['Why your phone battery dies in the cold', 'Volt Lab', '640K views · 3 weeks ago', '9:12', 195],
+  ['A week of film photography in Kyoto', 'Grain Diaries', '230K views · 4 days ago', '21:40', 340],
+  ['Learn the 5 chords behind every pop song', 'Fretwise', '2.4M views · 1 year ago', '14:02', 280],
+  ['How a lighthouse keeper spends winter', 'Far North', '97K views · 6 days ago', '31:15', 200],
+  ['Building a tiny game in 48 hours', 'Pixel Sprint', '154K views · 2 weeks ago', '27:33', 120],
+  ['The best budget headphones of the year', 'Sound Check', '803K views · 1 month ago', '16:48', 0],
+  ['Restoring a 1970s typewriter', 'Second Life Shop', '1.9M views · 8 months ago', '38:20', 30],
+  ['What happens inside a data center', 'Under the Hood', '520K views · 3 days ago', '19:55', 230],
+  ['Sunday long run: 21 km and a lot of thinking', 'Miles & Mind', '41K views · 1 day ago', '11:09', 140],
+];
+const SHORTS = [['Tiny desk cable trick', '1.1M views', 300], ['One-pan breakfast', '890K views', 20], ['Bus stop rain sounds', '320K views', 210], ['Kyoto in 30 seconds', '2.2M views', 350], ['Fold a shirt in 2 s', '5.4M views', 100]];
+const NEWS = [['Storm moves east overnight, rail services cut back', 'City Daily', '1 hour ago'], ['Summit talks run late into the night', 'World Desk', '3 hours ago'], ['Markets close higher on tech gains', 'Market Hour', '5 hours ago']];
+const thumbBg = h => `linear-gradient(135deg, hsl(${h} 45% 42%), hsl(${(h + 40) % 360} 50% 22%))`;
+const avBg = h => `hsl(${h} 40% 40%)`;
+function card([title, ch, meta, dur, hue]) {
+  return `<ytd-rich-item-renderer><ytd-thumbnail style="background:${thumbBg(hue)}"><span>${dur}</span></ytd-thumbnail>
+    <div id="details"><yt-avatar style="background:${avBg(hue)}">${esc(ch[0])}</yt-avatar><div><h3 id="video-title">${esc(title)}</h3><div id="metadata"><div id="channel-name">${esc(ch)}</div><div>${esc(meta)}</div></div></div></div></ytd-rich-item-renderer>`;
+}
+function homeHTML(L) {
+  const g = (ic, label, attrs = '') => `<ytd-guide-entry-renderer ${attrs}>${icon(ic)}<span>${label}</span></ytd-guide-entry-renderer>`;
+  return `<ytd-masthead><div class="yt-mast"><div class="l"><span class="yt-ibtn">${icon('menu')}</span><ytd-topbar-logo-renderer><a id="logo" href="#" tabindex="-1"></a></ytd-topbar-logo-renderer></div>
+      <div class="yt-search"><div class="box"><span class="in">Search</span><span class="go">${icon('search')}</span></div><span class="yt-ibtn mic">${icon('mic')}</span></div>
+      <div class="r"><span class="yt-create">${icon('plus')}Create</span><span class="yt-ibtn">${icon('bell')}</span><span class="yt-me"></span></div></div></ytd-masthead>
+    <div class="yt-body">
+      <ytd-guide-renderer>
+        <ytd-guide-section-renderer>${g('home', 'Home', 'active')}${g('shorts', 'Shorts')}${g('subs', 'Subscriptions')}</ytd-guide-section-renderer>
+        <ytd-guide-section-renderer><h4>You</h4>${g('hist', 'History')}${g('list', 'Playlists')}${g('later', 'Watch later')}${g('like', 'Liked videos')}</ytd-guide-section-renderer>
+        <ytd-guide-section-renderer><h4>Explore</h4>${g('fire', 'Trending')}${g('music', 'Music')}${g('game', 'Gaming')}${g('news', 'News')}</ytd-guide-section-renderer>
+        <ytd-guide-section-renderer id="more-from-youtube"><h4>More from YouTube</h4>${g('prem', 'YouTube Premium')}${g('music', 'YouTube Music')}${g('kids', 'YouTube Kids')}</ytd-guide-section-renderer>
+      </ytd-guide-renderer>
+      <ytd-browse page-subtype="home">
+        <ytd-feed-filter-chip-bar-renderer>${['All', 'Music', 'Gaming', 'Live', 'Podcasts', 'News', 'Cooking', 'Recently uploaded'].map((c, i) => `<yt-chip-cloud-chip-renderer${i ? '' : ' selected'}>${c}</yt-chip-cloud-chip-renderer>`).join('')}</ytd-feed-filter-chip-bar-renderer>
+        <ytd-rich-grid-renderer><div id="contents">
+          ${VIDEOS.slice(0, 6).map(card).join('')}
+          <ytd-rich-section-renderer><ytd-rich-shelf-renderer is-shorts><div id="title-container"><span class="shorts-logo"></span><h2 id="title">Shorts</h2></div>
+            <div class="shelf-items">${SHORTS.map(([t, m, h]) => `<ytm-shorts-lockup-view-model><div class="s-thumb" style="background:${thumbBg(h)}"></div><h3>${esc(t)}</h3><div id="metadata">${m}</div></ytm-shorts-lockup-view-model>`).join('')}</div></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+          ${VIDEOS.slice(6, 9).map(card).join('')}
+          <ytd-rich-section-renderer><ytd-rich-shelf-renderer><div id="title-container"><h2 id="title">Breaking news</h2></div>
+            <div class="shelf-items">${NEWS.map(([t, ch, ago], i) => `<ytd-rich-item-renderer style="width:auto;margin:0"><ytd-thumbnail style="background:${thumbBg(i * 25 + 190)}"><span class="live" style="left:6px;right:auto;background:#c00">LIVE</span></ytd-thumbnail><div id="details"><div><h3 id="video-title">${esc(t)}</h3><div id="metadata">${esc(ch)} · ${ago}</div></div></div></ytd-rich-item-renderer>`).join('')}</div></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+          ${VIDEOS.slice(9, 12).map(card).join('')}
+          <ytd-rich-section-renderer><ytd-statement-banner-renderer><div><h2 id="title">YouTube Premium</h2><div id="body">Ad-free, offline and in the background. One month free.</div></div><div id="action-button">Try it free</div></ytd-statement-banner-renderer></ytd-rich-section-renderer>
+        </div></ytd-rich-grid-renderer>
+      </ytd-browse>
+    </div>`;
+}
+
+// ── Picks: selectors, labels, HTML ──
+const STEADY_ATTRS = ['is-shorts', 'page-subtype']; // kinds of element, not states like active
+const NAMES = {
+  'ytd-rich-section-renderer': 'Section', 'ytd-rich-shelf-renderer': 'Shelf', 'ytd-rich-item-renderer': 'Video card',
+  'ytd-statement-banner-renderer': 'Banner', 'ytd-guide-entry-renderer': 'Sidebar link', 'ytd-guide-section-renderer': 'Sidebar section',
+  'ytd-feed-filter-chip-bar-renderer': 'Chip bar', 'yt-chip-cloud-chip-renderer': 'Chip', 'ytm-shorts-lockup-view-model': 'Short',
+  'ytd-thumbnail': 'Thumbnail', 'yt-avatar': 'Avatar', 'ytd-guide-renderer': 'Sidebar', 'ytd-masthead': 'Top bar',
+  'ytd-rich-grid-renderer': 'Video grid', 'ytd-topbar-logo-renderer': 'Logo',
+};
+const isCustom = el => el.tagName.includes('-');
+function attrPart(el) {
+  let s = '';
+  for (const a of STEADY_ATTRS) if (el.hasAttribute(a)) s += el.getAttribute(a) ? `[${a}="${el.getAttribute(a)}"]` : `[${a}]`;
+  return s;
+}
+function selectorFor(el, root) {
+  const tag = el.tagName.toLowerCase();
+  if (!isCustom(el)) {
+    let anc = el.parentElement; while (anc && anc !== root && !isCustom(anc)) anc = anc.parentElement;
+    const own = tag + (el.id ? '#' + el.id : '');
+    return anc && anc !== root ? `${selectorFor(anc, root)} ${own}` : own;
+  }
+  let sel = tag + attrPart(el);
+  if (el.id && /^[a-z-]+$/.test(el.id)) sel += '#' + el.id;
+  // Same tag, different kind: tell them apart by a steady attribute or a child, never by text.
+  const same = [...root.querySelectorAll(tag)].filter(o => o !== el);
+  for (const a of STEADY_ATTRS) if (!el.hasAttribute(a) && same.some(o => o.hasAttribute(a))) sel += `:not([${a}])`;
+  const kid = el.firstElementChild;
+  if (kid && isCustom(kid)) {
+    const kin = same.filter(o => o.firstElementChild);
+    if (kin.some(o => o.firstElementChild.tagName !== kid.tagName || attrPart(o.firstElementChild) !== attrPart(kid))) {
+      let k = kid.tagName.toLowerCase() + attrPart(kid);
+      for (const a of STEADY_ATTRS) if (!kid.hasAttribute(a) && kin.some(o => o.firstElementChild.tagName === kid.tagName && o.firstElementChild.hasAttribute(a))) k += `:not([${a}])`;
+      sel += `:has(> ${k})`;
+    }
+  }
+  return sel;
+}
+function labelFor(el) {
+  const tag = el.tagName.toLowerCase();
+  const kid = el.firstElementChild;
+  const named = tag === 'ytd-rich-section-renderer' && kid && NAMES[kid.tagName.toLowerCase()] ? kid.tagName.toLowerCase() : tag;
+  const name = NAMES[named] || (isCustom(el) ? tag : `<${tag}>`);
+  // Name it by its own title; a box holding many titles (a grid, a sidebar) gets none.
+  const titles = el.querySelectorAll('#title, h4, #video-title, h3');
+  const t = titles.length === 1 ? titles[0] : el.matches('ytd-guide-entry-renderer, yt-chip-cloud-chip-renderer') ? el : titles.length && el.matches('ytd-rich-section-renderer, ytd-rich-shelf-renderer') ? el.querySelector('#title') : null;
+  const text = t ? t.textContent.trim().replace(/\s+/g, ' ').slice(0, 34) : '';
+  return text ? `${name} · ${text}` : name;
+}
+function prunedHTML(el, maxDepth = 4) {
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('[data-dev-pick]').forEach(n => n.removeAttribute('data-dev-pick'));
+  clone.removeAttribute('data-dev-pick');
+  clone.removeAttribute('style');
+  (function walk(n, d) {
+    [...n.children].forEach((c, i) => {
+      for (const a of [...c.attributes]) {
+        if (a.name === 'style' || a.name === 'tabindex') c.removeAttribute(a.name);
+        else if (a.value.length > 60) c.setAttribute(a.name, a.value.slice(0, 57) + '…');
+      }
+      if (c.tagName === 'svg' || c.tagName === 'SVG') { c.replaceWith(document.createComment(' icon ')); return; }
+      if (d >= maxDepth) { c.replaceWith(document.createComment(` ${c.tagName.toLowerCase()} … `)); return; }
+      if (i >= 6) { c.replaceWith(document.createComment(' … ')); return; }
+      walk(c, d + 1);
+    });
+  })(clone, 1);
+  let html = clone.outerHTML.replace(/<!-- … -->(\s*<!-- … -->)+/g, '<!-- … more -->');
+  if (html.length > 3000) html = html.slice(0, 2990) + '\n<!-- trimmed -->';
+  return html;
+}
+function prettyHTML(html) {
+  let depth = 0;
+  return html.replace(/>\s+</g, '><').replace(/></g, '>\n<').split('\n').map(line => {
+    if (/^<\//.test(line)) depth = Math.max(0, depth - 1);
+    const out = '  '.repeat(depth) + line;
+    if (/^<[a-z][^>]*[^/]>$/i.test(line) && !/<\/[^>]+>$/.test(line) && !/^<!--/.test(line)) depth++;
+    return out;
+  }).join('\n');
+}
+const SHIP = [
+  ['ask', 'Ask me'], ['always', 'Always hidden'], ['promos', 'With Hide promos'], ['shorts', 'With Hide Shorts'], ['new', 'New switch…'],
+];
+function shipLine(p) {
+  switch (p.ship) {
+    case 'always': return 'Always hidden: no setting, BYTE hides it whenever it runs.';
+    case 'promos': return 'Under the existing **Hide promos** switch (`byte_hide_promos`).';
+    case 'shorts': return 'Under the existing **Hide Shorts** switch (`byte_hide_shorts`).';
+    case 'new': return `A new popup switch named **${p.newName || '(name it with me)'}**, off or on by default as you think fits; ask me if unsure.`;
+    default: return '**Ask me first.** Before building, ask me how this should ship: always hidden, under an existing switch (Hide promos, Hide Shorts), or as a new switch.';
+  }
+}
+function buildPrompt(F) {
+  const picks = F.picks;
+  if (!picks.length) return 'Pick something on the page first.';
+  const lines = [
+    '# Remove these YouTube elements in BYTE',
+    '',
+    'You are working in the BYTE repo: a Chrome + Firefox MV3 extension that cleans up YouTube (plain JS, no build step). Read AGENTS.md first and follow it.',
+    '',
+    `I picked ${picks.length === 1 ? 'this element' : `these ${picks.length} elements`} on youtube.com in BYTE's dev mode. Remove ${picks.length === 1 ? 'it' : 'each one'} in the real extension.`,
+  ];
+  picks.forEach((p, i) => {
+    lines.push('', `## ${i + 1}. ${p.label}`, '',
+      `- **Page:** ${p.page} (\`${p.path}\`)`,
+      `- **Ship as:** ${shipLine(p)}`,
+      `- **Selector dev mode used:** \`${p.scope === 'one' ? p.selector + '  (only the one I clicked: narrow it)' : p.selector}\``,
+      `- **Matched:** ${p.count} element${p.count === 1 ? '' : 's'} on the page${p.scope === 'one' ? '; I wanted only the first one gone' : ''}`);
+    if (p.note) lines.push(`- **My note:** ${p.note}`);
+    lines.push('- **HTML** (trimmed):', '', '```html', prettyHTML(p.html), '```');
+  });
+  lines.push('', '## How to build it', '',
+    '- Check the live DOM before trusting the selector above; YouTube renames things. Keep the selectors in one named list in `lib/core.js`.',
+    '- Fail safe: if a selector stops matching, do nothing, and never break YouTube\'s own behaviour.',
+    '- Hide with CSS in a `<style id="byte-…">` that is added or removed; don\'t remove YouTube\'s nodes.',
+    '- Tests: an offline spec with a page fragment in `test/e2e/fragments/`, and pair every "X is hidden" test with a control that shows X with the feature off.',
+    '- A new DOM feature gets a health check (`Core.HEALTH_CHECKS`).',
+    '- A visible change starts with a review page in `design/reviews/`; bump `manifest.json` and add a `CHANGELOG.md` entry.');
+  return lines.join('\n');
+}
+
+// ── Tools ──
+// The build's list (dev/dev-core.js DEV_TOOLS): one tool for now.
+const DEV_TOOLS = [{ id: 'hide', label: 'Hide elements', key: 'H', icon: 'eyeoff' }];
+
+// ── Frames ──
+const frames = {};
+const MAP_KIND = { N1: 'ruler', N2: 'map', N3: 'both' };
+const MAP_W = 104; // px: the map's drawing width; the page's feed is scaled to fit it
+const SIDE_TOP = 68, SIDE_BOTTOM = 14;
+function makeFrame(key) {
+  const root = document.getElementById('frame-' + key);
+  root.classList.add('picking');
+  root.innerHTML = `<div class="yt" id="yt-${key}"></div><div class="pick-outline"></div><div class="dev pick-label"></div><style class="hide-style"></style><div class="dev toast"></div>`;
+  const yt = root.querySelector('.yt');
+  const logo = makeLogo(93);
+  yt.innerHTML = homeHTML();
+  yt.querySelector('#logo').append(logo.svg);
+  const F = { key, kind: MAP_KIND[key], root, yt, logo, picks: [], dev: true, picking: true, peeking: false, base: null, level: 0, target: null,
+    trayOpen: true, menuOpen: false, tool: 'hide', hot: null, flash: null, openRow: null, mapOpen: key === 'N2', overSide: false, anim: null };
+  frames[key] = F;
+  F.outline = root.querySelector('.pick-outline');
+  F.label = root.querySelector('.pick-label');
+  F.style = root.querySelector('.hide-style');
+  F.toast = root.querySelector('.toast');
+  F.side = document.createElement('div'); F.side.className = 'dev side';
+  F.ui = document.createElement('div'); F.ui.className = 'dev';
+  F.card = document.createElement('div'); F.card.className = 'dev surface peek-card';
+  F.tip = document.createElement('div'); F.tip.className = 'dev tip'; F.tip.setAttribute('role', 'tooltip');
+  root.append(F.side, F.ui, F.card, F.tip);
+  logo.set(true, false);
+
+  yt.addEventListener('mousemove', e => { state.lastFrameHover = key; onHover(F, e.target); });
+  yt.addEventListener('mouseleave', () => hideOutline(F));
+  yt.addEventListener('scroll', () => { if (F.target) showOutline(F, F.target); drawView(F); });
+  yt.addEventListener('click', e => {
+    if (F.menuOpen) { e.preventDefault(); e.stopPropagation(); closeMenu(F); return; }
+    if (!F.dev || !F.picking) return;
+    e.preventDefault(); e.stopPropagation();
+    if (F.target) addPick(F, F.target);
+  }, true);
+  root.addEventListener('pointerenter', () => { state.lastFrameHover = key; });
+
+  // Seeds: the Breaking news shelf (ask me), the Premium banner (with Hide promos), one video card (only this one).
+  const news = [...yt.querySelectorAll('ytd-rich-shelf-renderer')].find(s => !s.hasAttribute('is-shorts'));
+  addPick(F, news.parentElement, { quiet: true });
+  addPick(F, yt.querySelector('ytd-statement-banner-renderer').parentElement, { quiet: true, ship: 'promos' });
+  addPick(F, yt.querySelectorAll('#contents > ytd-rich-item-renderer')[3], { quiet: true, scope: 'one' });
+  render(F);
+  layoutChanged(F);
+  wantMap(F);
+  return F;
+}
+function meaningful(el, root) {
+  while (el && el !== root && !(isCustom(el) && el.tagName !== 'SVG')) el = el.parentElement;
+  return el && el !== root ? el : null;
+}
+function climb(el, n, root) {
+  let cur = el;
+  for (let i = 0; i < n; i++) {
+    let p = cur.parentElement;
+    while (p && p !== root && !isCustom(p)) p = p.parentElement;
+    if (!p || p === root || p.tagName === 'YTD-BROWSE' || p.classList.contains('yt-body')) break;
+    cur = p;
+  }
+  return cur;
+}
+function onHover(F, el) {
+  if (!F.dev || !F.picking || F.menuOpen) return hideOutline(F);
+  const base = meaningful(el, F.yt);
+  if (!base) return hideOutline(F);
+  if (base !== F.base) { F.base = base; F.level = 0; }
+  const t = climb(base, F.level, F.yt);
+  F.target = t;
+  showOutline(F, t);
+}
+function down(F) {
+  if (!F.target || F.level === 0) return;
+  F.level--; F.target = climb(F.base, F.level, F.yt); showOutline(F, F.target);
+}
+function up(F) {
+  if (!F.target) return;
+  const next = climb(F.base, F.level + 1, F.yt);
+  if (next !== F.target) { F.level++; F.target = next; showOutline(F, next); }
+}
+// The label names the thing; the selector stays out of sight.
+function showOutline(F, t) {
+  const fr = F.root.getBoundingClientRect(), r = t.getBoundingClientRect();
+  if (!r.width || !r.height) return hideOutline(F);
+  Object.assign(F.outline.style, { display: 'block', left: r.left - fr.left + 'px', top: r.top - fr.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  const n = F.yt.querySelectorAll(selectorFor(t, F.yt)).length;
+  F.label.innerHTML = `${esc(labelFor(t))}${n > 1 ? ` <i>· ${n} like it</i>` : ''}`;
+  const top = r.top - fr.top - 30;
+  Object.assign(F.label.style, { display: 'block', left: Math.max(4, Math.min(r.left - fr.left, fr.width - 340)) + 'px', top: (top < 60 ? r.bottom - fr.top + 6 : top) + 'px' });
+}
+function hideOutline(F) { F.outline.style.display = 'none'; F.label.style.display = 'none'; F.target = null; }
+
+// What dev mode notes when you pick something, while it's still on the page:
+// its size, its pictures and its title. The preview is drawn from this.
+// (On YouTube the pictures are the thumbnails' img src; here they're the copy's colours.)
+function snapshot(el) {
+  const r = el.getBoundingClientRect();
+  const thumbEls = el.matches('ytd-thumbnail, .s-thumb') ? [el] : [...el.querySelectorAll('ytd-thumbnail, .s-thumb')];
+  const thumbs = thumbEls.slice(0, 5).map(t => ({ bg: getComputedStyle(t).backgroundImage, ratio: t.offsetWidth / Math.max(1, t.offsetHeight) }));
+  const txt = n => n ? n.textContent.trim().replace(/\s+/g, ' ') : '';
+  const heads = el.querySelectorAll('#title'), vts = el.querySelectorAll('#video-title, h3');
+  let title = '', sub = '';
+  if (heads.length) { title = txt(heads[0]); sub = txt(el.querySelector('#body')) || (thumbEls.length > 1 ? `${thumbEls.length} videos` : ''); }
+  else if (vts.length === 1) { title = txt(vts[0]); sub = txt(el.querySelector('#channel-name')); }
+  else if (vts.length > 1) title = `${vts.length} videos`;
+  else title = txt(el).slice(0, 60);
+  return { w: r.width, h: r.height, thumbs, title, sub };
+}
+
+let pickSeq = 0;
+function addPick(F, el, opts = {}) {
+  const id = 'p' + (++pickSeq);
+  const selector = selectorFor(el, F.yt);
+  const p = { id, el, selector, label: labelFor(el), page: 'Home', path: '/', scope: opts.scope || 'all', ship: opts.ship || 'ask', newName: '', note: '',
+    count: F.yt.querySelectorAll(selector).length, html: prunedHTML(el), snap: snapshot(el) };
+  el.setAttribute('data-dev-pick', id);
+  F.picks.push(p);
+  state.lastFrame = F.key;
+  hideOutline(F);
+  const targets = matches(F, p);
+  if (!opts.quiet && !state.reduced) {
+    targets.forEach(t => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.HIDE_MS, easing: 'ease-out', fill: 'forwards' }));
+    setTimeout(() => { applyStyle(F); targets.forEach(t => t.getAnimations().forEach(a => a.cancel())); layoutChanged(F); }, MOTION.HIDE_MS);
+  } else { applyStyle(F); layoutChanged(F); }
+  if (!opts.quiet) { render(F); updatePrompt(); }
+}
+function matches(F, p) {
+  return p.scope === 'one' ? [p.el] : [...F.yt.querySelectorAll(p.selector)];
+}
+function undoPick(F, id) {
+  const p = F.picks.find(x => x.id === id); if (!p) return;
+  F.picks = F.picks.filter(x => x !== p);
+  p.el.removeAttribute('data-dev-pick');
+  if (F.hot === id) setHot(F, null);
+  if (F.openRow === id) F.openRow = null;
+  applyStyle(F);
+  if (!state.reduced) matches(F, p).forEach(t => t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.SHOW_MS, easing: 'ease-out' }));
+  render(F); updatePrompt(); layoutChanged(F);
+}
+// A pick is shown (outlined, faded) while you peek, after you click to go to it,
+// or while you point at it with "It in place"; otherwise it's gone.
+function shownNow(F, p) { return F.peeking || F.flash === p.id || (state.hover === 'place' && F.hot === p.id); }
+function applyStyle(F) {
+  const scope = '#yt-' + F.key + ' ';
+  if (!F.dev) { F.style.textContent = ''; return; }
+  const selOf = p => p.scope === 'one' ? `[data-dev-pick="${p.id}"]` : p.selector;
+  // A pick being shown wins over another pick that also hides it (a card inside "all video cards").
+  const shown = F.picks.filter(p => shownNow(F, p)).map(selOf).join(', ');
+  F.style.textContent = F.picks.map(p => shownNow(F, p)
+    ? `${scope}${selOf(p)} { outline: 2px dashed var(--accent); outline-offset: -2px; opacity: .55; }`
+    : `${scope}${selOf(p)}${shown ? `:not(${shown})` : ''} { display: none !important; }`).join('\n');
+}
+function toast(F, text) {
+  F.toast.textContent = text;
+  F.toast.getAnimations().forEach(a => a.cancel());
+  F.toast.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 1800, easing: 'linear' });
+}
+function setDev(F, on) {
+  F.dev = on;
+  F.menuOpen = false; F.openRow = null; F.hot = null;
+  F.picking = on && F.tool === 'hide';
+  F.root.classList.toggle('picking', F.picking);
+  if (!F.picking) hideOutline(F);
+  F.logo.set(on, on);
+  applyStyle(F);
+  render(F);
+  layoutChanged(F);
+  toast(F, on ? 'Dev mode on' : 'Dev mode off · ⌥⇧D to come back');
+  wantMap(F);
+}
+function setPicking(F, on) {
+  F.picking = on; F.root.classList.toggle('picking', on && F.dev);
+  if (!on) hideOutline(F);
+  render(F);
+}
+function chooseTool(F, id) {
+  if (!DEV_TOOLS.some(t => t.id === id)) return;
+  F.tool = id; F.menuOpen = false;
+  setPicking(F, id === 'hide');
+  F.ui.querySelector('.tool')?.focus({ preventScroll: true });
+}
+function openMenu(F) { F.menuOpen = true; F.trayOpen = false; F.openRow = null; F.anim = 'menu'; setHot(F, null); hideOutline(F); render(F); wantMap(F); focusMenu(F); }
+function closeMenu(F) { F.menuOpen = false; render(F); F.ui.querySelector('.tool')?.focus({ preventScroll: true }); }
+function setTray(F, on) {
+  F.trayOpen = on; F.menuOpen = false;
+  if (on) F.anim = 'tray'; else { F.openRow = null; setHot(F, null); }
+  render(F);
+  wantMap(F);
+}
+function focusMenu(F) {
+  const items = [...F.ui.querySelectorAll('.menu .mi')];
+  (items.find(b => b.getAttribute('aria-checked') === 'true') || items[0])?.focus({ preventScroll: true });
+}
+function moveInMenu(F, dir) {
+  const items = [...F.ui.querySelectorAll('.menu .mi')]; if (!items.length) return;
+  const i = items.indexOf(document.activeElement);
+  items[(i + dir + items.length) % items.length].focus({ preventScroll: true });
+}
+
+// ── Names: what a pick is, in words ──
+const plural = k => k.endsWith('f') ? k.slice(0, -1) + 'ves' : k + 's';
+function rowName(p) {
+  const [kind, ...rest] = p.label.split(' · ');
+  const short = rest.join(' · ');
+  // The label cuts titles at 34 characters; the snapshot keeps the whole one.
+  const title = short && p.snap.title && p.snap.title.startsWith(short.slice(0, 20)) ? p.snap.title : short;
+  if (p.scope === 'all' && p.count > 1) return { name: plural(kind), kind: `all ${p.count}` };
+  if (p.scope === 'one' && p.count > 1) return { name: title || kind, kind: title ? `${kind}, this one` : 'this one' };
+  return { name: title || kind, kind: title ? kind : '' };
+}
+const SHIP_SHORT = { always: 'Always', promos: 'Hide promos', shorts: 'Hide Shorts' };
+const shipShort = p => p.ship === 'new' ? (p.newName || 'New switch') : SHIP_SHORT[p.ship];
+
+// ── Rendering: bar, menu, list ──
+const markIcon = (px = 16) => Mark.logoMarkSVG(px, state.accent.accent);
+function barHTML(F) {
+  const n = F.picks.length, t = DEV_TOOLS.find(x => x.id === F.tool);
+  return `<div class="surface bar" role="toolbar" aria-label="Dev mode">
+    <span class="mark" aria-hidden="true">${markIcon()}</span>
+    <button class="q tool" data-act="menu" aria-haspopup="menu" aria-expanded="${F.menuOpen}" data-tip="Tools">${icon(t.icon, '')}<span>${esc(t.label)}</span>${icon('up', 'chev')}</button>
+    <span class="sep"></span>
+    <button class="q pick-t" data-act="picking" aria-pressed="${F.picking}" data-tip="${F.picking ? 'Stop picking' : 'Click things on the page to hide them'}" data-key="${F.picking ? 'Esc' : 'H'}"><span class="dot"></span>${F.picking ? 'Picking' : 'Pick'}</button>
+    <button class="q count" data-act="tray" aria-expanded="${F.trayOpen}" data-tip="${F.trayOpen ? 'Close the list' : 'What you hid'}"><span class="n">${n}</span>hidden${icon('up', 'chev')}</button>
+    <button class="q icon" data-act="peek" aria-label="Hold to see them all" data-tip="Hold to see them all"${n ? '' : ' disabled'}>${icon('eye', '')}</button>
+    <span class="sep"></span>
+    <button class="primary" data-act="copy"${n ? '' : ' disabled'}>Copy prompt</button>
+    <button class="q icon" data-act="exit" aria-label="Leave dev mode" data-tip="Leave dev mode" data-key="⌥⇧D">${icon('x', '')}</button>
+  </div>`;
+}
+function menuHTML(F) {
+  return `<div class="surface menu" role="menu" aria-label="Dev tools"${F.menuOpen ? '' : ' hidden'}>
+    ${DEV_TOOLS.map(t => `<button class="mi" role="menuitemradio" aria-checked="${t.id === F.tool}" data-act="tool" data-v="${t.id}">${icon(t.icon, '')}<span class="grow">${esc(t.label)}</span><kbd>${t.key}</kbd>${t.id === F.tool ? icon('check', 'tick') : '<span class="tick"></span>'}</button>`).join('')}
+    <div class="mf"><kbd>⌥⇧D</kbd> leaves dev mode</div></div>`;
+}
+function rowHTML(F, p) {
+  const nm = rowName(p), open = F.openRow === p.id;
+  const tag = p.ship !== 'ask' ? `<span class="tag">${esc(shipShort(p))}</span>` : '';
+  return `<li class="row${open ? ' open' : ''}${F.hot === p.id ? ' hot' : ''}" data-id="${p.id}">
+    <div class="row-main"><button class="go" data-act="go" aria-label="Go to ${esc(nm.name)} on the page"><span class="name">${esc(nm.name)}</span>${nm.kind ? `<span class="kind">${esc(nm.kind)}</span>` : ''}</button>${tag}
+      <span class="acts"><button class="q icon sm" data-act="more" aria-expanded="${open}" aria-label="Options for ${esc(nm.name)}" data-tip="Options">${icon('more', '')}</button><button class="q icon sm" data-act="undo" aria-label="Show ${esc(nm.name)} again" data-tip="Show it again">${icon('undo', '')}</button></span></div>
+    ${open ? optsHTML(p) : ''}</li>`;
+}
+function optsHTML(p) {
+  const seg = p.count > 1 ? `<span class="ol">Hide</span><span class="seg" role="group" aria-label="What to hide"><button data-act="scope" data-v="all" aria-pressed="${p.scope === 'all'}">All ${p.count}</button><button data-act="scope" data-v="one" aria-pressed="${p.scope === 'one'}">Only this one</button></span>` : '';
+  return `<div class="opts">${seg}
+    <label class="ol" for="ship-${p.id}">Ship as</label><select id="ship-${p.id}" data-act="ship">${SHIP.map(([v, t]) => `<option value="${v}"${p.ship === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    ${p.ship === 'new' ? `<label class="ol" for="nm-${p.id}">Name</label><input id="nm-${p.id}" class="p-in" data-act="newname" placeholder="e.g. Hide breaking news" value="${esc(p.newName)}">` : ''}
+    <label class="ol" for="note-${p.id}">Note</label><input id="note-${p.id}" class="p-in" data-act="notein" placeholder="For the next session (optional)" value="${esc(p.note)}">
+  </div>`;
+}
+function trayHTML(F) {
+  const n = F.picks.length;
+  const head = `<div class="tray-h"><span class="t">Hidden on Home</span><span class="n">${n}</span><span class="grow"></span>${n ? '<button class="link" data-act="undoall">Undo all</button>' : ''}</div>`;
+  if (!n) return head + `<div class="empty">Nothing hidden yet. ${F.picking ? 'Click anything on the page to hide it.' : '<button class="link" data-act="picking">Start picking</button>'}</div>`;
+  return head + `<ul class="rows">${F.picks.map(p => rowHTML(F, p)).join('')}</ul>`;
+}
+function render(F) {
+  hideTip(F);
+  if (!F.dev) {
+    F.ui.innerHTML = `<div class="surface off-hint">${markIcon(14)}<span>Press <kbd>⌥⇧D</kbd> for dev mode <small>(this hint is review-page only; YouTube shows nothing)</small></span><button class="link" data-act="on">Turn on</button></div>`;
+    hideCard(F);
+    return;
+  }
+  F.ui.innerHTML = `${F.trayOpen ? `<div class="surface tray" role="region" aria-label="What you hid">${trayHTML(F)}</div>` : ''}${menuHTML(F)}${barHTML(F)}`;
+  if (F.menuOpen) placeMenu(F);
+  if (F.anim && !state.reduced) {
+    const el = F.ui.querySelector(F.anim === 'menu' ? '.menu' : '.tray');
+    if (el) el.animate([{ opacity: 0, transform: 'translateY(6px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'ease-out' });
+  }
+  F.anim = null;
+}
+function placeMenu(F) {
+  const b = F.ui.querySelector('.tool'), m = F.ui.querySelector('.menu');
+  if (!b || !m) return;
+  const fr = F.root.getBoundingClientRect(), r = b.getBoundingClientRect();
+  Object.assign(m.style, { left: Math.max(8, r.left - fr.left - 4) + 'px', bottom: fr.bottom - r.top + 10 + 'px' });
+}
+
+// ── Pointing at a pick: what it was ──
+function setHot(F, id, from, anchor) {
+  const changed = F.hot !== id;
+  F.hot = id; F.hotFrom = id ? from : null;
+  F.ui.querySelectorAll('.row').forEach(r => r.classList.toggle('hot', r.dataset.id === id));
+  F.side.classList.toggle('has-hot', !!id);
+  F.side.querySelectorAll('[data-id]').forEach(m => m.classList.toggle('hot', m.dataset.id === id));
+  if (!id) { hideCard(F); hideTip(F); if (changed && state.hover === 'place') { applyStyle(F); layoutChanged(F); } return; }
+  const p = F.picks.find(x => x.id === id); if (!p) return;
+  if (state.hover === 'place') {
+    if (changed) { applyStyle(F); layoutChanged(F); }
+    if (from === 'mark') showTipAt(F, anchor, rowName(p).name);
+  } else showCard(F, p, from, anchor);
+}
+function cardHTML(p) {
+  const s = p.snap, nm = rowName(p), th = s.thumbs;
+  const cols = th.length === 1 ? 1 : Math.min(th.length, 5);
+  const pics = th.length ? `<div class="thumbs" style="grid-template-columns:repeat(${cols},1fr)">${th.map(t => `<div class="th" style="background:${t.bg};aspect-ratio:${t.ratio.toFixed(3)}"></div>`).join('')}</div>` : '';
+  const what = p.scope === 'all' && p.count > 1 ? `all ${p.count} hidden` : 'hidden';
+  return `<div class="pk"><span>${esc(p.label.split(' · ')[0])}</span><span>${what}</span></div>${pics}
+    ${s.title ? `<div class="tt">${esc(s.title)}</div>` : ''}${s.sub ? `<div class="ts">${esc(s.sub)}</div>` : ''}
+    ${!pics && !s.title ? `<div class="ts">No picture or text · ${Math.round(s.w)} × ${Math.round(s.h)}</div>` : ''}
+    <div class="go-hint">Click to go there</div>`;
+}
+function showCard(F, p, from, anchor) {
+  F.card.innerHTML = cardHTML(p);
+  F.card.classList.add('on');
+  const fr = F.root.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+  const cw = F.card.offsetWidth, ch = F.card.offsetHeight;
+  let x, y;
+  if (from === 'row') { const tray = F.ui.querySelector('.tray').getBoundingClientRect(); x = tray.left - fr.left - cw - 10; y = a.top - fr.top - 8; }
+  else { const side = (F.side.querySelector('.map.open, .map:not(.n3)') || F.side.querySelector('.ruler')).getBoundingClientRect(); x = side.left - fr.left - cw - 10; y = a.top + a.height / 2 - fr.top - ch / 2; }
+  y = Math.max(64, Math.min(y, fr.height - ch - 72));
+  Object.assign(F.card.style, { left: Math.max(8, x) + 'px', top: y + 'px' });
+  if (!state.reduced && !F.cardShown) F.card.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+  F.cardShown = true;
+}
+function hideCard(F) { F.card.classList.remove('on'); F.cardShown = false; }
+// Click a pick or a mark: scroll there, show it in place for a moment, fold it away again.
+function goTo(F, id) {
+  const p = F.picks.find(x => x.id === id); if (!p) return;
+  clearTimeout(F.flashT);
+  F.flash = id; applyStyle(F);
+  const el = matches(F, p).find(e => F.yt.contains(e));
+  const r = el.getBoundingClientRect(), yr = F.yt.getBoundingClientRect();
+  F.yt.scrollTo({ top: r.top - yr.top + F.yt.scrollTop - 150, behavior: state.reduced ? 'auto' : 'smooth' });
+  layoutChanged(F);
+  F.flashT = setTimeout(() => {
+    F.flash = null;
+    if (state.reduced || shownNow(F, p)) { applyStyle(F); layoutChanged(F); return; }
+    const all = matches(F, p);
+    all.forEach(t => t.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }));
+    setTimeout(() => { applyStyle(F); all.forEach(t => t.getAnimations().forEach(a => a.cancel())); layoutChanged(F); }, 180);
+  }, 1700);
+}
+
+// ── The map: N1 ruler, N2 minimap, N3 both ──
+function geometry(F) {
+  const yt = F.yt, yr = yt.getBoundingClientRect(), feed = yt.querySelector('#contents'), fr = feed.getBoundingClientRect();
+  return { yt, feed, H: yt.scrollHeight, V: yt.clientHeight, x0: fr.left, w: fr.width, docY: y => y - yr.top + yt.scrollTop };
+}
+// Where a hidden thing folded away: just after the nearest box before it that still shows.
+function spotOf(el, g) {
+  for (let n = el; n && n !== g.yt; n = n.parentElement) {
+    for (let s = n.previousElementSibling; s; s = s.previousElementSibling)
+      if (s.getClientRects().length) return g.docY(s.getBoundingClientRect().bottom) + 12;
+    for (let s = n.nextElementSibling; s; s = s.nextElementSibling)
+      if (s.getClientRects().length) return g.docY(s.getBoundingClientRect().top) - 12;
+  }
+  return null;
+}
+function collectMarks(F, g) {
+  const out = [];
+  for (const p of F.picks) for (const el of matches(F, p)) {
+    if (!g.feed.contains(el)) continue; // the map covers the feed
+    const shown = el.getClientRects().length > 0;
+    let y, h = 0;
+    if (shown) { const r = el.getBoundingClientRect(); y = g.docY(r.top); h = r.height; } else y = spotOf(el, g);
+    if (y == null) continue;
+    const k = p.id + ':' + Math.round(y / 24);
+    const m = out.find(o => o.k === k);
+    if (m) m.n++; else out.push({ k, id: p.id, y, h, n: 1 });
+  }
+  return out;
+}
+const BLOCKS = 'ytd-thumbnail, .s-thumb, #video-title, #title, #metadata, yt-avatar, ytd-statement-banner-renderer';
+function blocksSVG(F, g, s) {
+  let d = '';
+  for (const el of g.feed.querySelectorAll(BLOCKS)) {
+    if (!el.getClientRects().length) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const x = (r.left - g.x0) * s, y = g.docY(r.top) * s, w = r.width * s, h = r.height * s;
+    if (el.matches('ytd-thumbnail, .s-thumb')) d += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1.2" fill="currentColor" opacity=".2"/>`;
+    else if (el.matches('ytd-statement-banner-renderer')) d += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="currentColor" opacity=".1"/>`;
+    else if (el.matches('yt-avatar')) d += `<circle cx="${(x + w / 2).toFixed(1)}" cy="${(y + h / 2).toFixed(1)}" r="${(w / 2).toFixed(1)}" fill="currentColor" opacity=".2"/>`;
+    else { // text: one thin bar per line, like VS Code's code lines
+      const lines = Math.max(1, Math.round(r.height / 20));
+      for (let i = 0; i < lines; i++) d += `<rect x="${x.toFixed(1)}" y="${(y + (i + .35) * h / lines).toFixed(1)}" width="${(w * (i === lines - 1 && lines > 1 ? .6 : .92)).toFixed(1)}" height="1.3" rx=".6" fill="currentColor" opacity=".32"/>`;
+    }
+  }
+  return d;
+}
+function marksSVG(marks, s) {
+  return marks.map(m => {
+    const y = m.y * s, h = m.h * s;
+    return `<g class="mk" data-id="${m.id}" transform="translate(0 ${y.toFixed(1)})"><rect class="hit" x="-10" y="-6" width="${MAP_W + 12}" height="${Math.max(12, h + 12)}"/>
+      ${h > 2 ? `<rect class="band" x=".5" y="0" width="${MAP_W - 1}" height="${h.toFixed(1)}" rx="2"/>` : `<rect class="ln" x="0" y="-1" width="${MAP_W}" height="2" rx="1"/>`}<path class="tri" d="M-9 ${h > 2 ? h / 2 - 4.5 : -4.5} -3 ${h > 2 ? h / 2 : 0} -9 ${h > 2 ? h / 2 + 4.5 : 4.5}z"/></g>`;
+  }).join('');
+}
+function drawSide(F) {
+  if (!F.dev) { F.side.innerHTML = ''; return; }
+  const g = geometry(F), marks = collectMarks(F, g);
+  const avail = F.root.clientHeight - SIDE_TOP - SIDE_BOTTOM;
+  let html = '';
+  if (F.kind !== 'map') {
+    html += `<div class="ruler${F.kind === 'both' && F.mapOpen ? ' away' : ''}" role="group" aria-label="Where you hid things"><span class="thumb"></span>${marks.map(m => {
+      const top = m.y / g.H * avail, hh = m.h / g.H * avail;
+      return `<span class="tick" data-id="${m.id}" style="top:${top.toFixed(1)}px${hh > 3 ? `;height:${hh.toFixed(1)}px;margin-top:0` : ''}"></span>`;
+    }).join('')}</div>`;
+  }
+  if (F.kind !== 'ruler') {
+    const s = MAP_W / g.w, mh = g.H * s;
+    F.mapS = s; F.mapH = mh;
+    html += `<div class="surface map${F.kind === 'both' ? ' n3' : ''}${F.mapOpen ? ' open' : ''}" role="group" aria-label="Map of the page and what you hid">
+      <div class="clip" style="height:${Math.min(mh, avail - 16).toFixed(0)}px"><svg width="${MAP_W + 12}" height="${mh.toFixed(0)}" viewBox="-10 0 ${MAP_W + 12} ${mh.toFixed(0)}">
+        <g class="blocks">${blocksSVG(F, g, s)}</g><rect class="view" x="-3" width="${MAP_W + 6}" rx="3"/><g class="marks">${marksSVG(marks, s)}</g></svg></div></div>`;
+  }
+  F.side.innerHTML = html;
+  if (F.hot) F.side.querySelectorAll(`[data-id="${F.hot}"]`).forEach(m => m.classList.add('hot'));
+  drawView(F);
+}
+function drawView(F) {
+  const yt = F.yt, H = yt.scrollHeight, V = yt.clientHeight, st = yt.scrollTop;
+  const ruler = F.side.querySelector('.ruler');
+  if (ruler) { const T = ruler.clientHeight, th = ruler.querySelector('.thumb'); th.style.top = (st / H * T).toFixed(1) + 'px'; th.style.height = (V / H * T).toFixed(1) + 'px'; }
+  const map = F.side.querySelector('.map');
+  if (map) {
+    const s = F.mapS, clip = map.querySelector('.clip'), svg = clip.querySelector('svg'), view = svg.querySelector('.view');
+    const off = F.mapH > clip.clientHeight ? (st / Math.max(1, H - V)) * (F.mapH - clip.clientHeight) : 0;
+    svg.style.transform = off ? `translateY(${-off.toFixed(1)}px)` : '';
+    view.setAttribute('y', (st * s).toFixed(1)); view.setAttribute('height', (V * s).toFixed(1));
+  }
+}
+let layoutQueued = new Set();
+function layoutChanged(F) {
+  if (layoutQueued.has(F)) return;
+  layoutQueued.add(F);
+  requestAnimationFrame(() => { layoutQueued.delete(F); drawSide(F); });
+}
+// N3: the strip opens into the map while you point at it or the list is open.
+function wantMap(F) {
+  if (F.kind !== 'both') return;
+  clearTimeout(F.closeT);
+  const want = F.dev && (F.trayOpen || F.overSide);
+  if (want) setMapOpen(F, true);
+  else F.closeT = setTimeout(() => setMapOpen(F, false), 350);
+}
+function setMapOpen(F, on) {
+  if (F.mapOpen === on) return;
+  F.mapOpen = on;
+  F.side.querySelector('.map')?.classList.toggle('open', on);
+  F.side.querySelector('.ruler')?.classList.toggle('away', on);
+  if (!on && F.hot) setHot(F, null);
+}
+function scrollFromSide(F, e) {
+  const yt = F.yt, H = yt.scrollHeight, V = yt.clientHeight;
+  const ruler = e.target.closest('.ruler'), svg = e.target.closest('.map')?.querySelector('svg');
+  let y;
+  if (ruler) { const r = ruler.getBoundingClientRect(); y = (e.clientY - r.top) / r.height * H; }
+  else if (svg) { const r = svg.getBoundingClientRect(); y = (e.clientY - r.top) / F.mapS; }
+  else return;
+  yt.scrollTop = y - V / 2;
+}
+function wireSide(F) {
+  F.side.addEventListener('pointerover', e => {
+    if (e.target.closest('.ruler, .map')) { F.overSide = true; wantMap(F); }
+  });
+  F.side.addEventListener('pointerout', e => {
+    const to = e.relatedTarget;
+    if (!(to && to.closest && to.closest('.side'))) { F.overSide = false; wantMap(F); }
+  });
+  F.side.addEventListener('pointerdown', e => {
+    const m = e.target.closest('[data-id]');
+    if (m) { e.preventDefault(); state.lastFrame = F.key; goTo(F, m.dataset.id); return; }
+    if (!e.target.closest('.ruler, .map')) return;
+    e.preventDefault();
+    const zone = e.target.closest('.ruler, .map');
+    zone.setPointerCapture(e.pointerId);
+    scrollFromSide(F, e);
+    const move = ev => scrollFromSide(F, Object.assign({}, { clientY: ev.clientY, target: zone }));
+    const up = () => { zone.removeEventListener('pointermove', move); zone.removeEventListener('pointerup', up); zone.removeEventListener('pointercancel', up); };
+    zone.addEventListener('pointermove', move); zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+  });
+}
+
+// ── Tooltips ──
+function hideTip(F) { clearTimeout(F.tipT); F.tip.style.opacity = 0; F.tipEl = null; }
+function placeTip(F, el, html) {
+  F.tip.innerHTML = html;
+  const fr = F.root.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const tw = F.tip.offsetWidth, th = F.tip.offsetHeight;
+  const sideways = el.closest('.side');
+  const x = sideways ? r.left - fr.left - tw - 10 : r.left - fr.left + r.width / 2 - tw / 2;
+  const y = sideways ? r.top - fr.top + r.height / 2 - th / 2 : r.top - fr.top - th - 8;
+  Object.assign(F.tip.style, { left: Math.max(6, Math.min(x, fr.width - tw - 6)) + 'px', top: y + 'px', opacity: 1 });
+  F.tipShownAt = performance.now();
+}
+function showTipAt(F, el, text) { placeTip(F, el, esc(text)); }
+function wireTips(F) {
+  const show = el => placeTip(F, el, `${esc(el.dataset.tip)}${el.dataset.key ? `<kbd>${esc(el.dataset.key)}</kbd>` : ''}`);
+  F.ui.addEventListener('pointerover', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el || el === F.tipEl || el.getAttribute('aria-expanded') === 'true') return;
+    const warm = F.tip.style.opacity === '1' || performance.now() - (F.tipHiddenAt || 0) < 400;
+    hideTip(F); F.tipEl = el;
+    F.tipT = setTimeout(() => show(el), warm ? 0 : 450);
+  });
+  F.ui.addEventListener('pointerout', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    if (F.tip.style.opacity === '1') F.tipHiddenAt = performance.now();
+    hideTip(F);
+  });
+  F.ui.addEventListener('pointerdown', () => hideTip(F));
+  F.ui.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el && el.matches(':focus-visible')) { F.tipEl = el; show(el); } });
+  F.ui.addEventListener('focusout', () => hideTip(F));
+}
+
+// ── Wiring ──
+function pickOf(F, el) { const li = el.closest('.row'); return li && F.picks.find(p => p.id === li.dataset.id); }
+async function copyPrompt(F, btn) {
+  const text = buildPrompt(F);
+  try { await navigator.clipboard.writeText(text); } catch (_) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  if (btn) { const old = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = old; }, 1400); }
+}
+function wireUI(F) {
+  wireTips(F);
+  wireSide(F);
+  F.ui.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act; state.lastFrame = F.key;
+    if (act === 'undo') undoPick(F, pickOf(F, b).id);
+    else if (act === 'undoall') { [...F.picks].forEach(p => p.el.removeAttribute('data-dev-pick')); F.picks = []; F.openRow = null; setHot(F, null); applyStyle(F); render(F); layoutChanged(F); }
+    else if (act === 'copy') copyPrompt(F, b);
+    else if (act === 'exit') setDev(F, false);
+    else if (act === 'on') setDev(F, true);
+    else if (act === 'picking') setPicking(F, !F.picking);
+    else if (act === 'tray') setTray(F, !F.trayOpen);
+    else if (act === 'menu') { if (F.menuOpen) closeMenu(F); else openMenu(F); }
+    else if (act === 'tool') chooseTool(F, b.dataset.v);
+    else if (act === 'go') goTo(F, pickOf(F, b).id);
+    else if (act === 'more') { const p = pickOf(F, b); F.openRow = F.openRow === p.id ? null : p.id; render(F); }
+    else if (act === 'scope') { const p = pickOf(F, b); p.scope = b.dataset.v; applyStyle(F); render(F); layoutChanged(F); }
+    updatePrompt();
+  });
+  F.ui.addEventListener('change', e => {
+    if (e.target.dataset.act === 'ship') { const p = pickOf(F, e.target); p.ship = e.target.value; render(F); updatePrompt();
+      if (p.ship === 'new') F.ui.querySelector(`[data-id="${p.id}"] [data-act=newname]`).focus(); }
+  });
+  F.ui.addEventListener('input', e => {
+    const p = pickOf(F, e.target); if (!p) return;
+    if (e.target.dataset.act === 'newname') { p.newName = e.target.value.trim(); }
+    if (e.target.dataset.act === 'notein') p.note = e.target.value.trim();
+    state.lastFrame = F.key; updatePrompt();
+  });
+  // Pointing at a row or a mark shows what it hid. Worked out on every move, not from
+  // enter/leave events: a row redrawn under the pointer never gets its leave event.
+  F.root.addEventListener('pointermove', e => {
+    const t = e.target.closest ? e.target : e.target.parentElement;
+    const row = t.closest('.row'), mark = t.closest('.side [data-id]');
+    const hit = row ? ['row', row] : mark ? ['mark', mark] : null;
+    if (!hit) { if (F.hot) setHot(F, null); return; }
+    const [from, el] = hit;
+    if (F.hot !== el.dataset.id || F.hotFrom !== from) setHot(F, el.dataset.id, from, el);
+  });
+  F.root.addEventListener('pointerleave', () => { if (F.hot) setHot(F, null); });
+  const peek = on => { F.peeking = on; applyStyle(F); layoutChanged(F); const b = F.ui.querySelector('[data-act=peek]'); if (b) b.dataset.held = on; };
+  F.ui.addEventListener('pointerdown', e => { const b = e.target.closest('[data-act=peek]:not(:disabled)'); if (b) { b.setPointerCapture(e.pointerId); peek(true); } });
+  F.ui.addEventListener('pointerup', () => { if (F.peeking) peek(false); });
+  F.ui.addEventListener('pointercancel', () => F.peeking && peek(false));
+}
+
+// ── Keys: act on the frame under the pointer ──
+document.addEventListener('keydown', e => {
+  const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+  const F = frames[state.lastFrameHover || state.lastFrame];
+  if (!F) return;
+  if (e.altKey && e.shiftKey && e.code === 'KeyD' && !typing) { e.preventDefault(); setDev(F, !F.dev); return; }
+  if (typing || !F.dev) return;
+  if (F.menuOpen) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveInMenu(F, e.key === 'ArrowDown' ? 1 : -1); return; }
+    if (e.key === 'Escape') { e.preventDefault(); closeMenu(F); return; }
+  }
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+    const t = DEV_TOOLS.find(x => x.key.toLowerCase() === e.key.toLowerCase());
+    if (t) { e.preventDefault(); chooseTool(F, t.id); return; }
+  }
+  if (e.key === 'Escape') { if (F.trayOpen) setTray(F, false); else if (F.picking) setPicking(F, false); }
+  else if (e.key === 'ArrowUp' && F.picking && F.target) { e.preventDefault(); up(F); }
+  else if (e.key === 'ArrowDown' && F.picking && F.target) { e.preventDefault(); down(F); }
+});
+
+// ── Prompt section ──
+function updatePrompt() {
+  const F = frames[state.lastFrame]; if (!F) return;
+  document.getElementById('prompt-src').textContent = `From frame ${F.key} · ${F.picks.length} pick${F.picks.length === 1 ? '' : 's'}`;
+  document.getElementById('prompt-out').textContent = buildPrompt(F);
+}
+document.getElementById('prompt-copy').addEventListener('click', e => copyPrompt(frames[state.lastFrame], e.target));
+
+// ── Page switches ──
+function pressed(group, v) { group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+const swTheme = document.getElementById('sw-theme');
+swTheme.addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; state.theme = v; document.body.dataset.theme = v; pressed(swTheme, v); });
+// A fill that carries text must reach 4.5:1 with its text colour. The palette's own accent
+// is kept wherever it passes; otherwise it is darkened (or lightened, for dark text) just enough.
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function lumOf([r, g, b]) { return [r, g, b].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); }
+function ratioOf(a, b) { const [x, y] = [lumOf(a), lumOf(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); }
+function textFill(accent, on) {
+  const fg = hexRGB(on), toward = lumOf(fg) > .5 ? 0 : 255;
+  let c = hexRGB(accent);
+  for (let i = 0; i < 40 && ratioOf(c, fg) < 4.5; i++) c = c.map(v => Math.round(v + (toward - v) * .04));
+  return `rgb(${c.join(', ')})`;
+}
+function applyAccent(a) {
+  const r = document.documentElement.style;
+  r.setProperty('--accent', a.accent);
+  r.setProperty('--on-accent', a.on);
+  r.setProperty('--accent-text-fill', textFill(a.accent, a.on));
+}
+applyAccent(state.accent);
+const swAccent = document.getElementById('sw-accent');
+swAccent.innerHTML = ACCENTS.map(a => `<button data-v="${a.id}" style="background:${a.accent}" aria-label="${a.name}" aria-pressed="${a === state.accent}"></button>`).join('');
+swAccent.addEventListener('click', e => {
+  const a = ACCENTS.find(x => x.id === e.target.dataset.v); if (!a) return;
+  state.accent = a; pressed(swAccent, a.id);
+  applyAccent(a);
+  Object.values(frames).forEach(render);
+});
+const swMotion = document.getElementById('sw-motion');
+const setReduced = on => { state.reduced = on; document.body.classList.toggle('reduced', on); pressed(swMotion, on ? 'reduced' : 'full'); };
+setReduced(state.reduced);
+swMotion.addEventListener('click', e => { const v = e.target.dataset.v; if (v) setReduced(v === 'reduced'); });
+const swHover = document.getElementById('sw-hover');
+swHover.addEventListener('click', e => {
+  const v = e.target.dataset.v; if (!v) return;
+  state.hover = v; pressed(swHover, v);
+  Object.values(frames).forEach(F => { setHot(F, null); applyStyle(F); layoutChanged(F); });
+});
+
+// ── Go ──
+['N1', 'N2', 'N3'].forEach(k => wireUI(makeFrame(k)));
+state.lastFrame = 'N1';
+updatePrompt();
+if (document.fonts) document.fonts.ready.then(() => { refreshLogos(); Object.values(frames).forEach(layoutChanged); });
+</script>
+</body>
+</html>

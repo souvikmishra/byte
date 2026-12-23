@@ -69,7 +69,7 @@ function stubPage({ hideShorts, reduced = false }) {
     clearTimeout: t => { if (t) t.done = true; },
   });
   ctx.globalThis = ctx;
-  for (const f of manifest.content_scripts[0].js) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of manifest.content_scripts[0].js.filter(x => !x.startsWith('dev/'))) vm.runInContext(read(f), ctx, { filename: f });
 
   return {
     log, anims,

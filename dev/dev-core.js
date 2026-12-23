@@ -161,7 +161,9 @@
   }
 
   // What makes this one itself, by content: YouTube reuses cards for other
-  // videos, so its position says nothing. null: nothing tells it apart.
+  // videos, so its position says nothing. A part whose own words or link repeat
+  // from card to card ("More actions") is tied to its card's video (`owner`).
+  // null: nothing tells it apart.
   function keyOf(el) {
     const links = [...el.querySelectorAll('a[href]')].map(a => a.getAttribute('href') || '');
     const videoId = h => (h.match(/[?&]v=([\w-]{6,})/) || h.match(/\/shorts\/([\w-]{6,})/) || [])[1];
@@ -174,33 +176,47 @@
         return id ? { type: 'inlink', value: id } : null;
       }
     }
+    let owner = null;
+    for (let p = customParent(el); p && !owner && !PAGE_BOXES.has(tagOf(p)); p = customParent(p)) {
+      const id = one([...p.querySelectorAll('a[href]')].map(a => videoId(a.getAttribute('href') || '')));
+      if (id) owner = { tag: tagOf(p), video: id };
+    }
+    const key = (type, value) => (owner ? { type, value, owner } : { type, value });
     const href = one(links);
-    if (href && href !== '#') return { type: 'href', value: href };
-    if (clean(el.getAttribute('aria-label'))) return { type: 'label', value: el.getAttribute('aria-label') };
+    if (href && href !== '#') return key('href', href);
+    if (clean(el.getAttribute('aria-label'))) return key('label', el.getAttribute('aria-label'));
     const title = titleOf(el);
-    return title ? { type: 'title', value: title } : null;
+    if (title) return key('title', title);
+    return owner ? key('part', owner.video) : null;
   }
 
   const TAG_ATTR = 'data-byte-dev'; // dev.js puts the pick's id here when only the title tells it apart
+  const OPEN_ATTR = 'data-byte-dev-open'; // and this on whatever hides a pick that is being shown
+  // The pick's selector, inside its own card when it has one.
+  function scopedSelector(p) {
+    const o = p.scope === 'one' && p.key && p.key.owner;
+    return o ? `${p.selector}:is(${o.tag}:has(a[href*=${quote(o.video)}]) *)` : p.selector;
+  }
   function pickSelector(p) {
     if (p.scope !== 'one' || !p.key) return p.selector;
-    const v = p.key.value;
+    const v = p.key.value, scoped = scopedSelector(p);
     switch (p.key.type) {
       case 'video': return `${p.selector}:has(a[href*=${quote(v)}])`;
       case 'inlink': return `a[href*=${quote(v)}] ${p.selector}`;
-      case 'href': return `${p.selector}:has(a[href=${quote(v)}])`;
-      case 'label': return `${p.selector}[aria-label=${quote(v)}]`;
-      default: return `${p.selector}[${TAG_ATTR}=${quote(p.id)}]`;
+      case 'part': return scoped;
+      case 'href': return `${scoped}:has(a[href=${quote(v)}])`;
+      case 'label': return `${scoped}[aria-label=${quote(v)}]`;
+      default: return `${scoped}[${TAG_ATTR}=${quote(p.id)}]`;
     }
   }
 
   // One rule per pick, so one bad selector can't take the others with it.
-  // A shown pick wins over another pick that also covers it.
+  // A shown pick wins over another pick that also covers it, or hides its parent.
   function hideCSS(picks, shownIds = new Set(), accent = '#C6F135') {
     const shown = picks.filter(p => shownIds.has(p.id)).map(pickSelector).join(', ');
     return picks.map(p => (shownIds.has(p.id)
       ? `${pickSelector(p)} { outline: 2px dashed ${accent} !important; outline-offset: -2px !important; opacity: .55 !important; }`
-      : `${pickSelector(p)}${shown ? `:not(${shown})` : ''} { display: none !important; }`)).join('\n');
+      : `${pickSelector(p)}${shown ? `:not(${shown}):not([${OPEN_ATTR}])` : ''} { display: none !important; }`)).join('\n');
   }
 
   // ── Trimmed HTML ──────────────────────────────────────
@@ -212,7 +228,7 @@
   function attrsOf(el) {
     let out = '';
     for (const a of [...el.attributes]) {
-      if (a.name === 'style' || a.name === 'tabindex' || a.name === TAG_ATTR) continue;
+      if (a.name === 'style' || a.name === 'tabindex' || a.name === TAG_ATTR || a.name === OPEN_ATTR) continue;
       let v = a.value;
       if (a.name === 'class') {
         v = v.split(/\s+/).filter(c => c && c !== 'style-scope' && !/^(ytd|ytm|yt|tp-yt)-[a-z-]+$/.test(c)).join(' ');
@@ -265,6 +281,12 @@
     return { name: p.title || p.kind, kind: p.title ? p.kind : '' };
   }
 
+  function readKey(k) {
+    if (!k || typeof k.type !== 'string' || typeof k.value !== 'string') return null;
+    const o = k.owner;
+    return o && /^[a-z][a-z0-9-]*$/.test(o.tag) && typeof o.video === 'string'
+      ? { type: k.type, value: k.value, owner: { tag: o.tag, video: o.video } } : { type: k.type, value: k.value };
+  }
   // Stored picks ({ page kind: [pick] }); anything malformed is dropped.
   function readPicks(raw) {
     const out = {};
@@ -274,7 +296,7 @@
       const list = data && Array.isArray(data[page]) ? data[page] : [];
       const picks = list.filter(p => p && typeof p.id === 'string' && typeof p.selector === 'string' && p.selector && typeof p.kind === 'string').map(p => ({
         id: p.id, selector: p.selector, kind: p.kind, title: String(p.title || ''), path: String(p.path || '/'),
-        key: p.key && typeof p.key.type === 'string' && typeof p.key.value === 'string' ? { type: p.key.type, value: p.key.value } : null,
+        key: readKey(p.key),
         scope: p.scope === 'one' && p.key ? 'one' : 'all', count: Math.max(1, Number(p.count) || 1),
         ship: SHIP.some(([v]) => v === p.ship) ? p.ship : 'ask', newName: String(p.newName || ''), note: String(p.note || ''), html: String(p.html || ''),
         snap: { w: Number(p.snap?.w) || 0, h: Number(p.snap?.h) || 0, sub: String(p.snap?.sub || ''),
@@ -312,7 +334,7 @@
       lines.push('', `## ${i + 1}. ${p.kind}${p.title ? ` · ${cut(p.title, 60)}` : ''}`, '',
         `- **Page:** ${PAGE_NAMES[page]} (\`${p.path}\`)`,
         `- **Ship as:** ${shipLine(p)}`,
-        `- **Selector dev mode used:** ${one && p.key.type === 'title' ? `\`${p.selector}\`, only where the title is "${cut(p.key.value, 80)}"` : `\`${pickSelector(p)}\``}`,
+        `- **Selector dev mode used:** ${one && p.key.type === 'title' ? `\`${scopedSelector(p)}\`, only where the title is "${cut(p.key.value, 80)}"` : `\`${pickSelector(p)}\``}`,
         `- **Matched:** ${one ? `I want only this one gone; ${p.count} of its kind on the page (\`${p.selector}\`)` : `${p.count} element${p.count === 1 ? '' : 's'} on the page`}`);
       if (p.note) lines.push(`- **My note:** ${p.note}`);
       lines.push('- **HTML** (trimmed):', '', '```html', p.html, '```');
@@ -382,8 +404,8 @@
   }
 
   const Dev = Object.freeze({
-    DEV_TOOLS, PAGE_NAMES, SHIP, TAG_ATTR, HTML_MAX, LOGO_BUTTON,
-    kindOf, titleOf, labelFor, pickChain, baseIndex, selectorFor, keyOf, pickSelector, hideCSS,
+    DEV_TOOLS, PAGE_NAMES, SHIP, TAG_ATTR, OPEN_ATTR, HTML_MAX, LOGO_BUTTON,
+    kindOf, titleOf, labelFor, pickChain, baseIndex, selectorFor, keyOf, scopedSelector, pickSelector, hideCSS,
     trimHTML, rowName, shipShort, readPicks, buildPrompt, bitePath, biteCSS, textFill, contrast, rgb,
   });
   if (typeof module === 'object' && module.exports) module.exports = Dev;

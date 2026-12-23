@@ -143,6 +143,31 @@ test('a thing nothing tells apart says it hides all of them before the click', a
   await expect(page.locator('#byte-dev-host .pick-label')).toHaveText('Button · hides all 2');
 });
 
+test('a button that is on every card is hidden only on the card you clicked', async ({ page }) => {
+  await devHome(page);
+  await page.evaluate(() => document.querySelectorAll('yt-lockup-metadata-view-model').forEach(m => m.insertAdjacentHTML('beforeend', '<yt-icon-button aria-label="More actions" style="display:inline-block;width:24px;height:24px"></yt-icon-button>')));
+  const more = i => card(page, i).locator('yt-icon-button');
+  await more(2).hover();
+  await expect(page.locator('#byte-dev-host .pick-label')).toHaveText('Button · More actions · 20 like it');
+  await more(2).click();
+  await expect(more(2)).toBeHidden();
+  await expect(card(page, 2)).toBeVisible();
+  await expect(more(3)).toBeVisible();
+});
+
+test('going to a pick inside a card that is hidden too shows both, then hides both', async ({ page }) => {
+  await devHome(page);
+  const thumb = card(page, 1).locator('yt-thumbnail-view-model');
+  await thumb.click();
+  await expect(thumb).toBeHidden();
+  await pickCard(page, 1);
+  await act(page, 'tray').click();
+  await page.locator('#byte-dev-host .row', { hasText: 'Thumbnail' }).locator('[data-act="go"]').click();
+  await expect(thumb).toBeVisible();
+  await expect(card(page, 1)).toBeHidden();
+  await expect(page.locator('[data-byte-dev-open]')).toHaveCount(0);
+});
+
 test('pointing at a row or a mark shows what it was; a mark goes there, shows it, folds it away', async ({ page }) => {
   await devHome(page);
   await pickNews(page);

@@ -93,7 +93,11 @@
   const live = el => !el.closest('[hidden]'); // YouTube keeps the pages you left, hidden
   const rendered = el => el.getClientRects().length > 0;
   function matches(p) {
-    try { return [...document.querySelectorAll(Dev.pickSelector(p))].filter(live); } catch (_) { return []; }
+    const byTitle = p.scope === 'one' && p.key && p.key.type === 'title';
+    try {
+      return [...document.querySelectorAll(byTitle ? Dev.scopedSelector(p) : Dev.pickSelector(p))]
+        .filter(el => live(el) && (!byTitle || Dev.titleOf(el) === p.key.value));
+    } catch (_) { return []; }
   }
   // "Only this one", when nothing but the title tells it apart: mark whichever
   // element carries that title now. Writes only what changed.
@@ -112,7 +116,20 @@
   }
   const clearTags = id => document.querySelectorAll(id ? `[${Dev.TAG_ATTR}="${id}"]` : `[${Dev.TAG_ATTR}]`).forEach(el => el.removeAttribute(Dev.TAG_ATTR));
 
+  // Showing a pick also opens whatever other picks hid around it.
+  function openParents() {
+    const open = new Set();
+    const p = S.on && S.flash && S.picks.find(x => x.id === S.flash);
+    if (p) {
+      const hidden = new Set(S.picks.filter(x => x !== p).flatMap(matches));
+      for (const el of matches(p)) for (let n = el.parentElement; n; n = n.parentElement) if (hidden.has(n)) open.add(n);
+    }
+    document.querySelectorAll(`[${Dev.OPEN_ATTR}]`).forEach(el => { if (!open.has(el)) el.removeAttribute(Dev.OPEN_ATTR); });
+    open.forEach(el => { if (!el.hasAttribute(Dev.OPEN_ATTR)) el.setAttribute(Dev.OPEN_ATTR, ''); });
+  }
+
   function applyHide() {
+    openParents();
     if (!S.on) { setStyle(HIDE_ID, ''); return; }
     tagTitles();
     setStyle(HIDE_ID, S.peeking ? '' : Dev.hideCSS(S.picks, new Set(S.flash ? [S.flash] : []), S.palette.accent));
@@ -210,8 +227,9 @@
     const r = t.getBoundingClientRect();
     if (!r.width || !r.height) return clearTarget();
     const probe = { id: '', scope: 'all', selector: Dev.selectorFor(t, tag => document.getElementsByTagName(tag)) };
-    const n = matches(probe).filter(rendered).length;
-    label.replaceChildren(Dev.labelFor(t), ...(n > 1 ? [h('i', {}, Dev.keyOf(t) ? ` · ${n} like it` : ` · hides all ${n}`)] : []));
+    const n = matches(probe).filter(rendered).length, key = Dev.keyOf(t);
+    const hides = key ? matches({ ...probe, scope: 'one', key }).filter(rendered).length : n; // by a click
+    label.replaceChildren(Dev.labelFor(t), ...(n > 1 ? [h('i', {}, hides > 1 ? ` · hides ${hides === n ? 'all ' : ''}${hides}` : ` · ${n} like it`)] : []));
     placeOutline();
   }
   function placeOutline() {

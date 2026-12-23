@@ -48,6 +48,20 @@ test('names: wrappers are named after what they hold, with their own title', () 
   assert.equal(Dev.labelFor(h.root.all('ytd-rich-grid-renderer')[0]), 'Video grid');
 });
 
+test('keys: a part that repeats from card to card belongs to its own card', () => {
+  const more = () => el('yt-icon-button', { 'aria-label': 'More actions' });
+  const make = (id, b) => { const c = card(id, 'City buses'); c.children[0].children.push(b); b.parentElement = c.children[0]; const q = c.querySelectorAll; c.querySelectorAll = q; return c; };
+  const a = more(); make('vid00000001', a);
+  const key = Dev.keyOf(a);
+  assert.deepEqual(key, { type: 'label', value: 'More actions', owner: { tag: 'ytd-rich-item-renderer', video: 'vid00000001' } });
+  const p = pick({ selector: 'yt-icon-button', key, scope: 'one' });
+  assert.equal(Dev.pickSelector(p), 'yt-icon-button:is(ytd-rich-item-renderer:has(a[href*="vid00000001"]) *)[aria-label="More actions"]');
+  assert.equal(Dev.pickSelector({ ...p, scope: 'all' }), 'yt-icon-button');
+  assert.deepEqual(Dev.readPicks(JSON.stringify({ home: [p] })).home[0].key, key, 'survives a reload');
+  const plain = el('yt-icon-button'); make('vid00000002', plain);
+  assert.equal(Dev.keyOf(plain).type, 'part');
+});
+
 test('names: an unknown element reads as words, never as a tag', () => {
   for (const [tag, words] of [['yt-lockup-metadata-view-model', 'Lockup metadata'], ['ytd-some-new-renderer', 'Some new'], ['tp-yt-paper-item', 'Paper item']]) {
     assert.equal(Dev.kindOf(el(tag)), words);
@@ -94,7 +108,7 @@ test('hiding: one rule per pick; a shown pick wins over another that covers it',
   const a = pick(), b = pick({ id: 'p2', scope: 'one' });
   assert.equal(Dev.hideCSS([a]), 'ytd-rich-item-renderer { display: none !important; }');
   const css = Dev.hideCSS([a, b], new Set(['p2'])).split('\n');
-  assert.equal(css[0], 'ytd-rich-item-renderer:not(ytd-rich-item-renderer:has(a[href*="vid00000001"])) { display: none !important; }');
+  assert.equal(css[0], 'ytd-rich-item-renderer:not(ytd-rich-item-renderer:has(a[href*="vid00000001"])):not([data-byte-dev-open]) { display: none !important; }');
   assert.match(css[1], /outline: 2px dashed #C6F135/);
   assert.equal(Dev.hideCSS([]), '');
 });

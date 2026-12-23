@@ -105,13 +105,10 @@
     for (const p of S.picks) {
       const on = p.scope === 'one' && p.key && p.key.type === 'title';
       if (!on) { document.querySelectorAll(`[${Dev.TAG_ATTR}="${p.id}"]`).forEach(el => el.removeAttribute(Dev.TAG_ATTR)); continue; }
-      let els = [];
-      try { els = document.querySelectorAll(p.selector); } catch (_) { /* stored by an older version */ }
-      for (const el of els) {
-        const want = Dev.titleOf(el) === p.key.value, has = el.getAttribute(Dev.TAG_ATTR) === p.id;
-        if (want && !has) el.setAttribute(Dev.TAG_ATTR, p.id);
-        else if (!want && has) el.removeAttribute(Dev.TAG_ATTR);
-      }
+      let els = []; // only in its own card: a twin elsewhere may carry another pick's id
+      try { els = [...document.querySelectorAll(Dev.scopedSelector(p))].filter(el => Dev.titleOf(el) === p.key.value); } catch (_) { /* stored by an older version */ }
+      document.querySelectorAll(`[${Dev.TAG_ATTR}="${p.id}"]`).forEach(el => { if (!els.includes(el)) el.removeAttribute(Dev.TAG_ATTR); });
+      for (const el of els) if (el.getAttribute(Dev.TAG_ATTR) !== p.id) el.setAttribute(Dev.TAG_ATTR, p.id);
     }
   }
   const clearTags = id => document.querySelectorAll(id ? `[${Dev.TAG_ATTR}="${id}"]` : `[${Dev.TAG_ATTR}]`).forEach(el => el.removeAttribute(Dev.TAG_ATTR));

@@ -155,6 +155,19 @@ test('a button that is on every card is hidden only on the card you clicked', as
   await expect(more(3)).toBeVisible();
 });
 
+test('same-named text buttons on two cards stay hidden together', async ({ page }) => {
+  await devHome(page);
+  await page.evaluate(() => document.querySelectorAll('yt-lockup-metadata-view-model').forEach(m => m.insertAdjacentHTML('beforeend', '<ytd-button-renderer style="display:inline-block;width:60px;height:24px">Save</ytd-button-renderer>')));
+  const saveBtn = i => card(page, i).locator('ytd-button-renderer');
+  await saveBtn(2).click();
+  await expect(saveBtn(2)).toBeHidden();
+  await saveBtn(3).click();
+  await expect(saveBtn(3)).toBeHidden();
+  await tick(page);
+  await expect(saveBtn(2)).toBeHidden();
+  await expect(saveBtn(4)).toBeVisible();
+});
+
 test('going to a pick inside a card that is hidden too shows both, then hides both', async ({ page }) => {
   await devHome(page);
   const thumb = card(page, 1).locator('yt-thumbnail-view-model');

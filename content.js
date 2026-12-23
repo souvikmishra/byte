@@ -956,11 +956,12 @@
       }
       return { cssTicks: shortsCssTicks, visible };
     },
-    // Banners shown that Core.PROMO_SELECTORS should have hidden.
+    // Banners shown that Core.PROMO_SELECTORS should have hidden: some element
+    // in them reads as a listed title (wherever YouTube puts it).
     promos() {
       let visible = 0;
       for (const b of activePage().querySelectorAll(HEALTH_SEL.promoBanner)) {
-        if (isShown(b) && Core.isPromoBannerText(b.textContent)) { visible++; break; }
+        if (isShown(b) && [...b.querySelectorAll('*')].some(el => Core.isPromoBannerTitle(el.textContent))) { visible++; break; }
       }
       return { visible };
     },

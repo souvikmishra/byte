@@ -148,9 +148,10 @@ test('statement banners are only hidden by title, never all of them', () => {
     assert.doesNotMatch(t, /["\\\n]/, 'safe inside [aria-label="…"]');
     assert.ok(banners.some(s => s.includes(`[aria-label="${t}"]`)), t);
   }
-  assert.equal(Core.isPromoBannerText('\n 2 months of ad-free\n  holiday videos  Try it'), true);
-  assert.equal(Core.isPromoBannerText('Your year in music is here'), false);
-  assert.equal(Core.isPromoBannerText(null), false);
+  assert.equal(Core.isPromoBannerTitle('\n 2 months of ad-free\n  holiday videos  '), true);
+  assert.equal(Core.isPromoBannerTitle('Get 2 months of ad-free holiday videos'), false);
+  assert.equal(Core.isPromoBannerTitle('Your year in music is here'), false);
+  assert.equal(Core.isPromoBannerTitle(null), false);
 });
 
 test('the Shorts selector list is frozen', () => {

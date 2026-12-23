@@ -92,3 +92,13 @@ test('YouTube drops the labels: the banner shows, BYTE says so once, and Hide pr
   await expect(notice(page)).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('a banner whose title only contains the listed one is left alone, and not reported', async ({ page }) => {
+  const errors = await open(page, HOME);
+  await addPage(page, FRAGMENT.replaceAll('2 months of ad-free holiday videos', 'Get 2 months of ad-free holiday videos'));
+  await expect(holiday(page)).toBeVisible();
+  await confirmWindow(page);
+  expect((await status(page)).health).toEqual([]);
+  await expect(notice(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

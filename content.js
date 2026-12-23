@@ -466,17 +466,17 @@
     #byte-insight:not([data-expanded]) .byte-ib-rest { display: none; }
     #byte-insight .byte-ib-rest { margin: 0 -16px; padding: 14px 16px 6px; }
 
-    /* A1: rank · avatar · name · count, in up to four columns. */
+    /* A1: avatar · name · count, in up to four columns. */
     #byte-insight .byte-ib-rank { columns: 4 220px; column-gap: 20px; margin: 0 -8px; }
     #byte-insight .byte-rk {
       position: relative;
       display: grid;
-      grid-template-columns: 20px 22px minmax(0, 1fr) auto;
+      grid-template-columns: 22px minmax(0, 1fr) auto;
       align-items: center;
       gap: 10px;
       box-sizing: border-box;
       height: 30px;
-      padding: 0 10px 0 6px;
+      padding: 0 10px 0 8px;
       border-radius: 8px;
       break-inside: avoid;
       color: var(--byte-ink);
@@ -485,7 +485,6 @@
     }
     #byte-insight .byte-rk:hover { background: var(--byte-raised); }
     #byte-insight .byte-rk:focus-visible { box-shadow: inset 0 0 0 1.5px var(--byte-ink); }
-    #byte-insight .byte-rk-n { font-size: 11.5px; color: var(--byte-ink3); text-align: right; font-variant-numeric: tabular-nums; }
     #byte-insight .byte-rk-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #byte-insight .byte-rk-c { color: var(--byte-ink2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
     #byte-insight .byte-rk.is-loop .byte-rk-c { color: var(--byte-ink); font-weight: 600; }
@@ -876,7 +875,6 @@
           href: safeChannelHref(ch.href),
           'aria-label': ch.ariaLabel,
         }, [
-          el('span', { class: 'byte-rk-n' }, [String(ch.rank)]),
           el('span', { class: `byte-av${ch.loop ? ' is-loop' : ''}` }, [face]),
           el('span', { class: 'byte-rk-name', 'data-byte-tip': ch.name, 'data-byte-tip-clip': '' }, [ch.name]),
           el('span', { class: 'byte-rk-c' }, [String(ch.count)]),

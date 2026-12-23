@@ -400,13 +400,13 @@ test('buildInsightHTML: past STRIP_SEGMENTS, the other channels share the quiet 
   assert.deepEqual(segs.at(-1), { cls: 'byte-c-else', grow: 145, tip: '122 more channels · 145 videos' });
   assert.equal(segs.reduce((a, s) => a + s.grow, 0), 208);
 });
-test('buildInsightHTML: the panel ranks every repeat channel: rank, avatar, name, count; loop rows ringed', () => {
+test('buildInsightHTML: the panel ranks every repeat channel: avatar, name, count; loop rows ringed', () => {
   const { rest } = parts(insight([10, 9, 6, 5, 5, 5, 4, 2, 2, 1, 1]));
   assert.match(rest, /^<div class="byte-ib-rest" id="byte-insight-rest"><div class="byte-ib-rank">/);
   assert.equal(count(rest, /<a class="byte-rk[ "]/g), 9);
   assert.equal(count(rest, /<a class="byte-rk is-loop"/g), 3);
-  assert.match(rest, /<a class="byte-rk is-loop" href="\/@ch0" aria-label="1\. Channel 0, 10 videos"><span class="byte-rk-n">1<\/span><span class="byte-av is-loop"><img class="byte-av-img" loading="lazy" decoding="async" src="https:\/\/yt3.example\/0.jpg" alt=""><\/span><span class="byte-rk-name" data-byte-tip="Channel 0" data-byte-tip-clip>Channel 0<\/span><span class="byte-rk-c">10<\/span><\/a>/);
-  assert.match(rest, /<a class="byte-rk" href="\/@ch8" aria-label="9\. Channel 8, 2 videos"><span class="byte-rk-n">9<\/span><span class="byte-av">/);
+  assert.match(rest, /<a class="byte-rk is-loop" href="\/@ch0" aria-label="Channel 0, 10 videos"><span class="byte-av is-loop"><img class="byte-av-img" loading="lazy" decoding="async" src="https:\/\/yt3.example\/0.jpg" alt=""><\/span><span class="byte-rk-name" data-byte-tip="Channel 0" data-byte-tip-clip>Channel 0<\/span><span class="byte-rk-c">10<\/span><\/a>/);
+  assert.match(rest, /<a class="byte-rk" href="\/@ch8" aria-label="Channel 8, 2 videos"><span class="byte-av">/);
   // One-video channels are not ranked.
   assert.doesNotMatch(rest, /href="\/@ch9" aria-label/);
 });
@@ -452,7 +452,7 @@ test('buildInsightHTML: one-video channels: a toggle that unfolds a names-only l
 test('buildInsightHTML: singular copy', () => {
   const html = insight([1]);
   assert.match(html, /<strong>1<\/strong> channel · 1 video</);
-  assert.match(insight([2]), /aria-label="1\. Channel 0, 2 videos"/);
+  assert.match(insight([2]), /aria-label="Channel 0, 2 videos"/);
 });
 test('buildInsightHTML: escapes every value and never uses inline style', () => {
   const evil = '"><img src=x onerror=alert(1)><b title="x';

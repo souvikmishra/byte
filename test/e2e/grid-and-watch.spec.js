@@ -35,14 +35,13 @@ test.describe('Channel bar', () => {
     await expect(toggle.locator('.byte-seg').first()).toBeVisible();
     await expect(toggle.locator('.byte-ib-callout')).not.toBeEmpty();
 
-    // Clicking the row unfolds the ranked list: rank · avatar · name · count.
+    // Clicking the row unfolds the ranked list: avatar · name · count.
     const rest = page.locator('#byte-insight-rest');
     await expect(rest).toBeHidden();
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(rest).toBeVisible();
     const first = rest.locator('.byte-rk').first();
-    await expect(first.locator('.byte-rk-n')).toHaveText('1');
     await expect(first.locator('.byte-av')).toBeVisible();
     await expect(first.locator('.byte-rk-name')).not.toBeEmpty();
     await expect(first.locator('.byte-rk-c')).toHaveText(/^\d+$/);

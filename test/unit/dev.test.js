@@ -62,6 +62,14 @@ test('keys: a part that repeats from card to card belongs to its own card', () =
   assert.equal(Dev.keyOf(plain).type, 'part');
 });
 
+test('keys: a picture inside a channel link belongs to its card', () => {
+  const c = card('vid00000001', 'City buses');
+  const face = el('yt-avatar-shape'), link = el('a', { href: '/@ch' }, face);
+  c.children[0].children.push(link); link.parentElement = c.children[0];
+  assert.deepEqual(Dev.keyOf(face).owner, { tag: 'ytd-rich-item-renderer', video: 'vid00000001' });
+  assert.equal(Dev.keyOf(c.all('yt-thumbnail-view-model')[0]).type, 'inlink', 'a video link still wins');
+});
+
 test('names: an unknown element reads as words, never as a tag', () => {
   for (const [tag, words] of [['yt-lockup-metadata-view-model', 'Lockup metadata'], ['ytd-some-new-renderer', 'Some new'], ['tp-yt-paper-item', 'Paper item']]) {
     assert.equal(Dev.kindOf(el(tag)), words);

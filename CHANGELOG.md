@@ -2,10 +2,11 @@
 
 All notable changes to BYTE are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.2] - Unreleased
 
 ### Added
 - **Load all:** A button in the channel bar loads your whole feed without scrolling. Progress and Stop are in the bar, and in a small pill at the bottom when you scroll down. It pauses at every 1,000 videos and asks before going on.
+- **Hide promos:** Also hides YouTube's "2 months of ad-free holiday videos" banner on Home. Other banners stay, and so does this one if YouTube rewords its title. If a banner with that exact title still gets through, BYTE says so on the page.
 - **More colours:** Eight new ones (Sky, Mint, Forest, Sunflower, Bubblegum, Magenta, Lilac, Cocoa), making twelve. The popup's Colour row is now a list with every colour's name.
 
 ## [1.0.1] - 2026-12-20

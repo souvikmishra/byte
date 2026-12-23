@@ -16,6 +16,7 @@
   const LOAD_STYLE_ID   = 'byte-fullload-style';
   const LOAD_CSS_ID     = 'byte-load-css';
   const LOAD_PILL_ID    = 'byte-load-pill';
+  const LOAD_FLY_ID     = 'byte-load-fly';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const DURATION_ATTR   = 'data-byte-dur';
   const GHOST_STYLE_ID  = 'byte-ghost-style';
@@ -351,19 +352,24 @@
       color: var(--byte-ink2);
       font: inherit;
       font-weight: 500;
+      box-sizing: border-box;
+      justify-content: center;
+      overflow: hidden;
       white-space: nowrap;
       cursor: pointer;
       outline: none;
       transition: background-color 150ms var(--byte-ease), color 150ms var(--byte-ease), box-shadow 150ms var(--byte-ease);
     }
+    #byte-insight .byte-ib-load[data-dial] { width: 22px; margin-right: 0; padding: 0; border-radius: 50%; }
     #byte-insight .byte-ib-load:hover { background: var(--byte-tint); color: var(--byte-ink); }
     #byte-insight .byte-ib-load:active { background: var(--byte-tint2); }
     #byte-insight .byte-ib-load:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
-    #byte-insight[data-loading] .byte-ib-load { color: var(--byte-ink); }
+    #byte-insight .byte-ib-load[data-dial] { color: var(--byte-ink); }
     #byte-insight .byte-ib-load[aria-disabled] { background: none; cursor: default; }
-    #byte-insight .byte-ib-load svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #byte-insight .byte-ib-load > svg:not(.byte-dial) { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #byte-insight .byte-ib-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #byte-insight[data-loading] .byte-seg:last-child { animation: byte-live 1.1s ease-in-out var(--byte-live, 0s) infinite alternate; }
+    #byte-insight[data-loading] .byte-seg { transition: flex-grow 450ms var(--byte-ease), background-color 200ms var(--byte-ease); }
+    #byte-insight[data-loading] .byte-seg:last-child { animation: byte-live 1.1s ease-in-out infinite alternate; }
     @keyframes byte-live { to { opacity: .4; } }
     #byte-insight .byte-ib-toggle:hover { background: var(--byte-tint); }
     #byte-insight .byte-ib-toggle:active { background: var(--byte-tint2); }
@@ -464,6 +470,7 @@
     /* A1: rank · avatar · name · count, in up to four columns. */
     #byte-insight .byte-ib-rank { columns: 4 220px; column-gap: 20px; margin: 0 -8px; }
     #byte-insight .byte-rk {
+      position: relative;
       display: grid;
       grid-template-columns: 20px 22px minmax(0, 1fr) auto;
       align-items: center;
@@ -836,7 +843,7 @@
     return span;
   }
 
-  function renderInsightBar(bar, model) {
+  function renderInsightBar(bar, model, withList = true) {
     if (!model) {
       bar.replaceChildren();
       return;
@@ -899,13 +906,63 @@
         ]))),
       ]));
     }
-    // The row and its Load all button stay in place, so a click on Stop is
-    // never lost to a re-render halfway through it.
+    // Patched in place, never rebuilt: a click or a focus is not lost halfway,
+    // channel pictures don't blink, and rows can slide to their new places.
     const row = bar.querySelector(':scope > .byte-ib-row');
     if (!row) { bar.replaceChildren(el('div', { class: 'byte-ib-row' }, [toggle]), rest); return; }
-    hideTip(bar);
-    row.querySelector('.byte-ib-toggle').replaceWith(toggle);
-    bar.querySelector('.byte-ib-rest').replaceWith(rest);
+    morph(row.querySelector('.byte-ib-toggle'), toggle);
+    if (withList) glideList(bar.querySelector('.byte-ib-rest'), rest);
+  }
+
+  // A row of the panel's two lists, by its channel.
+  const rowKey = n => (n.nodeType !== 1 ? null : n.matches('.byte-rk') ? n.getAttribute('href') : n.matches('li') ? n.firstElementChild?.getAttribute('href') : null);
+
+  // Makes `a` look like `b`, reusing a's nodes. List rows are matched by channel,
+  // the rest by position. aria-expanded is syncToggles' to write.
+  function morph(a, b) {
+    if (a.nodeName !== b.nodeName) { a.replaceWith(b); return b; }
+    if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return a; }
+    for (const { name } of [...a.attributes]) if (name !== 'style' && !b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of b.attributes) if (name !== 'style' && name !== 'aria-expanded' && a.getAttribute(name) !== value) a.setAttribute(name, value);
+    if (a.style.cssText !== b.style.cssText) a.style.cssText = b.style.cssText;
+    const rows = new Map();
+    for (const n of a.childNodes) { const k = rowKey(n); if (k) rows.set(k, n); }
+    let at = a.firstChild;
+    for (const n of [...b.childNodes]) {
+      const old = rowKey(n) ? rows.get(rowKey(n)) : at && !rowKey(at) ? at : null;
+      const next = old ? morph(old, n) : n;
+      if (old && old === at) at = next.nextSibling;
+      else a.insertBefore(next, at);
+    }
+    while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
+    return a;
+  }
+
+  // Patches the panel; when it is open and on screen, its rows slide to their
+  // new places, new ones fade in and the panel grows instead of jumping.
+  function glideList(rest, fresh) {
+    const shown = insightExpanded && canAnimate() && !document.hidden && rest.getClientRects().length > 0 && barSeen;
+    if (!shown) { morph(rest, fresh); return; }
+    const rowsOf = () => [...rest.querySelectorAll('.byte-rk, .byte-ib-ones-cols li')].filter(n => Core.inView(n.getBoundingClientRect(), innerHeight, 0)).slice(0, L.GLIDE_MAX);
+    const was = new Map(rowsOf().map(n => [n, n.getBoundingClientRect()])); // as seen, mid-slide included
+    const from = rest.getBoundingClientRect().height;
+    for (const a of glides) a.cancel();
+    glides = [];
+    morph(rest, fresh);
+    const to = rest.getBoundingClientRect().height;
+    const run = (n, frames, ms) => glides.push(n.animate(frames, { id: M.ANIM_ID, duration: ms, easing: M.EASE }));
+    for (const n of rowsOf()) {
+      const a = was.get(n), b = n.getBoundingClientRect();
+      if (!a) run(n, [{ opacity: 0 }, { opacity: 1 }], M.UNFOLD_MS);
+      // Another column: rows crossing each other would be noise, so it fades over.
+      else if (Math.abs(a.left - b.left) > 1) run(n, [{ opacity: 0.25 }, { opacity: 1 }], M.UNFOLD_MS);
+      else if (Math.abs(a.top - b.top) > 0.5) {
+        // A row moving up passes over the ones it overtakes, on a solid ground.
+        const over = a.top > b.top ? { zIndex: 1, backgroundColor: 'var(--byte-bg)' } : { zIndex: 0 };
+        run(n, [{ transform: `translateY(${a.top - b.top}px)`, ...over }, { transform: 'none', ...over }], L.GLIDE_MS);
+      }
+    }
+    if (Math.abs(from - to) > 0.5) run(rest, [{ height: `${from}px`, boxSizing: 'border-box', overflow: 'clip' }, { height: `${to}px`, boxSizing: 'border-box', overflow: 'clip' }], L.GLIDE_MS);
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
@@ -939,16 +996,23 @@
 
     const stat = Core.loopStat(channels.map(ch => ch.count));
     setBarProperty(bar, '--byte-accent', Core.paletteFor(settings.accent).accent);
+    setBarProperty(bar, '--byte-on', Core.paletteFor(settings.accent).onAccent);
 
     // Writing the bar re-triggers our own MutationObserver. Skip no-op writes or
     // it rebuilds every tick and keeps resetting YouTube's hover previews.
     const model = Core.insightModel(channels, stat);
     const key = model ? JSON.stringify(model) : '';
-    if (key !== insightKey) {
+    // While loading, the numbers move every tick but the list only now and then.
+    const listDue = load.phase !== 'busy' || performance.now() - listAt >= L.LIST_MS;
+    if (key !== insightKey || (listStale && listDue)) {
       const refocus = focusedControl(bar);
       insightKey = key;
-      tipTarget = null; // the tooltip goes with the old markup
-      renderInsightBar(bar, model);
+      listStale = !listDue;
+      if (listDue) listAt = performance.now();
+      renderInsightBar(bar, model, listDue);
+      // The tooltip follows its target: gone with it, or with its new words.
+      const tip = tipTarget;
+      if (tip) { hideTip(bar); if (bar.contains(tip)) showTip(bar, tip); }
       if (refocus) refocusBar(bar, refocus);
     }
     syncExpanded(bar);
@@ -969,16 +1033,68 @@
   let barTotals = { videos: 0, channels: 0 };
   let barSeen = true;    // the bar is on screen (loadWatch)
   let loadWatch = null;
+  let listAt = 0;        // when the panel's list was last patched, and whether it is behind
+  let listStale = false;
+  let glides = [];       // the list's running slides
   let pillOver = false;  // the paused pill has had its time
 
   const loadBar = () => document.getElementById(INSIGHT_BAR_ID);
   const hasMore = () => [...activePage().querySelectorAll(L.MORE)].some(c => !c.hidden);
   const loadedCards = () => activePage().querySelectorAll(L.CARD).length;
 
-  function loadIcon(name) {
+  // The round button, like a recorder's: a square to stop, a tick when finished.
+  function dial() {
+    const svg = svgEl('svg', { class: 'byte-dial', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    svg.append(svgEl('circle', { class: 'byte-d-ring', cx: 12, cy: 12, r: 10.5 }), svgEl('rect', { class: 'byte-d-sq', x: 8, y: 8, width: 8, height: 8, rx: 2 }),
+      svgEl('path', { class: 'byte-d-ck', d: 'm7.6 12.4 3 3 5.8-6.2', pathLength: 1 }));
+    return svg;
+  }
+
+  // Turns the button into what `view` says (Core.fullLoadView); its width
+  // follows, so the bar beside it gives or takes the room smoothly.
+  function dressButton(b, view) {
+    const was = b.getAttribute('data-dial'), now = view.dial || null;
+    if (b.getAttribute('aria-label') === view.label && was === now) return;
+    const fresh = !b.hasAttribute('aria-label');
+    const before = fresh ? null : { width: `${b.offsetWidth}px`, marginRight: getComputedStyle(b).marginRight };
+    b.setAttribute('aria-label', view.label);
+    if (now) b.setAttribute('data-dial', now); else b.removeAttribute('data-dial');
+    if (now === 'done') b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    if (was && now) { if (now === 'done') tickDial(b); return; }
+    const inner = now ? dial() : el('span', null, [view.label]);
+    b.replaceChildren(...(view.label === 'Load all' ? [loadIcon()] : []), inner);
+    if (fresh || !canAnimate()) return;
+    for (const a of b.getAnimations()) a.cancel();
+    b.animate([before, { width: `${b.offsetWidth}px`, marginRight: getComputedStyle(b).marginRight }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
+    inner.animate([{ opacity: 0, transform: now ? 'scale(.5)' : 'none' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
+  }
+
+  // Finished: the ring fills, the square gives way to a tick that draws itself.
+  function tickDial(b) {
+    if (!canAnimate()) return;
+    const o = { id: M.ANIM_ID, easing: M.EASE, fill: 'backwards' }, part = c => b.querySelector(`.byte-d-${c}`);
+    part('sq').animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], { ...o, duration: 180 });
+    part('ring').animate([{ fillOpacity: 0 }, { fillOpacity: 1 }], { ...o, duration: 260, delay: 60 });
+    part('ck').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { ...o, duration: 320, delay: 180 });
+    b.querySelector('.byte-dial').animate([{ transform: 'none' }, { transform: 'scale(.86)', offset: 0.3 }, { transform: 'none' }], { ...o, duration: 420 });
+  }
+
+  // The button shrinks away while the bar grows into its place, then goes.
+  function retireButton(b) {
+    if (b.hasAttribute('data-leaving')) return;
+    if (!canAnimate() || document.hidden) { b.remove(); return; }
+    b.setAttribute('data-leaving', '');
+    const cs = getComputedStyle(b);
+    b.animate([{ width: `${b.offsetWidth}px`, marginLeft: '0px', marginRight: cs.marginRight, opacity: 1, transform: 'none' },
+      { opacity: 0, transform: 'scale(.4)', offset: 0.55 },
+      { width: '0px', marginLeft: '-20px', marginRight: '-8px', paddingLeft: '0px', paddingRight: '0px', opacity: 0, transform: 'scale(.4)' }],
+    { id: M.ANIM_ID, duration: L.LEAVE_MS, easing: L.LEAVE_EASE, fill: 'forwards' });
+    setTimeout(() => { if (b.hasAttribute('data-leaving')) b.remove(); }, L.LEAVE_MS);
+  }
+
+  function loadIcon() {
     const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-    svg.appendChild(name === 'stop' ? svgEl('rect', { x: 6, y: 6, width: 12, height: 12, rx: 3, fill: 'currentColor', stroke: 'none' })
-      : svgEl('path', { d: name === 'check' ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 4v11M7 10.5l5 5 5-5M5 20h14' }));
+    svg.appendChild(svgEl('path', { d: 'M12 4v11M7 10.5l5 5 5-5M5 20h14' }));
     return svg;
   }
 
@@ -996,6 +1112,8 @@
     css.id = LOAD_STYLE_ID;
     css.textContent = Core.buildFullLoadCSS();
     (document.head || document.documentElement).appendChild(css);
+    injectLoadCSS();
+    listAt = performance.now();
     clearInterval(loadTimer);
     loadTimer = setInterval(lookAtLoad, L.TICK_MS);
     watchBar(true);
@@ -1064,16 +1182,20 @@
       if (!button) {
         if (b) {
           const focused = b === document.activeElement;
-          b.remove();
+          if (tipTarget === b) hideTip(bar);
+          retireButton(b);
           if (focused) row.querySelector('.byte-ib-toggle').focus({ preventScroll: true });
         }
       } else {
         if (!b) row.appendChild(b = el('button', { type: 'button', class: 'byte-ib-load' }));
-        if (b.textContent !== button.label) {
+        if (b.hasAttribute('data-leaving')) { // wanted again
+          b.removeAttribute('data-leaving');
+          for (const a of b.getAnimations()) a.cancel();
+        }
+        if (b.getAttribute('aria-label') !== button.label) {
           if (tipTarget === b) hideTip(bar);
-          b.replaceChildren(loadIcon(button.icon), button.label);
+          dressButton(b, button);
           if (button.tip) b.setAttribute('data-byte-tip', button.tip); else b.removeAttribute('data-byte-tip');
-          if (button.done) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
         }
       }
       let live = bar.querySelector(':scope > .byte-ib-say');
@@ -1081,8 +1203,6 @@
       if (live && load.phase !== live.getAttribute('data-phase')) { live.setAttribute('data-phase', load.phase); live.textContent = say; }
       const busy = load.phase === 'busy';
       if (bar.hasAttribute('data-loading') !== busy) bar.toggleAttribute('data-loading', busy);
-      // A re-render carries the pulse on from where it was.
-      if (busy) setBarProperty(bar, '--byte-live', `${-(Math.round(performance.now()) % 2200)}ms`);
     }
     syncPill();
   }
@@ -1111,9 +1231,9 @@
       align-items: center;
       gap: 10px;
       height: 44px;
-      padding: 0 6px 0 14px;
+      padding: 0 7px 0 16px;
       border: 1px solid rgba(255, 255, 255, .12);
-      border-radius: 12px;
+      border-radius: 22px;
       background: rgb(28, 28, 31);
       color: #f4f4f5;
       box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6);
@@ -1133,11 +1253,13 @@
     #byte-load-pill button {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      height: 32px;
-      padding: 0 11px;
+      justify-content: center;
+      box-sizing: border-box;
+      overflow: hidden;
+      height: 28px;
+      padding: 0 12px;
       border: 0;
-      border-radius: 8px;
+      border-radius: 14px;
       background: rgba(128, 128, 128, .18);
       color: inherit;
       font: inherit;
@@ -1146,42 +1268,149 @@
     }
     #byte-load-pill button:hover { background: rgba(128, 128, 128, .3); }
     #byte-load-pill button:focus-visible { box-shadow: 0 0 0 2px currentColor; }
-    #byte-load-pill svg:not(.byte-note-mk) { width: 14px; height: 14px; }
+    #byte-load-pill button[data-dial] { width: 28px; padding: 0; background: none; }
+    #byte-load-pill button[aria-disabled] { cursor: default; }
+    #byte-load-fly {
+      --byte-ring: var(--byte-accent);
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 2019;
+      width: 28px;
+      height: 28px;
+      margin: -14px 0 0 -14px;
+      border-radius: 50%;
+      background: rgb(28, 28, 31);
+      color: #f4f4f5;
+      cursor: pointer;
+    }
+    html:not([dark]) #byte-load-fly { --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000); background: #fff; color: #18181b; }
+    /* One circle at a time: while it flies, the two it flies between are see-through. */
+    [data-byte-flying] .byte-dial { opacity: 0; }
+    .byte-dial { flex: none; display: block; width: 100%; height: 100%; fill: none; }
+    .byte-d-ring { stroke: currentColor; stroke-width: 1.75; stroke-opacity: .5; fill: var(--byte-ring); fill-opacity: 0; }
+    .byte-d-sq { fill: var(--byte-ring); transform-origin: 12px 12px; animation: byte-live 1.1s ease-in-out infinite alternate; }
+    .byte-d-ck { stroke: var(--byte-on, #000); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+    .byte-dial { transform-origin: 50% 50%; }
+    [data-dial="done"] .byte-d-ring { stroke: var(--byte-ring); stroke-opacity: 1; fill-opacity: 1; }
+    [data-dial="done"] .byte-d-sq { opacity: 0; animation: none; }
+    [data-dial="done"] .byte-d-ck { stroke-dashoffset: 0; }
+    @media (prefers-reduced-motion: reduce) { .byte-d-sq { animation: none; } }
   `;
 
   function onPillClick() {
     const pill = document.getElementById(LOAD_PILL_ID);
-    if (load.phase === 'done') scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
-    else onLoadClick();
+    onLoadClick();
     // The pill's button goes on Stop: keyboard focus moves to its twin in the bar.
     if (load.phase === 'stopped' && pill && pill.contains(document.activeElement)) loadBar()?.querySelector('.byte-ib-load')?.focus({ preventScroll: true });
   }
 
+  function injectLoadCSS() {
+    if (document.getElementById(LOAD_CSS_ID)) return;
+    const css = el('style', { id: LOAD_CSS_ID });
+    css.textContent = PILL_CSS;
+    (document.head || document.documentElement).appendChild(css);
+  }
+
+  // The flight between the bar's circle and the pill's. Both ends can move
+  // while it lasts (the page scrolls, the pill's text grows) and it can turn
+  // back halfway, so this one motion is a spring stepped per frame, not a Web
+  // Animation. Across is a little quicker than down, which bends the path.
+  let flight = null; // { el, x, y: { x, v }, to: 0 (bar) | 1 (pill), at }
+
+  function flyDial(to) {
+    if (flight) { flight.to = to; return; }
+    const fly = el('div', { id: LOAD_FLY_ID, 'data-dial': load.phase === 'done' ? 'done' : 'busy' }, [dial()]);
+    const p = Core.paletteFor(settings.accent);
+    setBarProperty(fly, '--byte-accent', p.accent);
+    setBarProperty(fly, '--byte-on', p.onAccent);
+    fly.addEventListener('click', () => { if (load.phase === 'busy') onLoadClick(); });
+    flight = { el: fly, x: { x: 1 - to, v: 0 }, y: { x: 1 - to, v: 0 }, to, at: performance.now() };
+    if (!flyStep(flight.at)) return;
+    document.body.appendChild(fly);
+    for (const end of [loadBar(), document.getElementById(LOAD_PILL_ID)]) end.setAttribute('data-byte-flying', '');
+    requestAnimationFrame(flyFrame);
+  }
+
+  // Moves the circle to where it is at `now`; false: it has landed, or an end is gone.
+  function flyStep(now) {
+    const a = loadBar()?.querySelector('.byte-ib-load[data-dial]'), b = document.getElementById(LOAD_PILL_ID)?.querySelector('button[data-dial]');
+    if (!a || !b) { endFlight(); return false; }
+    const f = flight, dt = Math.max(0, now - f.at) / 1000;
+    f.at = now;
+    f.x = Core.springStep(f.x, f.to, L.FLY_X, dt);
+    f.y = Core.springStep(f.y, f.to, L.FLY_Y, dt);
+    if (Math.abs(f.y.x - f.to) < 0.002 && Math.abs(f.y.v) < 0.05) { endFlight(); return false; }
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), mix = (p, q, t) => p + (q - p) * t;
+    const cx = mix(ra.left + ra.width / 2, rb.left + rb.width / 2, f.x.x), cy = mix(Math.max(28, ra.top + ra.height / 2), // from behind YouTube's header, however far the page scrolled
+      rb.top + rb.height / 2, f.y.x);
+    f.el.style.setProperty('transform', `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) scale(${mix(ra.height, rb.height, f.y.x) / 28})`);
+    return true;
+  }
+  function flyFrame(now) {
+    if (!flight) return;
+    try { if (flyStep(now)) requestAnimationFrame(flyFrame); } catch (_) { endFlight(); }
+  }
+  function endFlight() {
+    const f = flight;
+    flight = null;
+    if (!f) return;
+    f.el.remove();
+    document.querySelectorAll('[data-byte-flying]').forEach(n => n.removeAttribute('data-byte-flying'));
+    if (f.to === 0) document.getElementById(LOAD_PILL_ID)?.remove();
+  }
+
+  // The pill opens out of the circle, and closes back into it.
+  const PILL_SHUT = { clipPath: 'inset(0px 0px 0px calc(100% - 42px) round 22px)', opacity: 0 };
+  const PILL_OPEN = { clipPath: 'inset(-40px -40px -40px -40px round 60px)', opacity: 1 };
+  function movePill(pill, open, delay = 0) {
+    const cs = getComputedStyle(pill), now = { clipPath: cs.clipPath, opacity: cs.opacity };
+    const moving = pill.getAnimations();
+    const from = moving.length && now.clipPath !== 'none' ? now : open ? PILL_SHUT : PILL_OPEN;
+    pill.animate([from, open ? PILL_OPEN : PILL_SHUT], { id: M.ANIM_ID, duration: open ? L.MORPH_MS : M.FOLD_MS, delay, easing: M.EASE, fill: open ? 'backwards' : 'both' });
+    for (const a of moving) a.cancel();
+  }
+
   function syncPill() {
     let pill = document.getElementById(LOAD_PILL_ID);
-    const view = barSeen || pillOver || !loadBar() ? null : loadView().pill;
-    if (!view) {
-      if (pill) pill.remove();
+    const { pill: view } = loadView();
+    const want = !barSeen && !pillOver && !!loadBar() && !!view;
+    const fly = !!view && !!view.dial && canAnimate() && !document.hidden;
+    if (!want) {
+      if (!pill || pill.hasAttribute('data-leaving')) return;
+      pill.setAttribute('data-leaving', '');
+      if (fly && barSeen) { flyDial(0); if (flight) movePill(pill, false); else pill.remove(); return; }
+      if (flight) endFlight();
+      if (!pill.isConnected) return;
+      if (!canAnimate()) { pill.remove(); return; }
+      pill.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE, fill: 'forwards' });
+      setTimeout(() => { if (pill.hasAttribute('data-leaving')) pill.remove(); }, M.SHOW_MS);
       return;
     }
-    if (!document.getElementById(LOAD_CSS_ID)) {
-      const css = el('style', { id: LOAD_CSS_ID });
-      css.textContent = PILL_CSS;
-      (document.head || document.documentElement).appendChild(css);
-    }
-    if (!pill) {
-      pill = el('div', { id: LOAD_PILL_ID, role: 'group', 'aria-label': 'BYTE feed loading' }, [noticeMark(), el('span', null, [el('span', null, ['']), el('small', null, [''])]), el('button', { type: 'button' })]);
+    injectLoadCSS();
+    const born = !pill;
+    if (born) {
+      pill = el('div', { id: LOAD_PILL_ID, role: 'group', 'aria-label': 'BYTE feed loading' }, [noticeMark(), el('span', { class: 'byte-load-t' }, [el('span', null, ['']), el('small', null, [''])]), el('button', { type: 'button' })]);
       pill.querySelector('button').addEventListener('click', onPillClick);
       document.body.appendChild(pill);
-      if (canAnimate()) pill.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: M.HIDE_MS, easing: M.EASE });
     }
-    setBarProperty(pill, '--byte-accent', Core.paletteFor(settings.accent).accent);
+    const p = Core.paletteFor(settings.accent);
+    setBarProperty(pill, '--byte-accent', p.accent);
+    setBarProperty(pill, '--byte-on', p.onAccent);
     // Through the text nodes: writes the observer (childList only) never sees.
-    const [lead, rest] = pill.children[pill.children.length - 2].children;
+    const [lead, rest] = pill.querySelector('.byte-load-t').children;
     if (lead.firstChild.data !== view.lead) lead.firstChild.data = view.lead;
     if (rest.firstChild.data !== ` · ${view.rest}`) rest.firstChild.data = ` · ${view.rest}`;
-    const b = pill.querySelector('button');
-    if (b.textContent !== view.action) b.replaceChildren(...(view.icon ? [loadIcon(view.icon)] : []), view.action);
+    dressButton(pill.querySelector('button'), view);
+    if (flight && flight.el.getAttribute('data-dial') !== view.dial) { if (view.dial) flight.el.setAttribute('data-dial', view.dial); else endFlight(); }
+    if (born || pill.hasAttribute('data-leaving')) {
+      pill.removeAttribute('data-leaving');
+      if (fly) { flyDial(1); movePill(pill, true, born ? L.PILL_DELAY_MS : 0); }
+      else if (canAnimate()) {
+        for (const a of pill.getAnimations()) a.cancel();
+        pill.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE });
+      }
+    }
   }
 
   // ── Health checks ─────────────────────────────────────

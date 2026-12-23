@@ -34,9 +34,20 @@ test('words: the button and the pill in every phase', () => {
   assert.equal(v('idle').button.label, 'Load all');
   assert.equal(v('idle', false).button, null);
   assert.deepEqual([v('busy').button.label, v('busy').pill.lead, v('busy').pill.rest], ['Stop', '1,000 videos', '1 channel']);
-  assert.deepEqual([v('paused').button.label, v('paused').pill.action, v('stopped').button.label, v('stopped').pill], ['Keep loading', 'Keep loading', 'Keep loading', null]);
+  assert.deepEqual([v('paused').button.label, v('paused').pill.label, v('stopped').button.label, v('stopped').pill], ['Keep loading', 'Keep loading', 'Keep loading', null]);
   assert.equal(v('stalled').pill.lead, 'YouTube stopped loading');
   assert.equal(v('done', false).button.label, 'Whole feed');
+});
+test('the flight spring lands without overshoot, whatever the frame rate, and can turn back', () => {
+  for (const dt of [1 / 120, 1 / 60, 0.2]) {
+    let s = { x: 0, v: 0 }, top = 0;
+    for (let t = 0; t < 1.2; t += dt) { s = Core.springStep(s, 1, L.FLY_Y, dt); top = Math.max(top, s.x); }
+    assert.ok(Math.abs(s.x - 1) < 0.001 && top <= 1, `dt ${dt}`);
+  }
+  let s = { x: 0, v: 0 };
+  for (let i = 0; i < 10; i++) s = Core.springStep(s, 1, 11, 1 / 60);
+  const turned = Core.springStep(s, 0, 11, 1 / 240);
+  assert.ok(turned.x > s.x, 'it keeps its speed for a moment instead of snapping back');
 });
 test('the pin keeps the load-more element on screen, out of the way', () => {
   const css = Core.buildFullLoadCSS();

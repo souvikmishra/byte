@@ -6,6 +6,8 @@
 
 **Claude's call, not confirmed by the owner:** pause at every 1,000 videos with "Keep loading" (`Core.FULL_LOAD.STEP`).
 
+**The owner's motion notes after trying it (23 Dec 2026):** while loading, the button becomes a round stop-recording icon; on scroll the circle travels to the bottom of the screen; at the end it has a finished animation and the bar grows naturally as it goes; the open channel list must not jump while videos load.
+
 ## How it loads
 | Approach | Verdict |
 |---|---|

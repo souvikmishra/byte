@@ -86,6 +86,12 @@ test('readSettings: grid columns must be an integer >= GRID_MIN', () => {
   assert.equal(Core.readSettings({ [Core.STORAGE.GRID]: 7 }).gridColumns, 7);
 });
 
+test('readSettings: grid columns stop at GRID_MAX (15, the owner\'s limit)', () => {
+  assert.equal(Core.GRID_MAX, 15);
+  assert.equal(Core.readSettings({ [Core.STORAGE.GRID]: 15 }).gridColumns, 15);
+  for (const v of [16, 40, 1e9]) assert.equal(Core.readSettings({ [Core.STORAGE.GRID]: v }).gridColumns, Core.GRID_MAX, String(v));
+});
+
 test('storage keys are unique and namespaced', () => {
   const keys = Object.values(Core.STORAGE);
   assert.equal(new Set(keys).size, keys.length);
@@ -152,8 +158,43 @@ test('buildGridCSS sets the per-row variables to n', () => {
     assert.ok(css.includes(`--ytd-rich-grid-items-per-row: ${n} !important;`));
     assert.ok(css.includes(`--ytd-rich-grid-slim-items-per-row: ${n} !important;`));
     assert.ok(css.includes(`grid-template-columns: repeat(${n}, minmax(0, 1fr)) !important;`));
-    assert.ok(css.includes(`.${Core.GHOST_HIDDEN}`));
   }
+});
+
+// KIV-11: the load-more skeletons finish the last row, then one full row.
+test('ghostPlan: spacers for the cards on the last row, skeletons to finish it, then one full row', () => {
+  assert.deepEqual(Core.ghostPlan({ partial: 2, columns: 5 }), { spacers: 2, ghosts: 8 });
+  assert.deepEqual(Core.ghostPlan({ partial: 1, columns: 6 }), { spacers: 1, ghosts: 11 });
+  assert.deepEqual(Core.ghostPlan({ partial: 4, columns: 5 }), { spacers: 4, ghosts: 6 });
+});
+
+test('ghostPlan: a full last row (or none) gets one full row of skeletons and no spacers', () => {
+  for (const partial of [0, 5, 7, -1, 1.5, undefined, NaN]) {
+    assert.deepEqual(Core.ghostPlan({ partial, columns: 5 }), { spacers: 0, ghosts: 5 }, String(partial));
+  }
+});
+
+test('ghostPlan: no plan without a column count', () => {
+  for (const columns of [null, undefined, 0, -3, 2.5, NaN, '5']) {
+    assert.equal(Core.ghostPlan({ partial: 2, columns }), null, String(columns));
+  }
+});
+
+test('buildGhostCSS: hides YouTube’s own skeletons only where BYTE’s block is, and pulls by whole pixels', () => {
+  const css = Core.buildGhostCSS([322, 321.6, 0, -4, NaN, Infinity]);
+  const S = Core.GHOST_SELECTORS;
+  assert.ok(css.includes(`#ghost-cards:has(> .${Core.GHOST_BLOCK}) > ${S.host} { display: none; }`));
+  assert.ok(css.includes(`.${Core.GHOST_SPACER} { visibility: hidden; }`));
+  // 321.6 rounds to 322: one rule. Zero, negative and non-finite pulls make none.
+  assert.equal(css.split('margin-top:').length - 1, 1);
+  assert.ok(css.includes(`${S.continuation}[${Core.GHOST_ATTR}="322"]:has(.${Core.GHOST_BLOCK}) { margin-top: -322px; pointer-events: none; }`));
+  // YouTube's Retry button stays clickable.
+  assert.ok(css.includes(`[${Core.GHOST_ATTR}="322"]:has(.${Core.GHOST_BLOCK}) #button { pointer-events: auto; }`));
+  assert.ok(!/NaN|Infinity|-4px|"0"/.test(css));
+});
+
+test('buildGhostCSS: no pulls, no pull rules', () => {
+  assert.ok(!Core.buildGhostCSS([]).includes('margin-top'));
 });
 
 test('buildGridCSS skeleton rule targets an incomplete last row', () => {

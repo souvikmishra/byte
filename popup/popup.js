@@ -127,6 +127,7 @@
     }
     gridCount.textContent = String(settings.gridColumns);
     gridDec.disabled = settings.gridColumns <= Core.GRID_MIN;
+    gridInc.disabled = settings.gridColumns >= Core.GRID_MAX;
 
     const paused = settings.paused;
     document.body.classList.toggle('paused', paused);
@@ -184,7 +185,9 @@
   gridDec.addEventListener('click', () => {
     if (settings.gridColumns > Core.GRID_MIN) save({ [S.GRID]: settings.gridColumns - 1 });
   });
-  gridInc.addEventListener('click', () => save({ [S.GRID]: settings.gridColumns + 1 }));
+  gridInc.addEventListener('click', () => {
+    if (settings.gridColumns < Core.GRID_MAX) save({ [S.GRID]: settings.gridColumns + 1 });
+  });
   pauseBtn.addEventListener('click', () => save({ [S.PAUSED]: !settings.paused }));
   themeSelect.addEventListener('change', () => save({ [S.THEME]: themeSelect.value }));
   for (const dot of dots) dot.addEventListener('click', () => save({ [S.ACCENT]: dot.dataset.accent }));
@@ -199,6 +202,7 @@
   const sharePctEl = $('mirror-share-pct');
   const captionEl = $('wf-caption');
   const summaryEl = $('summary');
+  const compareLabel = $('compare-label');
   const compareBtn = $('compare');
   const whereEl = $('where');
   const suggestEl = $('suggest');
@@ -336,6 +340,11 @@
     if (id) showPreview(); else showMirror();
   }
 
+  function setCompareLabel(kind, text) {
+    compareLabel.dataset.kind = kind;
+    compareLabel.lastChild.textContent = text;
+  }
+
   function startCompare() {
     if (holding || compareBtn.disabled) return;
     holding = true;
@@ -347,7 +356,8 @@
     summaryEl.textContent = parts.length
       ? 'BYTE changes this page: ' + parts.join(' · ')
       : "BYTE isn't changing anything on this page.";
-    captionEl.textContent = 'YouTube without BYTE';
+    captionEl.textContent = '';
+    setCompareLabel('off', 'Without BYTE');
     wireframe.render(Core.effectiveState(settings, { comparing: true }));
     winEl.classList.add('show-pic', 'holding');
   }
@@ -366,7 +376,7 @@
       return;
     }
     // Show BYTE's version coming back, then return to the mirror.
-    captionEl.textContent = 'With BYTE';
+    setCompareLabel('on', 'With BYTE');
     wireframe.render(Core.effectiveState(settings));
     winEl.classList.add('returning'); // keep the button while "With BYTE" shows
     backTimer = setTimeout(showMirror, BACK_TO_MIRROR_MS);

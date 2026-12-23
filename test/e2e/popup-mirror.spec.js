@@ -252,6 +252,24 @@ test('the videos-per-row row (a stepper) gets the line too; paused BYTE shows no
   await expect(suggest(page)).toHaveText('Suggest a feature');
 });
 
+test('videos per row: + stops at 15, and − turns it back on', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP }, { byte_grid_columns: 14 });
+  await expect(page.locator('#grid-inc')).toBeEnabled();
+  await page.locator('#grid-inc').click();
+  await expect(page.locator('#grid-count')).toHaveText('15');
+  await expect(page.locator('#grid-inc')).toBeDisabled();
+  await expect(page.locator('#grid-dec')).toBeEnabled();
+  await page.locator('#grid-dec').click();
+  await expect(page.locator('#grid-count')).toHaveText('14');
+  await expect(page.locator('#grid-inc')).toBeEnabled();
+});
+
+test('videos per row: a stored value above 15 shows as 15, with + off', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP }, { byte_grid_columns: 22 });
+  await expect(page.locator('#grid-count')).toHaveText('15');
+  await expect(page.locator('#grid-inc')).toBeDisabled();
+});
+
 test('a health change the tab reports while the popup is open shows at once (that tab only)', async ({ page }) => {
   await open(page, { page: 'subscriptions', channelCounts: LOOP, health: [] });
   await expect(headline(page)).toHaveText('4 channels');
@@ -290,4 +308,46 @@ test('hold to compare states only what the page really changes: a paused feature
   await page.keyboard.down(' ');
   await expect(page.locator('#summary')).toHaveText('BYTE changes this page: hides Shorts and promos · adds the channel bar');
   await page.keyboard.up(' ');
+});
+
+// Round 9 (KIV-40): no banner. The label sits on the button's line, nothing
+// covers it, and the summary is only for screen readers.
+test('hold to compare: the label sits beside the pressed button, uncovered, and turns to “With BYTE” on release', async ({ page }) => {
+  await open(page, { page: 'home', channelCounts: LOOP });
+  const label = page.locator('#compare-label');
+  const compare = page.locator('#compare');
+  await expect(compare).toBeEnabled();
+  const uncovered = () => label.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!top && el.contains(top);
+  });
+  const overlapsButton = () => page.evaluate(() => {
+    const a = document.getElementById('compare-label').getBoundingClientRect();
+    const b = document.getElementById('compare').getBoundingClientRect();
+    return !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+  });
+
+  await expect(label).toHaveCSS('opacity', '0');
+  await compare.focus();
+  await page.keyboard.down(' ');
+  await expect(label).toHaveText('Without BYTE');
+  await expect(label).toHaveAttribute('data-kind', 'off');
+  await expect(label).toHaveCSS('opacity', '1');
+  await expect(compare).toHaveCSS('opacity', '1');
+  expect(await uncovered()).toBe(true);
+  expect(await overlapsButton()).toBe(false);
+  // The summary is still announced, but no longer drawn over the picture.
+  await expect(page.locator('#summary')).toHaveText(/^BYTE changes this page: /);
+  const box = await page.locator('#summary').boundingBox();
+  expect(box.width * box.height).toBeLessThanOrEqual(1);
+  await expect(page.locator('#wf-caption')).toHaveText('');
+
+  await page.keyboard.up(' ');
+  await expect(label).toHaveText('With BYTE');
+  await expect(label).toHaveAttribute('data-kind', 'on');
+  expect(await uncovered()).toBe(true);
+  // Then the mirror comes back and the label goes.
+  await expect(label).toHaveCSS('opacity', '0');
+  await expect(page.locator('#window')).not.toHaveClass(/show-pic/);
 });

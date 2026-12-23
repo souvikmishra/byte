@@ -158,3 +158,4 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 14, 23 Dec 2026: load the whole feed (KIV-7): progress in the channel bar, in a pill at the bottom, or in the bar until you scroll past it](reviews/2026-12-23-round-14-full-load.html)
 - [Round 15, 23 Dec 2026: Hide promos also hides the "2 months of ad-free holiday videos" banner on Home (KIV-64), and the notice if it gets through](reviews/2026-12-23-round-15-holiday-banner.html)
 - [Round 16, 23 Dec 2026: tools in the channel bar (KIV-7, KIV-3): Analyze feed (was Load all) and Curate in a Tools menu, inside the open bar, or as icons, each explained by a small moving picture](reviews/2026-12-23-round-16-bar-tools.html)
+- [Round 17, 23 Dec 2026: the Tools button (KIV-7): round 16’s A picked; three looks for its button](reviews/2026-12-23-round-17-tools-button.html)

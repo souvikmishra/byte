@@ -16,7 +16,6 @@
   const LOAD_STYLE_ID   = 'byte-fullload-style';
   const LOAD_CSS_ID     = 'byte-load-css';
   const LOAD_PILL_ID    = 'byte-load-pill';
-  const LOAD_FLY_ID     = 'byte-load-fly';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const DURATION_ATTR   = 'data-byte-dur';
   const GHOST_STYLE_ID  = 'byte-ghost-style';
@@ -1064,7 +1063,7 @@
     const inner = now ? dial() : el('span', null, [view.label]);
     b.replaceChildren(...(view.label === 'Load all' ? [loadIcon()] : []), inner);
     if (fresh || !canAnimate()) return;
-    for (const a of b.getAnimations()) a.cancel();
+    for (const a of b.getAnimations()) if (!flight || a !== flight.anim) a.cancel();
     b.animate([before, { width: `${b.offsetWidth}px`, marginRight: getComputedStyle(b).marginRight }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
     inner.animate([{ opacity: 0, transform: now ? 'scale(.5)' : 'none' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
   }
@@ -1213,9 +1212,9 @@
     barSeen = true;
     const bar = loadBar();
     if (!on || !bar || typeof IntersectionObserver !== 'function') return;
-    // Under YouTube's header (56px) counts as out of view.
-    loadWatch = new IntersectionObserver(seen => { barSeen = seen[seen.length - 1].isIntersecting; syncPill(); }, { rootMargin: '-56px 0px 0px' });
-    loadWatch.observe(bar);
+    // Half under YouTube's header (56px) is out of view: the circle leaves while it can still be seen.
+    loadWatch = new IntersectionObserver(seen => { barSeen = seen[seen.length - 1].intersectionRatio > 0.5; syncPill(); }, { rootMargin: '-56px 0px 0px', threshold: [0, 0.5, 0.51, 1] });
+    loadWatch.observe(bar.querySelector(':scope > .byte-ib-row'));
   }
 
   const PILL_CSS = `
@@ -1231,23 +1230,31 @@
       align-items: center;
       gap: 10px;
       height: 44px;
-      padding: 0 7px 0 16px;
-      border: 1px solid rgba(255, 255, 255, .12);
-      border-radius: 22px;
-      background: rgb(28, 28, 31);
+      padding: 0 8px 0 17px;
+      transform-origin: calc(100% - 22px) 50%; /* the circle's middle */
+      --byte-pill: rgb(28, 28, 31);
       color: #f4f4f5;
-      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6);
       font: 500 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     html:not([dark]) #byte-load-pill {
       --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000);
-      border-color: rgba(0, 0, 0, .1);
-      background: #fff;
+      --byte-pill: #fff;
       color: #18181b;
-      box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .28);
     }
+    .byte-load-bg {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      box-sizing: border-box;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 22px;
+      background: var(--byte-pill);
+      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6);
+      transform-origin: calc(100% - 22px) 50%;
+    }
+    html:not([dark]) .byte-load-bg { border-color: rgba(0, 0, 0, .1); box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .28); }
     #byte-load-pill .byte-note-mk { flex: none; display: block; width: 16px; height: 16px; color: var(--byte-ring); }
     #byte-load-pill small { font: inherit; font-weight: 400; opacity: .7; }
     #byte-load-pill button {
@@ -1268,25 +1275,13 @@
     }
     #byte-load-pill button:hover { background: rgba(128, 128, 128, .3); }
     #byte-load-pill button:focus-visible { box-shadow: 0 0 0 2px currentColor; }
-    #byte-load-pill button[data-dial] { width: 28px; padding: 0; background: none; }
+    #byte-load-pill button[data-dial] { width: 28px; padding: 0; background: var(--byte-pill); }
     #byte-load-pill button[aria-disabled] { cursor: default; }
-    #byte-load-fly {
-      --byte-ring: var(--byte-accent);
-      position: fixed;
-      left: 0;
-      top: 0;
-      z-index: 2019;
-      width: 28px;
-      height: 28px;
-      margin: -14px 0 0 -14px;
-      border-radius: 50%;
-      background: rgb(28, 28, 31);
-      color: #f4f4f5;
-      cursor: pointer;
-    }
-    html:not([dark]) #byte-load-fly { --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000); background: #fff; color: #18181b; }
-    /* One circle at a time: while it flies, the two it flies between are see-through. */
-    [data-byte-flying] .byte-dial { opacity: 0; }
+    #byte-load-pill[data-leaving="home"] button { visibility: hidden; }
+    #byte-insight .byte-ib-load[data-away] { opacity: 0; }
+    #byte-insight .byte-ib-load[data-flying] { position: relative; z-index: 2019; background: rgb(28, 28, 31); }
+    html:not([dark]) #byte-insight .byte-ib-load[data-flying] { background: #fff; }
+    #byte-load-pill[data-flying], #byte-insight .byte-ib-load[data-flying] { will-change: transform; }
     .byte-dial { flex: none; display: block; width: 100%; height: 100%; fill: none; }
     .byte-d-ring { stroke: currentColor; stroke-width: 1.75; stroke-opacity: .5; fill: var(--byte-ring); fill-opacity: 0; }
     .byte-d-sq { fill: var(--byte-ring); transform-origin: 12px 12px; animation: byte-live 1.1s ease-in-out infinite alternate; }
@@ -1312,85 +1307,86 @@
     (document.head || document.documentElement).appendChild(css);
   }
 
-  // The flight between the bar's circle and the pill's. Both ends can move
-  // while it lasts (the page scrolls, the pill's text grows) and it can turn
-  // back halfway, so this one motion is a spring stepped per frame, not a Web
-  // Animation. Across is a little quicker than down, which bends the path.
-  let flight = null; // { el, x, y: { x, v }, to: 0 (bar) | 1 (pill), at }
+  // The Stop circle's flight. It is the real button that moves, from where the
+  // circle was to its own place: the pill (its circle leading) on the way down,
+  // the bar's button on the way up, so it also follows the page as it scrolls.
+  // It turns back from wherever it is, at the speed it has.
+  let flight = null; // { el, anim, from (Core.flightAt's offset) }
 
-  function flyDial(to) {
-    if (flight) { flight.to = to; return; }
-    const fly = el('div', { id: LOAD_FLY_ID, 'data-dial': load.phase === 'done' ? 'done' : 'busy' }, [dial()]);
-    const p = Core.paletteFor(settings.accent);
-    setBarProperty(fly, '--byte-accent', p.accent);
-    setBarProperty(fly, '--byte-on', p.onAccent);
-    fly.addEventListener('click', () => { if (load.phase === 'busy') onLoadClick(); });
-    flight = { el: fly, x: { x: 1 - to, v: 0 }, y: { x: 1 - to, v: 0 }, to, at: performance.now() };
-    if (!flyStep(flight.at)) return;
-    document.body.appendChild(fly);
-    for (const end of [loadBar(), document.getElementById(LOAD_PILL_ID)]) end.setAttribute('data-byte-flying', '');
-    requestAnimationFrame(flyFrame);
+  const dialSpot = node => {
+    const b = node.matches('button') ? node : node.querySelector('button');
+    const r = b.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
+  };
+
+  // Where the circle is now, and its speed.
+  function dialNow(node) {
+    const at = dialSpot(node), mine = flight && flight.el === node;
+    const p = mine ? Core.flightAt(flight.from, (flight.anim.currentTime || 0) / 1000) : { vx: 0, vy: 0, vs: 0 };
+    return { ...at, vx: p.vx, vy: p.vy, vs: p.vs };
   }
 
-  // Moves the circle to where it is at `now`; false: it has landed, or an end is gone.
-  function flyStep(now) {
-    const a = loadBar()?.querySelector('.byte-ib-load[data-dial]'), b = document.getElementById(LOAD_PILL_ID)?.querySelector('button[data-dial]');
-    if (!a || !b) { endFlight(); return false; }
-    const f = flight, dt = Math.max(0, now - f.at) / 1000;
-    f.at = now;
-    f.x = Core.springStep(f.x, f.to, L.FLY_X, dt);
-    f.y = Core.springStep(f.y, f.to, L.FLY_Y, dt);
-    if (Math.abs(f.y.x - f.to) < 0.002 && Math.abs(f.y.v) < 0.05) { endFlight(); return false; }
-    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), mix = (p, q, t) => p + (q - p) * t;
-    const cx = mix(ra.left + ra.width / 2, rb.left + rb.width / 2, f.x.x), cy = mix(Math.max(28, ra.top + ra.height / 2), // from behind YouTube's header, however far the page scrolled
-      rb.top + rb.height / 2, f.y.x);
-    f.el.style.setProperty('transform', `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) scale(${mix(ra.height, rb.height, f.y.x) / 28})`);
-    return true;
-  }
-  function flyFrame(now) {
-    if (!flight) return;
-    try { if (flyStep(now)) requestAnimationFrame(flyFrame); } catch (_) { endFlight(); }
-  }
   function endFlight() {
-    const f = flight;
+    if (!flight) return;
+    const { el: node, anim } = flight;
     flight = null;
-    if (!f) return;
-    f.el.remove();
-    document.querySelectorAll('[data-byte-flying]').forEach(n => n.removeAttribute('data-byte-flying'));
-    if (f.to === 0) document.getElementById(LOAD_PILL_ID)?.remove();
+    anim.cancel();
+    node.removeAttribute('data-flying');
   }
 
-  // The pill opens out of the circle, and closes back into it.
-  const PILL_SHUT = { clipPath: 'inset(0px 0px 0px calc(100% - 42px) round 22px)', opacity: 0 };
-  const PILL_OPEN = { clipPath: 'inset(-40px -40px -40px -40px round 60px)', opacity: 1 };
-  function movePill(pill, open, delay = 0) {
-    const cs = getComputedStyle(pill), now = { clipPath: cs.clipPath, opacity: cs.opacity };
-    const moving = pill.getAnimations();
-    const from = moving.length && now.clipPath !== 'none' ? now : open ? PILL_SHUT : PILL_OPEN;
-    pill.animate([from, open ? PILL_OPEN : PILL_SHUT], { id: M.ANIM_ID, duration: open ? L.MORPH_MS : M.FOLD_MS, delay, easing: M.EASE, fill: open ? 'backwards' : 'both' });
-    for (const a of moving) a.cancel();
+  function flyDial(node, was) {
+    if (flight && flight.el === node) endFlight();
+    else if (flight) flight.el.removeAttribute('data-flying'); // it fades out along its own way
+    const home = dialSpot(node);
+    // Never from further up than YouTube's header, however far the page scrolled.
+    const from = { x: was.x - home.x, y: Math.max(28, was.y) - home.y, s: was.h / home.h - 1, vx: was.vx, vy: was.vy, vs: was.vs };
+    const { frames, duration } = Core.flightFrames(from);
+    const anim = node.animate(frames, { id: M.ANIM_ID, duration });
+    const mine = flight = { el: node, anim, from };
+    node.setAttribute('data-flying', '');
+    setTimeout(() => { if (flight === mine) endFlight(); }, duration + 50);
+  }
+
+  // The pill around the circle: it fades in as the circle arrives, out as it leaves.
+  function showBody(pill, open, delay = 0) {
+    for (const part of pill.querySelectorAll('.byte-load-bg, .byte-load-t, .byte-note-mk')) {
+      const cs = getComputedStyle(part), old = part.getAnimations();
+      const off = { opacity: 0, transform: part.matches('.byte-load-bg') ? 'scale(.94)' : 'translateX(10px)' }, on = { opacity: 1, transform: 'none' };
+      const from = old.length ? { opacity: cs.opacity, transform: cs.transform } : open ? off : on;
+      part.animate([from, open ? on : off], { id: M.ANIM_ID, duration: open ? L.BODY_MS : M.FOLD_MS, delay: old.length ? 0 : delay, easing: M.EASE, fill: 'both' });
+      for (const a of old) a.cancel();
+    }
+  }
+
+  function dropPill(pill) {
+    if (flight && flight.el === pill) endFlight();
+    pill.remove();
   }
 
   function syncPill() {
     let pill = document.getElementById(LOAD_PILL_ID);
+    const inBar = loadBar()?.querySelector('.byte-ib-load');
     const { pill: view } = loadView();
-    const want = !barSeen && !pillOver && !!loadBar() && !!view;
-    const fly = !!view && !!view.dial && canAnimate() && !document.hidden;
+    const want = !barSeen && !pillOver && !!inBar && !!view;
+    const fly = !!view && !!view.dial && !!inBar && inBar.hasAttribute('data-dial') && canAnimate() && !document.hidden;
+    // One circle: the bar's is see-through while the pill has it.
+    const away = want && !!view.dial;
+    const was = fly && pill && !want && barSeen ? dialNow(pill) : null;
+    if (inBar && inBar.hasAttribute('data-away') !== away) inBar.toggleAttribute('data-away', away);
     if (!want) {
       if (!pill || pill.hasAttribute('data-leaving')) return;
-      pill.setAttribute('data-leaving', '');
-      if (fly && barSeen) { flyDial(0); if (flight) movePill(pill, false); else pill.remove(); return; }
-      if (flight) endFlight();
-      if (!pill.isConnected) return;
-      if (!canAnimate()) { pill.remove(); return; }
-      pill.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE, fill: 'forwards' });
-      setTimeout(() => { if (pill.hasAttribute('data-leaving')) pill.remove(); }, M.SHOW_MS);
+      if (!canAnimate() || document.hidden) { dropPill(pill); return; }
+      pill.setAttribute('data-leaving', was ? 'home' : '');
+      if (was) { flyDial(inBar, was); showBody(pill, false); }
+      else pill.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE, fill: 'forwards' });
+      const mine = pill.leaving = {};
+      setTimeout(() => { if (pill.leaving === mine) dropPill(pill); }, was ? M.FOLD_MS : M.SHOW_MS);
       return;
     }
     injectLoadCSS();
     const born = !pill;
     if (born) {
-      pill = el('div', { id: LOAD_PILL_ID, role: 'group', 'aria-label': 'BYTE feed loading' }, [noticeMark(), el('span', { class: 'byte-load-t' }, [el('span', null, ['']), el('small', null, [''])]), el('button', { type: 'button' })]);
+      pill = el('div', { id: LOAD_PILL_ID, role: 'group', 'aria-label': 'BYTE feed loading' }, [el('span', { class: 'byte-load-bg' }), noticeMark(), el('span', { class: 'byte-load-t' }, [el('span', null, ['']), el('small', null, [''])]), el('button', { type: 'button' })]);
       pill.querySelector('button').addEventListener('click', onPillClick);
       document.body.appendChild(pill);
     }
@@ -1402,14 +1398,15 @@
     if (lead.firstChild.data !== view.lead) lead.firstChild.data = view.lead;
     if (rest.firstChild.data !== ` · ${view.rest}`) rest.firstChild.data = ` · ${view.rest}`;
     dressButton(pill.querySelector('button'), view);
-    if (flight && flight.el.getAttribute('data-dial') !== view.dial) { if (view.dial) flight.el.setAttribute('data-dial', view.dial); else endFlight(); }
-    if (born || pill.hasAttribute('data-leaving')) {
-      pill.removeAttribute('data-leaving');
-      if (fly) { flyDial(1); movePill(pill, true, born ? L.PILL_DELAY_MS : 0); }
-      else if (canAnimate()) {
-        for (const a of pill.getAnimations()) a.cancel();
-        pill.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE });
-      }
+    if (!born && !pill.hasAttribute('data-leaving')) return;
+    const from = fly ? dialNow(inBar) : null;
+    pill.removeAttribute('data-leaving');
+    pill.leaving = null;
+    for (const a of pill.getAnimations()) a.cancel();
+    if (from) { flyDial(pill, from); showBody(pill, true, L.BODY_DELAY_MS); }
+    else {
+      for (const part of pill.querySelectorAll('.byte-load-bg, .byte-load-t, .byte-note-mk')) for (const a of part.getAnimations()) a.cancel();
+      if (canAnimate()) pill.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE });
     }
   }
 

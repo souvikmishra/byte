@@ -38,16 +38,23 @@ test('words: the button and the pill in every phase', () => {
   assert.equal(v('stalled').pill.lead, 'YouTube stopped loading');
   assert.equal(v('done', false).button.label, 'Whole feed');
 });
-test('the flight spring lands without overshoot, whatever the frame rate, and can turn back', () => {
-  for (const dt of [1 / 120, 1 / 60, 0.2]) {
-    let s = { x: 0, v: 0 }, top = 0;
-    for (let t = 0; t < 1.2; t += dt) { s = Core.springStep(s, 1, L.FLY_Y, dt); top = Math.max(top, s.x); }
-    assert.ok(Math.abs(s.x - 1) < 0.001 && top <= 1, `dt ${dt}`);
+test('the flight spring starts where it is at the speed it has, and settles', () => {
+  for (const spring of [L.FLY_X, L.FLY_Y]) {
+    const start = Core.springAt(100, -30, spring, 0);
+    assert.ok(start.x === 100 && Math.abs(start.v + 30) < 1e-9);
+    let past = 0;
+    for (let t = 0; t < 1.5; t += 0.01) {
+      const p = Core.springAt(100, 0, spring, t), h = 1e-5;
+      assert.ok(Math.abs((Core.springAt(100, 0, spring, t + h).x - p.x) / h - p.v) < 1, `speed at ${t}`);
+      past = Math.min(past, p.x);
+    }
+    assert.ok(past > -2, 'it settles, it does not wobble');
+    assert.ok(Math.abs(Core.springAt(100, 0, spring, 1.5).x) < 0.01);
   }
-  let s = { x: 0, v: 0 };
-  for (let i = 0; i < 10; i++) s = Core.springStep(s, 1, 11, 1 / 60);
-  const turned = Core.springStep(s, 0, 11, 1 / 240);
-  assert.ok(turned.x > s.x, 'it keeps its speed for a moment instead of snapping back');
+  const { frames, duration } = Core.flightFrames({ x: 494, y: -600, s: -0.2, vx: 0, vy: 0, vs: 0 });
+  assert.equal(frames[0].transform, 'translate(494.00px, -600.00px) scale(0.8000)');
+  assert.equal(frames.at(-1).transform, 'none');
+  assert.ok(duration > 350 && duration < 900, `${duration} ms`);
 });
 test('the pin keeps the load-more element on screen, out of the way', () => {
   const css = Core.buildFullLoadCSS();

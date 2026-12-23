@@ -136,12 +136,12 @@ test('YouTube stops answering: it gives up and offers to go on', async ({ page }
 const track = page => page.evaluate(() => {
   window.__fly = [];
   (function f() {
-    const e = document.querySelector('#byte-load-fly');
+    const e = document.querySelector('#byte-load-pill[data-flying] button, .byte-ib-load[data-flying]');
     if (e) { const r = e.getBoundingClientRect(); window.__fly.push([r.left + r.width / 2, r.top + r.height / 2]); }
     requestAnimationFrame(f);
   })();
 });
-const fly = page => page.locator('#byte-load-fly');
+const fly = page => page.locator('[data-flying]');
 
 test('the circle flies from the bar to the pill, and back', async ({ page }) => {
   const errors = await feed(page, { total: 100000, batch: 6 });
@@ -155,14 +155,29 @@ test('the circle flies from the bar to the pill, and back', async ({ page }) => 
   expect(down.length).toBeGreaterThan(8);
   expect(down[0][1]).toBeLessThan(80); // out from under the header
   expect(down.at(-1)[1]).toBeGreaterThan(720);
-  expect(down.every((p, i) => !i || p[1] >= down[i - 1][1] - 1), 'one way, no bounce').toBe(true);
+  expect(Math.max(...down.map(p => p[1])) - down.at(-1)[1], 'it settles, it does not bounce').toBeLessThan(8);
   await page.evaluate(() => scrollTo(0, 0));
   await expect(pill(page)).toHaveCount(0);
   await expect(fly(page)).toHaveCount(0);
   const up = await page.evaluate(() => window.__fly.splice(0));
   const home = await button(page).boundingBox();
   expect(Math.hypot(up.at(-1)[0] - home.x - home.width / 2, up.at(-1)[1] - home.y - home.height / 2)).toBeLessThan(12);
-  await expect(page.locator('[data-byte-flying]')).toHaveCount(0);
+  await expect(page.locator('[data-away]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('turning back halfway goes on from where the circle is', async ({ page }) => {
+  const errors = await feed(page, { total: 100000, batch: 6 });
+  await button(page).click();
+  await track(page);
+  await page.evaluate(() => scrollTo(0, 700));
+  await expect.poll(() => page.evaluate(() => (window.__fly.at(-1) || [0, 0])[1])).toBeGreaterThan(250);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(pill(page)).toHaveCount(0);
+  await expect(fly(page)).toHaveCount(0);
+  const path = await page.evaluate(() => window.__fly);
+  const jumps = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+  expect(Math.max(...jumps), 'no jump').toBeLessThan(260);
   expect(errors).toEqual([]);
 });
 

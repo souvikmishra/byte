@@ -956,6 +956,14 @@
       }
       return { cssTicks: shortsCssTicks, visible };
     },
+    // Banners shown that Core.PROMO_SELECTORS should have hidden.
+    promos() {
+      let visible = 0;
+      for (const b of activePage().querySelectorAll(HEALTH_SEL.promoBanner)) {
+        if (isShown(b) && Core.isPromoBannerText(b.textContent)) { visible++; break; }
+      }
+      return { visible };
+    },
     channelBar() {
       const root = activePage();
       return { cards: !!root.querySelector(HEALTH_SEL.card), grid: !!root.querySelector(HEALTH_SEL.grid) };

@@ -140,6 +140,19 @@ test('promo selectors stay out of the Shorts list (they are not counted as block
   for (const sel of Core.PROMO_SELECTORS) assert.ok(!Core.SHORTS_SELECTORS.includes(sel), sel);
 });
 
+test('statement banners are only hidden by title, never all of them', () => {
+  // YouTube uses the same element for banners that aren't promos.
+  const banners = Core.PROMO_SELECTORS.filter(s => s.includes('ytd-statement-banner-renderer'));
+  assert.equal(banners.length, Core.PROMO_BANNER_TITLES.length);
+  for (const t of Core.PROMO_BANNER_TITLES) {
+    assert.doesNotMatch(t, /["\\\n]/, 'safe inside [aria-label="…"]');
+    assert.ok(banners.some(s => s.includes(`[aria-label="${t}"]`)), t);
+  }
+  assert.equal(Core.isPromoBannerText('\n 2 months of ad-free\n  holiday videos  Try it'), true);
+  assert.equal(Core.isPromoBannerText('Your year in music is here'), false);
+  assert.equal(Core.isPromoBannerText(null), false);
+});
+
 test('the Shorts selector list is frozen', () => {
   assert.ok(Object.isFrozen(Core.SHORTS_SELECTORS));
   assert.ok(Object.isFrozen(Core.PROMO_SELECTORS));

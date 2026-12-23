@@ -9,7 +9,7 @@ One post a day, each in a community whose rules allow it, each written for that 
 | Subreddit | Allowed? | What its rules say | Post |
 |---|---|---|---|
 | r/chrome_extensions | **Yes** | "All posts should be about chrome extensions. News, announcements, talk etc." No spam, and "if you are found to be spamming across multiple subreddits, you will be reported to admins." | Fri 18 Dec, after the X post |
-| r/webdev | **Saturdays only** | Rule 5: sharing a project is limited to **Showoff Saturday**, with the right flair. "Think project, not product. Focus on the technical details." No commercial promotion (BYTE is free). Rule 8 removes "LLM generated posts". | Sat 19 Dec |
+| r/webdev | **Saturdays only** | Rule 5: sharing a project is limited to **Showoff Saturday**, with the right flair. "Think project, not product. Focus on the technical details." No commercial promotion (BYTE is free). Rule 8 removes "LLM generated posts". | Sat 26 Dec (skipped 19 Dec) |
 | r/SideProject | **Yes** | The sub is for "sharing and receiving constructive feedback on side projects". (The full rules didn't load signed out; check the sidebar before posting.) | Sun 20 Dec |
 | r/opensource | **Yes, with care** | Use the **Promotional** flair. The repo needs an OSI licence (BYTE is MIT). No drive-by posts: stay and reply. "All AI-generated content is low-effort and ban worthy." | Mon 21 Dec |
 | r/youtube | **No** | Rule 4: self-promotion means "a permanent ban immediately". | Never |
@@ -70,7 +70,7 @@ I'd love to hear what breaks for you, or what you'd want it to switch off next.
 Update: BYTE is on Firefox now too: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/
 ```
 
-## 2 · r/webdev, Showoff Saturday (Sat 19 Dec)
+## 2 · r/webdev, Showoff Saturday (Sat 26 Dec; skipped 19 Dec)
 
 Use the Showoff Saturday flair. The sub wants the build, not a pitch. Lead with how it works.
 

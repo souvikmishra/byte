@@ -13,6 +13,9 @@
   const HIGHLIGHT_STYLE_ID = 'byte-highlight';
   const INSIGHT_CSS_ID  = 'byte-insight-css';
   const INSIGHT_BAR_ID  = 'byte-insight';
+  const LOAD_STYLE_ID   = 'byte-fullload-style';
+  const LOAD_CSS_ID     = 'byte-load-css';
+  const LOAD_PILL_ID    = 'byte-load-pill';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const DURATION_ATTR   = 'data-byte-dur';
   const GHOST_STYLE_ID  = 'byte-ghost-style';
@@ -26,6 +29,7 @@
   let state            = Core.effectiveState(settings, { comparing });
   let sessionBlocked   = 0;
   let observer         = null;
+  let load             = { phase: 'idle' }; // full load (Core.fullLoadStep)
   let insightKey       = '';    // last HTML written to the channel bar
   let insightExpanded  = false; // channel bar panel open; reset on navigation
   let onesExpanded     = false; // its one-video names open; reset on navigation
@@ -121,6 +125,7 @@
   const ghostResync = debounce(() => syncGhostCards(), 120);
 
   function syncGhostCards() {
+    if (load.phase === 'busy') return; // the load-more element is out of the layout
     const columns = state.gridColumns;
     const pulls = [];
     let watch = null;
@@ -329,6 +334,37 @@
       outline: none;
       transition: background-color 150ms var(--byte-ease), box-shadow 150ms var(--byte-ease);
     }
+    #byte-insight .byte-ib-row { display: flex; align-items: center; gap: 20px; }
+    #byte-insight .byte-ib-row .byte-ib-toggle { flex: 1 1 0; width: auto; min-width: 0; margin-right: 0; }
+    #byte-insight .byte-ib-row .byte-ib-toggle:last-of-type { margin-right: -8px; }
+    #byte-insight .byte-ib-load {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 22px;
+      margin: 0 -8px 0 0;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      color: var(--byte-ink2);
+      font: inherit;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 150ms var(--byte-ease), color 150ms var(--byte-ease), box-shadow 150ms var(--byte-ease);
+    }
+    #byte-insight .byte-ib-load:hover { background: var(--byte-tint); color: var(--byte-ink); }
+    #byte-insight .byte-ib-load:active { background: var(--byte-tint2); }
+    #byte-insight .byte-ib-load:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
+    #byte-insight[data-loading] .byte-ib-load { color: var(--byte-ink); }
+    #byte-insight .byte-ib-load[aria-disabled] { background: none; cursor: default; }
+    #byte-insight .byte-ib-load svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #byte-insight .byte-ib-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #byte-insight[data-loading] .byte-seg:last-child { animation: byte-live 1.1s ease-in-out var(--byte-live, 0s) infinite alternate; }
+    @keyframes byte-live { to { opacity: .4; } }
     #byte-insight .byte-ib-toggle:hover { background: var(--byte-tint); }
     #byte-insight .byte-ib-toggle:active { background: var(--byte-tint2); }
     #byte-insight .byte-ib-toggle:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
@@ -542,7 +578,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      #byte-insight *, #byte-insight *::after { transition: none !important; }
+      #byte-insight *, #byte-insight *::after { transition: none !important; animation: none !important; }
     }
   `;
 
@@ -650,6 +686,7 @@
   function onInsightClick(e) {
     if (!(e.target instanceof Element)) return;
     const bar = e.currentTarget;
+    if (e.target.closest('.byte-ib-load')) { onLoadClick(); return; }
     for (const part of Object.keys(BAR_PARTS)) {
       if (!e.target.closest(BAR_PARTS[part].toggle)) continue;
       if (isOpen(part)) foldInsight(bar, part); else unfoldInsight(bar, part);
@@ -730,6 +767,7 @@
       for (const part of Object.keys(BAR_PARTS)) {
         if (active.matches(BAR_PARTS[part].toggle)) return BAR_PARTS[part].toggle;
       }
+      if (active.matches('.byte-ib-load')) return null; // never re-rendered, keeps its focus
       const href = active.getAttribute('href');
       if (!href || !BAR_LINKS.some(sel => active.matches(sel))) return null;
       return BAR_LINKS.map(sel => `${sel}[href="${CSS.escape(href)}"]`).join(', ');
@@ -861,7 +899,13 @@
         ]))),
       ]));
     }
-    bar.replaceChildren(toggle, rest);
+    // The row and its Load all button stay in place, so a click on Stop is
+    // never lost to a re-render halfway through it.
+    const row = bar.querySelector(':scope > .byte-ib-row');
+    if (!row) { bar.replaceChildren(el('div', { class: 'byte-ib-row' }, [toggle]), rest); return; }
+    hideTip(bar);
+    row.querySelector('.byte-ib-toggle').replaceWith(toggle);
+    bar.querySelector('.byte-ib-rest').replaceWith(rest);
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
@@ -908,6 +952,236 @@
       if (refocus) refocusBar(bar, refocus);
     }
     syncExpanded(bar);
+    barTotals = { videos: channels.reduce((sum, ch) => sum + ch.count, 0), channels: channels.length };
+    // A shorter feed than the one stopped at: YouTube swapped it (a filter chip).
+    if (load.phase !== 'busy' && load.phase !== 'idle' && barTotals.videos < load.videos) resetLoad();
+    else syncLoad();
+  }
+
+  // ── Full load (KIV-7) ─────────────────────────────────
+  // "Load all" in the bar, with progress and Stop there too, and in a pill at
+  // the bottom of the screen once the bar is scrolled away. How it loads:
+  // Core.buildFullLoadCSS. Decisions and words: Core.fullLoadStep / View.
+
+  const L = Core.FULL_LOAD;
+  let loadTimer = 0;     // the look at the page every TICK_MS
+  let loadRest = 0;      // ends "Whole feed" and the paused pill
+  let barTotals = { videos: 0, channels: 0 };
+  let barSeen = true;    // the bar is on screen (loadWatch)
+  let loadWatch = null;
+  let pillOver = false;  // the paused pill has had its time
+
+  const loadBar = () => document.getElementById(INSIGHT_BAR_ID);
+  const hasMore = () => [...activePage().querySelectorAll(L.MORE)].some(c => !c.hidden);
+  const loadedCards = () => activePage().querySelectorAll(L.CARD).length;
+
+  function loadIcon(name) {
+    const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    svg.appendChild(name === 'stop' ? svgEl('rect', { x: 6, y: 6, width: 12, height: 12, rx: 3, fill: 'currentColor', stroke: 'none' })
+      : svgEl('path', { d: name === 'check' ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 4v11M7 10.5l5 5 5-5M5 20h14' }));
+    return svg;
+  }
+
+  function onLoadClick() {
+    if (load.phase === 'busy') endLoad('stopped');
+    else if (load.phase !== 'done') startLoad();
+  }
+
+  function startLoad() {
+    if (!loadBar() || !hasMore()) return;
+    clearTimeout(loadRest);
+    pillOver = false;
+    load = Core.fullLoadStart({ cards: loadedCards(), videos: barTotals.videos, now: Date.now() });
+    const css = document.createElement('style');
+    css.id = LOAD_STYLE_ID;
+    css.textContent = Core.buildFullLoadCSS();
+    (document.head || document.documentElement).appendChild(css);
+    clearInterval(loadTimer);
+    loadTimer = setInterval(lookAtLoad, L.TICK_MS);
+    watchBar(true);
+    syncLoad();
+  }
+
+  function lookAtLoad() {
+    try {
+      const bar = loadBar();
+      if (!bar) { resetLoad(); return; }
+      // Not under a click in progress: a re-render would swallow it.
+      if (!bar.matches(':active')) updateInsightBar();
+      if (load.phase !== 'busy') return; // the bar went, and the load with it
+      const next = Core.fullLoadStep(load, { cards: loadedCards(), videos: barTotals.videos, more: hasMore(), hidden: document.hidden, now: Date.now() });
+      if (next.phase === 'busy') { load = next; syncLoad(); }
+      else if (next.phase === 'idle') resetLoad();
+      else endLoad(next.phase);
+    } catch (_) { resetLoad(); /* fail safe: YouTube's own loading */ }
+  }
+
+  function unpin() {
+    clearInterval(loadTimer);
+    clearTimeout(loadRest);
+    document.getElementById(LOAD_STYLE_ID)?.remove();
+  }
+
+  function endLoad(phase) {
+    unpin();
+    load = { ...load, phase };
+    updateInsightBar();
+    load = { ...load, videos: barTotals.videos };
+    syncLoad();
+    syncGhostCards();
+    rememberWholeFeed();
+    if (phase === 'done') loadRest = setTimeout(resetLoad, L.DONE_MS);
+    else if (phase === 'stopped') watchBar(false);
+    else loadRest = setTimeout(() => { pillOver = true; syncPill(); }, L.PAUSED_MS);
+  }
+
+  // Back to "Load all": a new page, a new feed, the bar turned off.
+  function resetLoad() {
+    if (load.phase === 'idle') return;
+    unpin();
+    load = { phase: 'idle' };
+    watchBar(false);
+    syncLoad();
+    syncGhostCards();
+  }
+
+  // The popup's channel share gets the whole feed at once, not at the next check.
+  function rememberWholeFeed() {
+    const kind = Core.pageKind(location.pathname);
+    if (navigating || (kind !== 'home' && kind !== 'subscriptions')) return;
+    writeFeed(measureFeed(kind, collectChannelData(), Date.now()), false);
+  }
+
+  const loadView = () => Core.fullLoadView(load.phase, { ...barTotals, more: load.phase === 'busy' || hasMore() });
+
+  // Writes only what changed (the observer sees this subtree).
+  function syncLoad() {
+    const bar = loadBar();
+    const row = bar && bar.querySelector(':scope > .byte-ib-row');
+    if (row) {
+      const { button, say } = loadView();
+      let b = row.querySelector('.byte-ib-load');
+      if (!button) {
+        if (b) {
+          const focused = b === document.activeElement;
+          b.remove();
+          if (focused) row.querySelector('.byte-ib-toggle').focus({ preventScroll: true });
+        }
+      } else {
+        if (!b) row.appendChild(b = el('button', { type: 'button', class: 'byte-ib-load' }));
+        if (b.textContent !== button.label) {
+          if (tipTarget === b) hideTip(bar);
+          b.replaceChildren(loadIcon(button.icon), button.label);
+          if (button.tip) b.setAttribute('data-byte-tip', button.tip); else b.removeAttribute('data-byte-tip');
+          if (button.done) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+        }
+      }
+      let live = bar.querySelector(':scope > .byte-ib-say');
+      if (!live && button) bar.appendChild(live = el('span', { class: 'byte-ib-say', role: 'status' }));
+      if (live && load.phase !== live.getAttribute('data-phase')) { live.setAttribute('data-phase', load.phase); live.textContent = say; }
+      const busy = load.phase === 'busy';
+      if (bar.hasAttribute('data-loading') !== busy) bar.toggleAttribute('data-loading', busy);
+      // A re-render carries the pulse on from where it was.
+      if (busy) setBarProperty(bar, '--byte-live', `${-(Math.round(performance.now()) % 2200)}ms`);
+    }
+    syncPill();
+  }
+
+  function watchBar(on) {
+    if (loadWatch) loadWatch.disconnect();
+    loadWatch = null;
+    barSeen = true;
+    const bar = loadBar();
+    if (!on || !bar || typeof IntersectionObserver !== 'function') return;
+    // Under YouTube's header (56px) counts as out of view.
+    loadWatch = new IntersectionObserver(seen => { barSeen = seen[seen.length - 1].isIntersecting; syncPill(); }, { rootMargin: '-56px 0px 0px' });
+    loadWatch.observe(bar);
+  }
+
+  const PILL_CSS = `
+    #byte-load-pill {
+      --byte-ring: var(--byte-accent);
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      z-index: 2019; /* under YouTube's header, menus and mini player */
+      translate: -50% 0;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 44px;
+      padding: 0 6px 0 14px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 12px;
+      background: rgb(28, 28, 31);
+      color: #f4f4f5;
+      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6);
+      font: 500 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    html:not([dark]) #byte-load-pill {
+      --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000);
+      border-color: rgba(0, 0, 0, .1);
+      background: #fff;
+      color: #18181b;
+      box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .28);
+    }
+    #byte-load-pill .byte-note-mk { flex: none; display: block; width: 16px; height: 16px; color: var(--byte-ring); }
+    #byte-load-pill small { font: inherit; font-weight: 400; opacity: .7; }
+    #byte-load-pill button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(128, 128, 128, .18);
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      outline: none;
+    }
+    #byte-load-pill button:hover { background: rgba(128, 128, 128, .3); }
+    #byte-load-pill button:focus-visible { box-shadow: 0 0 0 2px currentColor; }
+    #byte-load-pill svg:not(.byte-note-mk) { width: 14px; height: 14px; }
+  `;
+
+  function onPillClick() {
+    const pill = document.getElementById(LOAD_PILL_ID);
+    if (load.phase === 'done') scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    else onLoadClick();
+    // The pill's button goes on Stop: keyboard focus moves to its twin in the bar.
+    if (load.phase === 'stopped' && pill && pill.contains(document.activeElement)) loadBar()?.querySelector('.byte-ib-load')?.focus({ preventScroll: true });
+  }
+
+  function syncPill() {
+    let pill = document.getElementById(LOAD_PILL_ID);
+    const view = barSeen || pillOver || !loadBar() ? null : loadView().pill;
+    if (!view) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!document.getElementById(LOAD_CSS_ID)) {
+      const css = el('style', { id: LOAD_CSS_ID });
+      css.textContent = PILL_CSS;
+      (document.head || document.documentElement).appendChild(css);
+    }
+    if (!pill) {
+      pill = el('div', { id: LOAD_PILL_ID, role: 'group', 'aria-label': 'BYTE feed loading' }, [noticeMark(), el('span', null, [el('span', null, ['']), el('small', null, [''])]), el('button', { type: 'button' })]);
+      pill.querySelector('button').addEventListener('click', onPillClick);
+      document.body.appendChild(pill);
+      if (canAnimate()) pill.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: M.HIDE_MS, easing: M.EASE });
+    }
+    setBarProperty(pill, '--byte-accent', Core.paletteFor(settings.accent).accent);
+    // Through the text nodes: writes the observer (childList only) never sees.
+    const [lead, rest] = pill.children[pill.children.length - 2].children;
+    if (lead.firstChild.data !== view.lead) lead.firstChild.data = view.lead;
+    if (rest.firstChild.data !== ` · ${view.rest}`) rest.firstChild.data = ` · ${view.rest}`;
+    const b = pill.querySelector('button');
+    if (b.textContent !== view.action) b.replaceChildren(...(view.icon ? [loadIcon(view.icon)] : []), view.action);
   }
 
   // ── Health checks ─────────────────────────────────────
@@ -1441,7 +1715,8 @@
       if (state.hideShorts && document.getElementById(STYLE_ID)) shortsCssTicks++;
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
-      if (state.channelBar && !barBusy) updateInsightBar(getChannels);
+      // While the whole feed loads, lookAtLoad keeps the bar up to date.
+      if (state.channelBar && !barBusy && load.phase !== 'busy') updateInsightBar(getChannels);
       syncGhostCards();
       if (state.hideThumbs) injectDurations();
       rememberFeed(getChannels);
@@ -2056,6 +2331,7 @@
   }
 
   function removeInsightBar() {
+    resetLoad();
     const bar = document.getElementById(INSIGHT_BAR_ID);
     if (bar) bar.remove();
     insightKey = '';
@@ -2087,6 +2363,7 @@
   document.addEventListener('yt-navigate-start', () => {
     try { rememberFeedOnLeave(); } catch (_) { /* fail safe: keep the last memory */ }
     navigating = true;
+    resetLoad();
   });
 
   // A new page starts with the channel bar folded.

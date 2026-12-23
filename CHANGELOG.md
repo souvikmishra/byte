@@ -5,6 +5,7 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 ## [Unreleased]
 
 ### Added
+- **Load all:** A button in the channel bar loads your whole feed without scrolling. Progress and Stop are in the bar, and in a small pill at the bottom when you scroll down. It pauses at every 1,000 videos and asks before going on.
 - **More colours:** Eight new ones (Sky, Mint, Forest, Sunflower, Bubblegum, Magenta, Lilac, Cocoa), making twelve. The popup's Colour row is now a list with every colour's name.
 
 ## [1.0.1] - 2026-12-20

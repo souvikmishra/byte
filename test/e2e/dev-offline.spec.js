@@ -99,13 +99,15 @@ test('pointing names a thing in words; ↑ takes its parent; a click hides and l
   expect(errors).toEqual([]);
 });
 
-test('a click hides every match; “Only this one” follows the video when YouTube reuses the card', async ({ page }) => {
+test('a click hides only that video, “All” hides every match, and “Only this one” follows the video when YouTube reuses the card', async ({ page }) => {
   await devHome(page);
   await pickCard(page, 3);
-  await expect(card(page, 15)).toBeHidden();
+  await expect(card(page, 15)).toBeVisible();
   await act(page, 'tray').click();
   await page.locator('#byte-dev-host .row').hover();
   await act(page, 'more').click();
+  await page.locator('#byte-dev-host [data-act="scope"][data-v="all"]').click();
+  await expect(card(page, 15)).toBeHidden();
   const preview = page.locator('#byte-dev-host .peek-card');
   await expect(preview).toContainText('all 20 hidden');
   await page.locator('#byte-dev-host [data-act="scope"][data-v="one"]').click();
@@ -126,17 +128,19 @@ test('“Only this one” by title when it has no link of its own', async ({ pag
   await devHome(page);
   await page.evaluate(() => { const s = document.querySelector('ytd-rich-section-renderer'), o = document.createElement('ytd-rich-section-renderer'); o.innerHTML = s.innerHTML.replace('Breaking news', 'Games'); s.after(o); });
   await news(page).first().locator('h2').click();
-  await expect(news(page).nth(1)).toBeHidden();
-  await act(page, 'tray').click();
-  await page.locator('#byte-dev-host .row').hover();
-  await act(page, 'more').click();
-  await page.locator('#byte-dev-host [data-v="one"]').click();
-  await expect(news(page).nth(1)).toBeVisible();
   await expect(news(page).first()).toBeHidden();
+  await expect(news(page).nth(1)).toBeVisible();
   // The titles change places: the pick goes with its title.
   await page.evaluate(() => { const [a, b] = document.querySelectorAll('ytd-rich-section-renderer #title'); a.replaceChildren('Games'); b.replaceChildren('Breaking news'); });
   await expect(news(page).first()).toBeVisible();
   await expect(news(page).nth(1)).toBeHidden();
+});
+
+test('a thing nothing tells apart says it hides all of them before the click', async ({ page }) => {
+  await devHome(page);
+  await page.evaluate(() => document.querySelector('ytd-masthead').insertAdjacentHTML('beforeend', '<yt-icon-button style="display:inline-block;width:40px;height:40px"></yt-icon-button>'.repeat(2)));
+  await page.locator('yt-icon-button').first().hover();
+  await expect(page.locator('#byte-dev-host .pick-label')).toHaveText('Button · hides all 2');
 });
 
 test('pointing at a row or a mark shows what it was; a mark goes there, shows it, folds it away', async ({ page }) => {
@@ -243,6 +247,11 @@ test('picks belong to their kind of page', async ({ page }) => {
 test('hiding every card does not trip BYTE’s health checks', async ({ page }) => {
   const errors = await devHome(page, { byte_grid_columns: 5 });
   await pickCard(page, 1);
+  await act(page, 'tray').click();
+  await page.locator('#byte-dev-host .row').hover();
+  await act(page, 'more').click();
+  await page.locator('#byte-dev-host [data-act="scope"][data-v="all"]').click();
+  await expect(card(page, 15)).toBeHidden();
   await tick(page);
   const start = await page.evaluate(() => performance.now());
   await expect.poll(() => page.evaluate(() => performance.now())).toBeGreaterThan(start + 3000);

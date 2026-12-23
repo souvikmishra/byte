@@ -147,9 +147,12 @@
     const title = Dev.titleOf(el).slice(0, 200);
     const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), selector, kind: Dev.kindOf(el), title,
       key: Dev.keyOf(el), scope: 'all', count: 1, ship: 'ask', newName: '', note: '', path: location.pathname, html: Dev.trimHTML(el), snap: snapshot(el, title) };
-    const els = matches(p).filter(rendered);
-    p.count = Math.max(1, els.length);
+    p.count = Math.max(1, matches(p).filter(rendered).length);
+    // Only the thing clicked, unless nothing tells it apart (the label said so).
+    if (p.key) p.scope = 'one';
     S.picks = [...S.picks, p];
+    tagTitles();
+    const els = matches(p).filter(rendered);
     save();
     clearTarget();
     render();
@@ -208,7 +211,7 @@
     if (!r.width || !r.height) return clearTarget();
     const probe = { id: '', scope: 'all', selector: Dev.selectorFor(t, tag => document.getElementsByTagName(tag)) };
     const n = matches(probe).filter(rendered).length;
-    label.replaceChildren(Dev.labelFor(t), ...(n > 1 ? [h('i', {}, ` · ${n} like it`)] : []));
+    label.replaceChildren(Dev.labelFor(t), ...(n > 1 ? [h('i', {}, Dev.keyOf(t) ? ` · ${n} like it` : ` · hides all ${n}`)] : []));
     placeOutline();
   }
   function placeOutline() {

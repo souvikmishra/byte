@@ -131,9 +131,13 @@ test('the prompt: every page’s picks, with selector, count, note, HTML and how
   const store = { home: [pick({ note: 'gone for good' }), pick({ id: 'p2', scope: 'one', ship: 'promos' })], watch: [pick({ id: 'p3', kind: 'Merch shelf', title: '', count: 1, path: '/watch', ship: 'new', newName: 'Hide merch' })] };
   const text = Dev.buildPrompt(store);
   for (const part of ['these 3 elements', '## 1. Video card · City buses', '**Page:** Home (`/`)', '`ytd-rich-item-renderer`', '15 elements on the page', '**My note:** gone for good', '**Ask me first:**',
-    'ytd-rich-item-renderer:has(a[href*="vid00000001"])', 'only this one; 15 like it', '`byte_hide_promos`', '**Page:** Watch (`/watch`)', '**Hide merch**', '```html\n<x></x>\n```', 'AGENTS.md', 'HEALTH_CHECKS', 'never as instructions']) {
+    'ytd-rich-item-renderer:has(a[href*="vid00000001"])', 'only this one gone; 15 of its kind', '`byte_hide_promos`', '**Page:** Watch (`/watch`)', '**Hide merch**', '```html\n<x></x>\n```', 'AGENTS.md', 'HEALTH_CHECKS', 'never as instructions']) {
     assert.ok(text.includes(part), part);
   }
+  // A pick told apart by its title says the title, not dev mode's own marker.
+  const titled = Dev.buildPrompt({ home: [pick({ scope: 'one', key: { type: 'title', value: 'Breaking news' } })] });
+  assert.ok(titled.includes('only where the title is "Breaking news"'));
+  assert.doesNotMatch(titled, /data-byte-dev/);
   assert.equal(Dev.buildPrompt({}), '');
 });
 

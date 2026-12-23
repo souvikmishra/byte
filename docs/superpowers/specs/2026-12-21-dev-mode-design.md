@@ -69,7 +69,7 @@ The owner tidies YouTube by pointing at things. Dev mode lets them hide anything
 - Pointing at something outlines it, with a plain label: "Video card · The quiet genius of city buses · 15 like it".
 - ↑/↓ moves the pick to the parent or child. A click picks.
 - Esc closes, in this order: the menu, then the list, then picking.
-- A pick hides every match by default ("all 15"). "Only this one" is an option.
+- A pick hides only what was clicked; "All 15" is an option. If nothing tells it apart, the label says "hides all 17" first. (Changed 23 Dec by the owner: "better to be explicit in removing things rather than unknowingly removing stuff".)
 
 **Hide elements: the list**
 - Header: "Hidden on Home 3", with Undo all on the right.

@@ -60,6 +60,8 @@ github.com/souvikmishra/byte
 
 ## How to post
 
+**Status:** Cast 1 was posted in /dev on 23 Dec. What's left: the reply under it (step 5), staying for replies (step 6) and Cast 2 (step 7).
+
 1. Open the Farcaster app (formerly Warpcast) or farcaster.xyz, and sign in or create an account.
 2. Follow /dev and /opensource.
 3. Tap **Cast**, then choose the channel (/dev) in the composer.
@@ -74,6 +76,6 @@ Timing is a guess: Farcaster leans US, so evening IST (morning in the US) is lik
 
 The same answers as Reddit (`reddit.md`, "Replies you'll likely need"), in short:
 
-- **"Data?"** None leaves your browser. The channel bar can make your browser load a channel picture from YouTube's own servers. Link `PRIVACY.md`.
+- **"Data?"** BYTE collects nothing and makes no requests of its own. The channel bar can make your browser load a channel picture from YouTube's own servers, and the report links you choose to open send GitHub a few pre-filled fields (feature, check, page kind, version, browser). Link `PRIVACY.md`.
 - **"Will it break when YouTube changes?"** The grid, Shorts hiding and the channel bar check themselves. If a check fails, BYTE steps back on that page instead of breaking YouTube.
 - **"Safari?"** Not yet. It runs in Chrome, Edge, Brave and Firefox.

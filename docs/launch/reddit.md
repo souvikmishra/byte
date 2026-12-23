@@ -85,7 +85,7 @@ Notes for the post, to write in your own words:
 - Ask for one specific kind of feedback, e.g. "How do you deal with a DOM that changes without notice?"
 - Links: the repo first, then the store.
 
-## 3 · r/SideProject (Sun 20 Dec, today's post)
+## 3 · r/SideProject (Sun 20 Dec)
 
 The film works well here. Tell the maker's story: why you built it, and what you learned.
 

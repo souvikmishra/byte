@@ -157,3 +157,4 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 13, 23 Dec 2026: more colours (KIV-52): the popup's Colour row as a dropdown, as a list, swatches, or swatches plus your own colour, with eight new colours](reviews/2026-12-23-round-13-more-colours.html)
 - [Round 14, 23 Dec 2026: load the whole feed (KIV-7): progress in the channel bar, in a pill at the bottom, or in the bar until you scroll past it](reviews/2026-12-23-round-14-full-load.html)
 - [Round 15, 23 Dec 2026: Hide promos also hides the "2 months of ad-free holiday videos" banner on Home (KIV-64), and the notice if it gets through](reviews/2026-12-23-round-15-holiday-banner.html)
+- [Round 16, 23 Dec 2026: tools in the channel bar (KIV-7, KIV-3): Analyze feed (was Load all) and Curate in a Tools menu, inside the open bar, or as icons, each explained by a small moving picture](reviews/2026-12-23-round-16-bar-tools.html)

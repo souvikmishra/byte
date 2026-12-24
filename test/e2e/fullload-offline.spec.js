@@ -39,80 +39,137 @@ function buildFeed({ total, batch, answer }) {
 async function feed(page, { total = 120, batch = 24, answer = true, stored = {} } = {}) {
   const errors = await open(page, HOME, stored);
   await page.evaluate(buildFeed, { total, batch, answer });
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
+  await expect(button(page)).toHaveText('Tools');
   return errors;
 }
 const button = page => page.locator('#byte-insight .byte-ib-load');
-const item = page => page.locator('.byte-tool');
-// Tools, then the Analyze entry ("Analyze feed", or "Keep loading" after a stop).
+const go = page => page.locator('.byte-go');
+const say = page => page.locator('.byte-load .byte-map-say');
+const blocks = page => page.locator('.byte-load .byte-map-cells i');
+const busy = page => expect(button(page)).toHaveAttribute('data-busy', '');
 // Clicking while the menu is still opening makes Playwright scroll the page itself, so wait.
-const begin = async page => {
-  await button(page).click();
-  await expect.poll(() => page.evaluate(() => document.querySelector('.byte-tools').getAnimations().length)).toBe(0);
-  await item(page).click();
-};
-const pill = page => page.locator('#byte-load-pill');
+const still = page => expect.poll(() => page.evaluate(() => [document.querySelector('.byte-tools'), document.querySelector('.byte-go')].flatMap(n => (n ? n.getAnimations() : [])).length)).toBe(0);
+const openMenu = async page => { await button(page).click(); await still(page); };
+// Tools, then the button on the Analyze card.
+const begin = async page => { await openMenu(page); await go(page).click(); await busy(page); };
 const cards = page => page.locator('ytd-rich-item-renderer').count();
 const pinned = page => page.locator('#byte-fullload-style');
 
-test('Analyze feed loads the feed to its end without moving the page', async ({ page }) => {
+test('Analyze feed loads the feed to its end in its card, which becomes the map', async ({ page }) => {
   const errors = await feed(page);
   expect(await cards(page), 'control: nothing loads by itself').toBe(24);
   await begin(page);
-  await expect(button(page)).toHaveAttribute('aria-label', 'Stop');
-  await expect(button(page)).toHaveAttribute('aria-label', 'Whole feed');
+  await expect(say(page)).toContainText('found so far');
+  await expect(say(page)).toHaveText('That\u2019s all 120.');
+  await expect(blocks(page)).toHaveCount(120);
+  await expect(button(page)).toHaveAttribute('data-ok', '');
+  await page.evaluate(() => { document.querySelectorAll('.byte-map-cells i').forEach(c => { c.__same = true; }); });
+  await expect(page.locator('.byte-map-ways')).toBeVisible({ timeout: 4000 });
+  expect(await page.evaluate(() => [...document.querySelectorAll('.byte-map-cells i')].filter(c => c.__same).length), 'the same blocks').toBe(120);
+  await expect(page.locator('.byte-load')).toHaveCount(0);
+  await expect(go(page)).toHaveCount(0);
+  await expect(page.locator('.byte-tool')).toContainText('Feed analyzed');
+  await expect(page.locator('.byte-tool')).toContainText(/It took \d+ seconds?\./);
   expect(await cards(page)).toBe(120);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator('#byte-insight .byte-ib-summary')).toContainText('120 videos');
   await expect(pinned(page)).toHaveCount(0);
-  await expect(pill(page)).toHaveCount(0);
   // The popup's share hears about the whole feed.
   expect((await page.evaluate(() => window.__memories())).at(-1).total).toBe(120);
-  await expect(button(page), 'Tools again').toHaveAttribute('aria-label', 'Tools', { timeout: 8000 });
   expect(errors).toEqual([]);
 });
 
-test('Stop stops it, Keep loading goes on', async ({ page }) => {
+test('the button is on the card, moves to its corner, and shows when you point at it', async ({ page }) => {
+  await feed(page, { total: 100000, batch: 6 });
+  await openMenu(page);
+  await expect(page.locator('.byte-tools-list .byte-go'), 'not in the list').toHaveCount(0);
+  const see = page.locator('.byte-see'), a = await go(page).boundingBox(), box = await see.boundingBox();
+  expect(Math.abs(a.x + a.width / 2 - box.x - box.width / 2), 'centred under the picture').toBeLessThan(1);
+  await go(page).click();
+  await busy(page);
+  await expect(go(page)).toHaveAttribute('aria-label', 'Stop');
+  await still(page);
+  const b = await go(page).boundingBox(), now = await see.boundingBox();
+  expect(b.width).toBe(32);
+  expect(now.x + now.width - b.x - b.width).toBeLessThan(16);
+  expect(b.y - now.y).toBeLessThan(20);
+  await page.mouse.move(200, 700);
+  await expect(go(page)).toHaveCSS('opacity', '0');
+  await say(page).hover();
+  await expect(go(page)).toHaveCSS('opacity', '1');
+});
+
+test('Stop stops it, the same button goes on', async ({ page }) => {
   const errors = await feed(page, { total: 100000, batch: 6 });
   await begin(page);
   await expect.poll(() => cards(page)).toBeGreaterThan(48);
-  await button(page).click();
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
+  await go(page).click();
+  await expect(button(page)).not.toHaveAttribute('data-busy');
   await expect(pinned(page)).toHaveCount(0);
   await expect.poll(async () => { const a = await cards(page); await page.evaluate(() => new Promise(r => setTimeout(r, 300))); return (await cards(page)) - a; }).toBe(0);
   const stopped = await cards(page);
-  await button(page).click();
-  await expect(item(page)).toContainText(`Stopped at ${stopped} videos`);
-  await item(page).click();
+  await expect(say(page)).toHaveText(`Stopped. ${stopped} so far.`);
+  await expect(blocks(page)).toHaveCount(stopped);
+  await page.mouse.move(200, 700);
+  await expect(go(page), 'it stays in sight now').toHaveCSS('opacity', '1');
+  await page.getByRole('button', { name: 'Keep going' }).click();
   await expect.poll(() => cards(page)).toBeGreaterThan(stopped);
+  await expect.poll(() => blocks(page).count()).toBeGreaterThan(stopped);
   expect(errors).toEqual([]);
 });
 
-test('scrolled away from the bar, the pill counts and stops; at the bar it goes', async ({ page }) => {
+test('closed, it keeps going and Tools shows it; opened again, the blocks are there', async ({ page }) => {
   const errors = await feed(page, { total: 100000, batch: 6 });
   await begin(page);
-  await expect(pill(page)).toHaveCount(0);
-  await page.evaluate(() => scrollTo(0, 700));
-  await expect(pill(page)).toContainText(/\d+ videos · 7 channels/);
-  const y = await page.evaluate(() => scrollY);
-  await page.evaluate(() => scrollTo(0, 0));
-  await expect(pill(page)).toHaveCount(0);
-  await page.evaluate(() => scrollTo(0, 700));
-  await pill(page).getByRole('button', { name: 'Stop' }).click();
-  await expect(pill(page)).toHaveCount(0);
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
-  expect(await page.evaluate(() => scrollY)).toBe(y);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.byte-tools')).toHaveCount(0);
+  const n = await cards(page);
+  await expect.poll(() => cards(page)).toBeGreaterThan(n);
+  await busy(page);
+  expect(await page.locator('.byte-tiles path').first().evaluate(p => getComputedStyle(p).animationName)).toBe('byte-tile');
+  await button(page).click();
+  expect(await blocks(page).count()).toBeGreaterThanOrEqual(n);
+  await expect(go(page)).toHaveAttribute('aria-label', 'Stop');
+  expect(errors).toEqual([]);
+});
+
+test('finished with the menu closed, it opens on the map', async ({ page }) => {
+  const errors = await feed(page, { total: 60 });
+  await begin(page);
+  await page.keyboard.press('Escape');
+  await expect(button(page)).toHaveAttribute('data-ok', '');
+  await button(page).click();
+  await expect(page.locator('.byte-map-ways')).toBeVisible();
+  await expect(button(page)).not.toHaveAttribute('data-ok');
+  await expect(page.locator('.byte-map-ways'), 'and stays on it').toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('from the keyboard: start, stop, go on, and end on the map', async ({ page }) => {
+  const errors = await feed(page, { total: 200, batch: 8 });
+  await button(page).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(go(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await busy(page);
+  await expect(go(page), 'seen while it has the focus').toHaveCSS('opacity', '1');
+  await page.keyboard.press('Enter');
+  await expect(say(page)).toContainText('Stopped.');
+  await page.keyboard.press('Enter');
+  await busy(page);
+  await expect(page.locator('.byte-map-ways')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.byte-map-cells')).toBeFocused();
   expect(errors).toEqual([]);
 });
 
 test('pauses at 1,000 videos and asks', async ({ page }) => {
   const errors = await feed(page, { total: 5000, batch: 200 });
-  await page.evaluate(() => scrollTo(0, 700));
-  await page.evaluate(() => { document.querySelector('.byte-ib-load').click(); document.querySelector('.byte-tool').click(); });
-  await expect(pill(page)).toContainText('Paused · 1,', { timeout: 15000 });
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
+  await begin(page);
+  await expect(say(page)).toContainText('Paused at 1,', { timeout: 15000 });
   const n = await cards(page);
-  await pill(page).getByRole('button', { name: 'Keep loading' }).click();
+  await go(page).click();
   await expect.poll(() => cards(page)).toBeGreaterThan(n);
   expect(errors).toEqual([]);
 });
@@ -123,9 +180,8 @@ test('another page, or the bar turned off, ends it', async ({ page }) => {
   await expect(pinned(page)).toHaveCount(1);
   await page.evaluate(() => window.__navigate('/feed/subscriptions', window.__page('subscriptions', window.__cards(['a', 'a', 'b']))));
   await expect(pinned(page)).toHaveCount(0);
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
+  await expect(button(page)).not.toHaveAttribute('data-busy');
   await page.evaluate(() => window.__navigate('/', document.querySelector('ytd-browse[page-subtype="home"]')));
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
   await begin(page);
   await expect(pinned(page)).toHaveCount(1);
   await page.evaluate(() => window.__change({ byte_channel_bar: false }));
@@ -137,83 +193,9 @@ test('another page, or the bar turned off, ends it', async ({ page }) => {
 test('YouTube stops answering: it gives up and offers to go on', async ({ page }) => {
   await feed(page, { total: 100000, answer: false });
   await begin(page);
-  await expect(button(page)).toHaveAttribute('aria-label', 'Stop');
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools', { timeout: 16000 });
+  await expect(say(page)).toHaveText('YouTube stopped at 24.', { timeout: 16000 });
+  await expect(go(page)).toHaveAttribute('aria-label', 'Keep going');
   await expect(pinned(page)).toHaveCount(0);
-});
-
-// Where the circle is, every frame, until `until` holds.
-const track = page => page.evaluate(() => {
-  window.__fly = [];
-  (function f() {
-    const e = document.querySelector('#byte-load-pill[data-flying] button, .byte-ib-load[data-flying]');
-    if (e) { const r = e.getBoundingClientRect(); window.__fly.push([r.left + r.width / 2, r.top + r.height / 2]); }
-    requestAnimationFrame(f);
-  })();
-});
-const fly = page => page.locator('[data-flying]');
-
-test('the circle flies from the bar to the pill, and back', async ({ page }) => {
-  const errors = await feed(page, { total: 100000, batch: 6 });
-  await begin(page);
-  await expect(button(page)).toHaveAttribute('data-dial', 'busy');
-  await track(page);
-  await page.evaluate(() => scrollTo(0, 700));
-  await expect(pill(page)).toBeVisible();
-  await expect(fly(page)).toHaveCount(0);
-  const down = await page.evaluate(() => window.__fly.splice(0));
-  expect(down.length).toBeGreaterThan(8);
-  expect(down[0][1]).toBeLessThan(80); // out from under the header
-  expect(down.at(-1)[1]).toBeGreaterThan(720);
-  expect(Math.max(...down.map(p => p[1])) - down.at(-1)[1], 'it settles, it does not bounce').toBeLessThan(8);
-  await page.evaluate(() => scrollTo(0, 0));
-  await expect(pill(page)).toHaveCount(0);
-  await expect(fly(page)).toHaveCount(0);
-  const up = await page.evaluate(() => window.__fly.splice(0));
-  const home = await button(page).boundingBox();
-  expect(Math.hypot(up.at(-1)[0] - home.x - home.width / 2, up.at(-1)[1] - home.y - home.height / 2)).toBeLessThan(12);
-  await expect(page.locator('[data-away]')).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test('turning back halfway goes on from where the circle is', async ({ page }) => {
-  const errors = await feed(page, { total: 100000, batch: 6 });
-  await begin(page);
-  await track(page);
-  await page.evaluate(() => scrollTo(0, 700));
-  await expect.poll(() => page.evaluate(() => (window.__fly.at(-1) || [0, 0])[1])).toBeGreaterThan(250);
-  await page.evaluate(() => scrollTo(0, 0));
-  await expect(pill(page)).toHaveCount(0);
-  await expect(fly(page)).toHaveCount(0);
-  const path = await page.evaluate(() => window.__fly);
-  const jumps = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
-  expect(Math.max(...jumps), 'no jump').toBeLessThan(260);
-  expect(errors).toEqual([]);
-});
-
-test('a page change in mid-flight leaves no circle behind', async ({ page }) => {
-  const errors = await feed(page, { total: 100000, batch: 6 });
-  await begin(page);
-  await page.evaluate(() => scrollTo(0, 700));
-  await expect(fly(page)).toHaveCount(1);
-  await page.evaluate(() => window.__navigate('/feed/subscriptions', window.__page('subscriptions', window.__cards(['a', 'a', 'b']))));
-  await expect(fly(page)).toHaveCount(0);
-  await expect(pill(page)).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test('finished: a tick, then Tools comes back with no jump', async ({ page }) => {
-  await feed(page, { total: 60 });
-  await begin(page);
-  await expect(button(page)).toHaveAttribute('data-dial', 'done');
-  const widths = await page.evaluate(() => new Promise(done => {
-    const out = [], t = () => document.querySelector('.byte-ib-toggle').getBoundingClientRect().width;
-    let after = 0;
-    (function f() { out.push(t()); if (document.querySelector('[data-dial]') || after++ < 40) requestAnimationFrame(f); else done(out); })();
-  }));
-  const steps = widths.slice(1).map((w, i) => Math.abs(w - widths[i]));
-  expect(widths[0] - widths.at(-1), 'the bar gives the room back').toBeGreaterThan(20);
-  expect(Math.max(...steps), 'in small steps').toBeLessThan(20);
 });
 
 test('the open list keeps its rows while loading, and they slide', async ({ page }) => {
@@ -230,15 +212,13 @@ test('the open list keeps its rows while loading, and they slide', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('reduced motion: no flight, no shrinking, the same places', async ({ page }) => {
+test('reduced motion: the same steps, nothing moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const errors = await feed(page, { total: 100000, batch: 6 });
+  const errors = await feed(page, { total: 80 });
   await begin(page);
-  await track(page);
-  await page.evaluate(() => scrollTo(0, 700));
-  await expect(pill(page)).toBeVisible();
-  await page.evaluate(() => scrollTo(0, 0));
-  await expect(pill(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.__fly.length)).toBe(0);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect(say(page)).toHaveText('That\u2019s all 80.');
+  await expect(page.locator('.byte-map-ways')).toBeVisible({ timeout: 4000 });
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   expect(errors).toEqual([]);
 });

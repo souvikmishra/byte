@@ -14,8 +14,6 @@
   const INSIGHT_CSS_ID  = 'byte-insight-css';
   const INSIGHT_BAR_ID  = 'byte-insight';
   const LOAD_STYLE_ID   = 'byte-fullload-style';
-  const LOAD_CSS_ID     = 'byte-load-css';
-  const LOAD_PILL_ID    = 'byte-load-pill';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const DURATION_ATTR   = 'data-byte-dur';
   const GHOST_STYLE_ID  = 'byte-ghost-style';
@@ -360,14 +358,16 @@
       cursor: pointer;
       outline: none;
     }
-    #byte-insight .byte-ib-load[data-dial] { width: 22px; height: 22px; margin: 0 0 0 8px; padding: 0; border-radius: 50%; }
     #byte-insight .byte-ib-load:hover, #byte-insight .byte-ib-load[aria-expanded="true"] { background: var(--byte-tint); }
     #byte-insight .byte-ib-load:active { background: var(--byte-tint2); }
     #byte-insight .byte-ib-load:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
-    #byte-insight .byte-ib-load[aria-disabled] { background: none; cursor: default; }
     #byte-insight .byte-tiles { flex: none; width: 14px; height: 14px; margin-right: 2px; overflow: visible; fill: currentColor; }
     #byte-insight .byte-tile-loose { fill: var(--byte-ring); transform: translate(1.6px, -1.6px); transition: transform 220ms var(--byte-ease); }
-    #byte-insight .byte-ib-load:hover .byte-tile-loose, #byte-insight .byte-ib-load[aria-expanded="true"] .byte-tile-loose { transform: none; }
+    #byte-insight .byte-ib-load:is(:hover, [aria-expanded="true"], [data-busy], [data-ok]) .byte-tile-loose { transform: none; }
+    /* Loading: the tiles light up in turn, menu open or closed. All lit at the end. */
+    #byte-insight .byte-ib-load[data-busy] .byte-tiles path { animation: byte-tile 1.2s linear infinite; animation-delay: calc(var(--i) * .3s); }
+    #byte-insight .byte-ib-load[data-ok] .byte-tiles path { fill: var(--byte-ring); }
+    @keyframes byte-tile { 0%, 70%, 100% { fill: currentColor; opacity: .35; } 20%, 40% { fill: var(--byte-ring); opacity: 1; } }
     #byte-insight .byte-ib-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     #byte-insight[data-loading] .byte-seg { transition: flex-grow 450ms var(--byte-ease), background-color 200ms var(--byte-ease); }
     #byte-insight[data-loading] .byte-seg:last-child { animation: byte-live 1.1s ease-in-out infinite alternate; }
@@ -700,7 +700,7 @@
     if (!(e.target instanceof Element)) return;
     const bar = e.currentTarget;
     if (e.target.closest('.byte-tools')) return; // its own listeners
-    if (e.target.closest('.byte-ib-load')) { if (load.phase === 'busy' || load.phase === 'done') onLoadClick(); else toggleTools(); return; }
+    if (e.target.closest('.byte-ib-load')) { toggleTools(); return; }
     for (const part of Object.keys(BAR_PARTS)) {
       if (!e.target.closest(BAR_PARTS[part].toggle)) continue;
       if (isOpen(part)) foldInsight(bar, part); else unfoldInsight(bar, part);
@@ -947,7 +947,7 @@
   // Patches the panel; when it is open and on screen, its rows slide to their
   // new places, new ones fade in and the panel grows instead of jumping.
   function glideList(rest, fresh) {
-    const shown = insightExpanded && canAnimate() && !document.hidden && rest.getClientRects().length > 0 && barSeen;
+    const shown = insightExpanded && canAnimate() && !document.hidden && rest.getClientRects().length > 0 && Core.inView(rest.getBoundingClientRect(), innerHeight, 0);
     if (!shown) { morph(rest, fresh); return; }
     const rowsOf = () => [...rest.querySelectorAll('.byte-rk, .byte-ib-ones-cols li')].filter(n => Core.inView(n.getBoundingClientRect(), innerHeight, 0)).slice(0, L.GLIDE_MAX);
     const was = new Map(rowsOf().map(n => [n, n.getBoundingClientRect()])); // as seen, mid-slide included
@@ -1029,80 +1029,38 @@
   }
 
   // ── Full load (KIV-7) ─────────────────────────────────
-  // Started from Tools. Progress and Stop are in the bar, and in a pill at the
-  // bottom of the screen once the bar is scrolled away. How it loads:
+  // Started, stopped and shown in Tools' Analyze card; the Tools button's tiles
+  // show it going on once the menu is closed. How it loads:
   // Core.buildFullLoadCSS. Decisions and words: Core.fullLoadStep / View.
 
   const L = Core.FULL_LOAD;
   let loadTimer = 0;     // the look at the page every TICK_MS
-  let loadRest = 0;      // ends "Whole feed" and the paused pill
+  let loadRest = 0;      // ends "That's all"
   let barTotals = { videos: 0, channels: 0 };
-  let barSeen = true;    // the bar is on screen (loadWatch)
-  let loadWatch = null;
   let listAt = 0;        // when the panel's list was last patched, and whether it is behind
   let listStale = false;
   let glides = [];       // the list's running slides
-  let pillOver = false;  // the paused pill has had its time
-  let loadBegan = 0;     // when the load started, and how long a finished one took
+  let loadBegan = 0;     // when the load (last) started, how long it had run before a stop,
+  let loadSpent = 0;     // and how long a finished one took
   let loadTook = null;   // { ms, videos }: true only for the feed it was measured on
 
   const loadBar = () => document.getElementById(INSIGHT_BAR_ID);
   const hasMore = () => [...activePage().querySelectorAll(L.MORE)].some(c => !c.hidden);
   const loadedCards = () => activePage().querySelectorAll(L.CARD).length;
 
-  // The round button, like a recorder's: a square to stop, a tick when finished.
-  function dial() {
-    const svg = svgEl('svg', { class: 'byte-dial', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-    svg.append(svgEl('circle', { class: 'byte-d-ring', cx: 12, cy: 12, r: 10.5 }), svgEl('rect', { class: 'byte-d-sq', x: 8, y: 8, width: 8, height: 8, rx: 2 }),
-      svgEl('path', { class: 'byte-d-ck', d: 'm7.6 12.4 3 3 5.8-6.2', pathLength: 1 }));
-    return svg;
-  }
-
-  // Turns the button into what `view` says (Core.fullLoadView); its width
-  // follows, so the bar beside it gives or takes the room smoothly.
-  function dressButton(b, view) {
-    const was = b.getAttribute('data-dial'), now = view.dial || null;
-    if (b.getAttribute('aria-label') === view.label && was === now) return;
-    const fresh = !b.hasAttribute('aria-label');
-    const before = fresh ? null : { width: `${b.offsetWidth}px`, marginRight: getComputedStyle(b).marginRight };
-    b.setAttribute('aria-label', view.label);
-    if (now) b.setAttribute('data-dial', now); else b.removeAttribute('data-dial');
-    if (now === 'done') b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
-    if (was && now) { if (now === 'done') tickDial(b); return; }
-    const inner = now ? dial() : el('span', null, [view.label]);
-    b.replaceChildren(...(view.label === 'Tools' ? [tilesIcon()] : []), inner);
-    if (view.label === 'Tools') b.setAttribute('aria-expanded', 'false'); else { b.removeAttribute('aria-expanded'); b.removeAttribute('aria-controls'); }
-    if (fresh || !canAnimate()) return;
-    for (const a of b.getAnimations()) if (!flight || a !== flight.anim) a.cancel();
-    b.animate([before, { width: `${b.offsetWidth}px`, marginRight: getComputedStyle(b).marginRight }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
-    inner.animate([{ opacity: 0, transform: now ? 'scale(.5)' : 'none' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
-  }
-
-  // Finished: the ring fills, the square gives way to a tick that draws itself.
-  function tickDial(b) {
-    if (!canAnimate()) return;
-    const o = { id: M.ANIM_ID, easing: M.EASE, fill: 'backwards' }, part = c => b.querySelector(`.byte-d-${c}`);
-    part('sq').animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], { ...o, duration: 180 });
-    part('ring').animate([{ fillOpacity: 0 }, { fillOpacity: 1 }], { ...o, duration: 260, delay: 60 });
-    part('ck').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { ...o, duration: 320, delay: 180 });
-    b.querySelector('.byte-dial').animate([{ transform: 'none' }, { transform: 'scale(.86)', offset: 0.3 }, { transform: 'none' }], { ...o, duration: 420 });
-  }
-
   function tilesIcon() {
     const svg = svgEl('svg', { class: 'byte-tiles', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
-    svg.append(svgEl('path', { d: 'M1 1h6v6H1zM1 9h6v6H1zM9 9h6v6H9z' }), svgEl('path', { class: 'byte-tile-loose', d: 'M9 1h6v6H9z' }));
+    ['M1 1h6v6H1z', 'M9 1h6v6H9z', 'M9 9h6v6H9z', 'M1 9h6v6H1z'].forEach((d, i) => {
+      const tile = svg.appendChild(svgEl('path', { d, ...(i === 1 ? { class: 'byte-tile-loose' } : {}) }));
+      tile.style.setProperty('--i', String(i));
+    });
     return svg;
-  }
-
-  function onLoadClick() {
-    if (load.phase === 'busy') endLoad('stopped');
-    else if (load.phase !== 'done') startLoad();
   }
 
   function startLoad() {
     if (!loadBar() || !hasMore()) return;
     clearTimeout(loadRest);
-    pillOver = false;
+    if (load.phase === 'idle') loadSpent = 0;
     loadBegan = performance.now();
     loadTook = null;
     load = Core.fullLoadStart({ cards: loadedCards(), videos: barTotals.videos, now: Date.now() });
@@ -1110,11 +1068,9 @@
     css.id = LOAD_STYLE_ID;
     css.textContent = Core.buildFullLoadCSS();
     (document.head || document.documentElement).appendChild(css);
-    injectLoadCSS();
     listAt = performance.now();
     clearInterval(loadTimer);
     loadTimer = setInterval(lookAtLoad, L.TICK_MS);
-    watchBar(true);
     syncLoad();
   }
 
@@ -1140,25 +1096,22 @@
 
   function endLoad(phase) {
     unpin();
-    const ms = performance.now() - loadBegan;
+    loadSpent += performance.now() - loadBegan;
     load = { ...load, phase };
     updateInsightBar();
-    if (phase === 'done') loadTook = { ms, videos: barTotals.videos };
+    if (phase === 'done') loadTook = { ms: loadSpent, videos: barTotals.videos };
     load = { ...load, videos: barTotals.videos };
     syncLoad();
     syncGhostCards();
     rememberWholeFeed();
     if (phase === 'done') loadRest = setTimeout(resetLoad, L.DONE_MS);
-    else if (phase === 'stopped') watchBar(false);
-    else loadRest = setTimeout(() => { pillOver = true; syncPill(); }, L.PAUSED_MS);
   }
 
-  // Back to Tools: finished, a new page, a new feed, the bar turned off.
+  // Nothing loading: finished, a new page, a new feed, the bar turned off.
   function resetLoad() {
     if (load.phase === 'idle') return;
     unpin();
     load = { phase: 'idle' };
-    watchBar(false);
     syncLoad();
     syncGhostCards();
   }
@@ -1170,240 +1123,29 @@
     writeFeed(measureFeed(kind, collectChannelData(), Date.now()), false);
   }
 
-  const loadView = () => Core.fullLoadView(load.phase, { ...barTotals, more: load.phase === 'busy' || hasMore() });
+  const loadView = () => Core.fullLoadView(load.phase, barTotals);
 
   // Writes only what changed (the observer sees this subtree).
   function syncLoad() {
     const bar = loadBar();
     const row = bar && bar.querySelector(':scope > .byte-ib-row');
-    if (row) {
-      const { button, say } = loadView();
-      let b = row.querySelector('.byte-ib-load');
-      if (!b) row.appendChild(b = el('button', { type: 'button', class: 'byte-ib-load' }));
-      if (b.getAttribute('aria-label') !== button.label) {
-        if (tipTarget === b) hideTip(bar);
-        if (button.label !== 'Tools') closeTools();
-        dressButton(b, button);
-        if (button.tip) b.setAttribute('data-byte-tip', button.tip); else b.removeAttribute('data-byte-tip');
-      }
-      let live = bar.querySelector(':scope > .byte-ib-say');
-      if (!live) bar.appendChild(live = el('span', { class: 'byte-ib-say', role: 'status' }));
-      if (load.phase !== live.getAttribute('data-phase')) { live.setAttribute('data-phase', load.phase); live.textContent = say; }
-      const busy = load.phase === 'busy';
-      if (bar.hasAttribute('data-loading') !== busy) bar.toggleAttribute('data-loading', busy);
-    }
-    syncPill();
-  }
-
-  function watchBar(on) {
-    if (loadWatch) loadWatch.disconnect();
-    loadWatch = null;
-    barSeen = true;
-    const bar = loadBar();
-    if (!on || !bar || typeof IntersectionObserver !== 'function') return;
-    // Half under YouTube's header (56px) is out of view: the circle leaves while it can still be seen.
-    loadWatch = new IntersectionObserver(seen => { barSeen = seen[seen.length - 1].intersectionRatio > 0.5; syncPill(); }, { rootMargin: '-56px 0px 0px', threshold: [0, 0.5, 0.51, 1] });
-    loadWatch.observe(bar.querySelector(':scope > .byte-ib-row'));
-  }
-
-  const PILL_CSS = `
-    #byte-load-pill {
-      --byte-ring: var(--byte-accent);
-      position: fixed;
-      left: 50%;
-      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-      z-index: 2019; /* under YouTube's header, menus and mini player */
-      translate: -50% 0;
-      box-sizing: border-box;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      height: 44px;
-      padding: 0 8px 0 17px;
-      transform-origin: calc(100% - 22px) 50%; /* the circle's middle */
-      --byte-pill: rgb(28, 28, 31);
-      color: #f4f4f5;
-      font: 500 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    html:not([dark]) #byte-load-pill {
-      --byte-ring: color-mix(in srgb, var(--byte-accent) 82%, #000);
-      --byte-pill: #fff;
-      color: #18181b;
-    }
-    .byte-load-bg {
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      box-sizing: border-box;
-      border: 1px solid rgba(255, 255, 255, .12);
-      border-radius: 22px;
-      background: var(--byte-pill);
-      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .6);
-      transform-origin: calc(100% - 22px) 50%;
-    }
-    html:not([dark]) .byte-load-bg { border-color: rgba(0, 0, 0, .1); box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .28); }
-    #byte-load-pill .byte-note-mk { flex: none; display: block; width: 16px; height: 16px; color: var(--byte-ring); }
-    #byte-load-pill small { font: inherit; font-weight: 400; opacity: .7; }
-    #byte-load-pill button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      overflow: hidden;
-      height: 28px;
-      padding: 0 12px;
-      border: 0;
-      border-radius: 14px;
-      background: rgba(128, 128, 128, .18);
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-      outline: none;
-    }
-    #byte-load-pill button:hover { background: rgba(128, 128, 128, .3); }
-    #byte-load-pill button:focus-visible { box-shadow: 0 0 0 2px currentColor; }
-    #byte-load-pill button[data-dial] { width: 28px; padding: 0; background: var(--byte-pill); }
-    #byte-load-pill button[aria-disabled] { cursor: default; }
-    #byte-load-pill[data-leaving="home"] button { visibility: hidden; }
-    #byte-insight .byte-ib-load[data-away] { opacity: 0; }
-    #byte-insight .byte-ib-load[data-flying] { position: relative; z-index: 2019; background: rgb(28, 28, 31); }
-    html:not([dark]) #byte-insight .byte-ib-load[data-flying] { background: #fff; }
-    #byte-load-pill[data-flying], #byte-insight .byte-ib-load[data-flying] { will-change: transform; }
-    .byte-dial { flex: none; display: block; width: 100%; height: 100%; fill: none; }
-    .byte-d-ring { stroke: currentColor; stroke-width: 1.75; stroke-opacity: .5; fill: var(--byte-ring); fill-opacity: 0; }
-    .byte-d-sq { fill: var(--byte-ring); transform-origin: 12px 12px; animation: byte-live 1.1s ease-in-out infinite alternate; }
-    .byte-d-ck { stroke: var(--byte-on, #000); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-    .byte-dial { transform-origin: 50% 50%; }
-    [data-dial="done"] .byte-d-ring { stroke: var(--byte-ring); stroke-opacity: 1; fill-opacity: 1; }
-    [data-dial="done"] .byte-d-sq { opacity: 0; animation: none; }
-    [data-dial="done"] .byte-d-ck { stroke-dashoffset: 0; }
-    @media (prefers-reduced-motion: reduce) { .byte-d-sq { animation: none; } }
-  `;
-
-  function onPillClick() {
-    const pill = document.getElementById(LOAD_PILL_ID);
-    onLoadClick();
-    // The pill's button goes on Stop: keyboard focus moves to its twin in the bar.
-    if (load.phase === 'stopped' && pill && pill.contains(document.activeElement)) loadBar()?.querySelector('.byte-ib-load')?.focus({ preventScroll: true });
-  }
-
-  function injectLoadCSS() {
-    if (document.getElementById(LOAD_CSS_ID)) return;
-    const css = el('style', { id: LOAD_CSS_ID });
-    css.textContent = PILL_CSS;
-    (document.head || document.documentElement).appendChild(css);
-  }
-
-  // The Stop circle's flight. It is the real button that moves, from where the
-  // circle was to its own place: the pill (its circle leading) on the way down,
-  // the bar's button on the way up, so it also follows the page as it scrolls.
-  // It turns back from wherever it is, at the speed it has.
-  let flight = null; // { el, anim, from (Core.flightAt's offset) }
-
-  const dialSpot = node => {
-    const b = node.matches('button') ? node : node.querySelector('button');
-    const r = b.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
-  };
-
-  // Where the circle is now, and its speed.
-  function dialNow(node) {
-    const at = dialSpot(node), mine = flight && flight.el === node;
-    const p = mine ? Core.flightAt(flight.from, (flight.anim.currentTime || 0) / 1000) : { vx: 0, vy: 0, vs: 0 };
-    return { ...at, vx: p.vx, vy: p.vy, vs: p.vs };
-  }
-
-  function endFlight() {
-    if (!flight) return;
-    const { el: node, anim } = flight;
-    flight = null;
-    anim.cancel();
-    node.removeAttribute('data-flying');
-  }
-
-  function flyDial(node, was) {
-    if (flight && flight.el === node) endFlight();
-    else if (flight) flight.el.removeAttribute('data-flying'); // it fades out along its own way
-    const home = dialSpot(node);
-    // Never from further up than YouTube's header, however far the page scrolled.
-    const from = { x: was.x - home.x, y: Math.max(28, was.y) - home.y, s: was.h / home.h - 1, vx: was.vx, vy: was.vy, vs: was.vs };
-    const { frames, duration } = Core.flightFrames(from);
-    const anim = node.animate(frames, { id: M.ANIM_ID, duration });
-    const mine = flight = { el: node, anim, from };
-    node.setAttribute('data-flying', '');
-    setTimeout(() => { if (flight === mine) endFlight(); }, duration + 50);
-  }
-
-  // The pill around the circle: it fades in as the circle arrives, out as it leaves.
-  function showBody(pill, open, delay = 0) {
-    for (const part of pill.querySelectorAll('.byte-load-bg, .byte-load-t, .byte-note-mk')) {
-      const cs = getComputedStyle(part), old = part.getAnimations();
-      const off = { opacity: 0, transform: part.matches('.byte-load-bg') ? 'scale(.94)' : 'translateX(10px)' }, on = { opacity: 1, transform: 'none' };
-      const from = old.length ? { opacity: cs.opacity, transform: cs.transform } : open ? off : on;
-      part.animate([from, open ? on : off], { id: M.ANIM_ID, duration: open ? L.BODY_MS : M.FOLD_MS, delay: old.length ? 0 : delay, easing: M.EASE, fill: 'both' });
-      for (const a of old) a.cancel();
-    }
-  }
-
-  function dropPill(pill) {
-    if (flight && flight.el === pill) endFlight();
-    pill.remove();
-  }
-
-  function syncPill() {
-    let pill = document.getElementById(LOAD_PILL_ID);
-    const inBar = loadBar()?.querySelector('.byte-ib-load');
-    const { pill: view } = loadView();
-    const want = !barSeen && !pillOver && !!inBar && !!view;
-    const fly = !!view && !!view.dial && !!inBar && inBar.hasAttribute('data-dial') && canAnimate() && !document.hidden;
-    // One circle: the bar's is see-through while the pill has it.
-    const away = want && !!view.dial;
-    const was = fly && pill && !want && barSeen ? dialNow(pill) : null;
-    if (inBar && inBar.hasAttribute('data-away') !== away) inBar.toggleAttribute('data-away', away);
-    if (!want) {
-      if (!pill || pill.hasAttribute('data-leaving')) return;
-      if (!canAnimate() || document.hidden) { dropPill(pill); return; }
-      pill.setAttribute('data-leaving', was ? 'home' : '');
-      if (was) { flyDial(inBar, was); showBody(pill, false); }
-      else pill.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE, fill: 'forwards' });
-      const mine = pill.leaving = {};
-      setTimeout(() => { if (pill.leaving === mine) dropPill(pill); }, was ? M.FOLD_MS : M.SHOW_MS);
-      return;
-    }
-    injectLoadCSS();
-    const born = !pill;
-    if (born) {
-      pill = el('div', { id: LOAD_PILL_ID, role: 'group', 'aria-label': 'BYTE feed loading' }, [el('span', { class: 'byte-load-bg' }), noticeMark(), el('span', { class: 'byte-load-t' }, [el('span', null, ['']), el('small', null, [''])]), el('button', { type: 'button' })]);
-      pill.querySelector('button').addEventListener('click', onPillClick);
-      document.body.appendChild(pill);
-    }
-    const p = Core.paletteFor(settings.accent);
-    setBarProperty(pill, '--byte-accent', p.accent);
-    setBarProperty(pill, '--byte-on', p.onAccent);
-    // Through the text nodes: writes the observer (childList only) never sees.
-    const [lead, rest] = pill.querySelector('.byte-load-t').children;
-    if (lead.firstChild.data !== view.lead) lead.firstChild.data = view.lead;
-    if (rest.firstChild.data !== ` · ${view.rest}`) rest.firstChild.data = ` · ${view.rest}`;
-    dressButton(pill.querySelector('button'), view);
-    if (!born && !pill.hasAttribute('data-leaving')) return;
-    const from = fly ? dialNow(inBar) : null;
-    pill.removeAttribute('data-leaving');
-    pill.leaving = null;
-    for (const a of pill.getAnimations()) a.cancel();
-    if (from) { flyDial(pill, from); showBody(pill, true, L.BODY_DELAY_MS); }
-    else {
-      for (const part of pill.querySelectorAll('.byte-load-bg, .byte-load-t, .byte-note-mk')) for (const a of part.getAnimations()) a.cancel();
-      if (canAnimate()) pill.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: M.SHOW_MS, easing: M.EASE });
-    }
+    if (!row) return;
+    const busy = load.phase === 'busy';
+    let b = row.querySelector('.byte-ib-load');
+    if (!b) row.appendChild(b = el('button', { type: 'button', class: 'byte-ib-load', 'aria-expanded': 'false' }, [tilesIcon(), el('span', null, ['Tools'])]));
+    for (const [node, name, on] of [[b, 'data-busy', busy], [b, 'data-ok', load.phase === 'done'], [bar, 'data-loading', busy]]) if (node.hasAttribute(name) !== on) node.toggleAttribute(name, on);
+    let live = bar.querySelector(':scope > .byte-ib-say');
+    if (!live) bar.appendChild(live = el('span', { class: 'byte-ib-say', role: 'status' }));
+    if (load.phase !== live.getAttribute('data-phase')) { live.setAttribute('data-phase', load.phase); live.textContent = loadView().say; }
+    syncCard();
   }
 
   // ── Tools (KIV-7) ─────────────────────────────────────
   // The menu under the bar's Tools button. The list stays put on the right and
-  // answers at once; the preview beside it is what moves: how Analyze works
-  // before the feed is loaded, the feed's map after. Words: Core.analyzeItem
-  // and Core.feedLenses.
+  // answers at once, naming the tools; the screen beside it is what moves, and
+  // has the tool's button on it. Analyze feed: a moving picture, then the
+  // blocks that arrive as videos load, then the same blocks as the feed's map.
+  // Words: Core.analyzeItem, Core.fullLoadView and Core.feedLenses.
 
   const TOOLS_CSS_ID = 'byte-tools-css';
   const TOOLS_CSS = `
@@ -1434,14 +1176,29 @@
     .byte-tool-i { flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .byte-tool-i[data-done] { padding: 2.5px; border-radius: 50%; background: var(--byte-ring); color: var(--byte-on, #000); stroke-width: 3; }
 
-    .byte-see { overflow: hidden; }
-    .byte-pic { width: 292px; padding: 12px 6px 11px; text-align: center; }
-    .byte-pic svg { display: block; width: 100%; overflow: visible; }
-    .byte-pic rect { fill: color-mix(in srgb, var(--byte-ink2) 38%, var(--byte-pop)); }
-    .byte-pic text { font: 400 10.5px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; fill: var(--byte-ink2); }
-    .byte-pic .byte-pic-n { fill: var(--byte-ink); font-weight: 600; }
-    .byte-pic-c { display: grid; font: 500 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; }
-    .byte-pic-c span { grid-area: 1 / 1; }
+    /* The screen beside the list. Its faces sit in its top right corner, so it can
+       grow and shrink to the left without anything on it moving. */
+    .byte-see { position: relative; overflow: hidden; }
+    .byte-face { position: absolute; right: 0; top: 0; box-sizing: border-box; }
+    .byte-pre { padding: 18px 16px 66px; text-align: center; }
+    .byte-pre .byte-map-cells { margin: 0; grid-template-columns: repeat(16, 1fr); cursor: default; }
+    .byte-pre p { margin: 12px 0 0; font: 500 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; }
+
+    /* The card's one button: Analyze feed under the picture, then a small round
+       Stop in the corner, there when you point at the card. */
+    .byte-tools .byte-go { position: absolute; right: 73px; top: var(--byte-go-y); z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; width: 146px; height: 36px; padding: 0 8px 0 0; overflow: hidden; border-radius: 18px; background: var(--byte-ring); color: var(--byte-on, #000); font-weight: 600; white-space: nowrap; transition: opacity 160ms, background-color 220ms, color 220ms; }
+    .byte-tools .byte-go:active { transform: scale(.97); }
+    .byte-tools .byte-go:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 2px; box-shadow: none; }
+    .byte-go svg { flex: none; width: 32px; height: 32px; margin-right: -10px; padding: 5px; box-sizing: border-box; fill: currentColor; }
+    .byte-go path, .byte-go rect { transform-origin: 12px 12px; transition: opacity 180ms, transform 260ms var(--byte-ease); }
+    .byte-go:not([data-s="busy"]) rect, .byte-go[data-s="busy"] path { opacity: 0; transform: scale(.4); }
+    .byte-tools .byte-go:not([data-s="idle"]) { right: 13px; top: 16px; width: 32px; height: 32px; gap: 0; padding: 0; }
+    .byte-go:not([data-s="idle"]) svg { margin: 0; }
+    .byte-go:not([data-s="idle"]) span { display: none; }
+    .byte-tools .byte-go:is([data-s="busy"], [data-s="done"]) { background: var(--byte-tint2); color: var(--byte-ink); opacity: 0; }
+    .byte-see:hover .byte-go[data-s="busy"], .byte-tools .byte-go[data-s="busy"]:focus-visible { opacity: 1; }
+    @media (hover: none) { .byte-tools .byte-go[data-s="busy"] { opacity: 1; } }
+    .byte-go[data-s="done"] { pointer-events: none; }
 
     .byte-map { padding: 20px 18px 14px; }
     .byte-map-say { min-height: 24px; margin: 0; font: 500 17px/24px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
@@ -1452,6 +1209,11 @@
     .byte-map-cells i:hover, .byte-map-cells i[data-at] { background-color: var(--byte-ink); transition: none; }
     .byte-map-cells:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 4px; border-radius: 4px; }
     @media (forced-colors: active) { .byte-map-cells { forced-color-adjust: none; } }
+    .byte-load .byte-map-say { display: flex; align-items: center; padding-right: 34px; white-space: pre; }
+    .byte-load .byte-map-cells { align-content: start; min-height: 132px; cursor: default; } /* 11 rows: about a whole Home */
+    .byte-load .byte-map-cells i { pointer-events: none; }
+    .byte-load-note { height: 17px; margin: 12px 0 4px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
+    .byte-ok { flex: none; box-sizing: border-box; width: 20px; height: 20px; margin-right: 8px; padding: 3px; border-radius: 50%; background: var(--byte-ring); fill: none; stroke: var(--byte-on, #000); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
     .byte-map-foot { display: flex; align-items: center; gap: 11px; height: 52px; margin-top: 12px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
     .byte-map-foot img { flex: none; width: 92px; height: 52px; border-radius: 7px; object-fit: cover; background: var(--byte-tint2); }
     .byte-map-foot span { max-height: 52px; overflow: hidden; overflow-wrap: anywhere; }
@@ -1459,10 +1221,10 @@
     .byte-map-ways { display: flex; flex-wrap: wrap; gap: 2px; margin: 10px -8px 0; padding-top: 10px; border-top: 1px solid var(--byte-line); }
     .byte-map-ways button { height: 28px; padding: 0 10px; border-radius: 8px; color: var(--byte-ink2); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
     .byte-map-ways button[aria-pressed="true"] { background: var(--byte-tint2); color: var(--byte-ink); }
-    @media (prefers-reduced-motion: reduce) { .byte-map-cells i, #byte-insight .byte-tile-loose { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .byte-map-cells i, .byte-go, .byte-go *, #byte-insight .byte-tile-loose { transition: none !important; } }
   `;
 
-  let tools = null; // { menu, off } while open
+  let tools = null; // while open: { menu, see, off, tab, face: 'demo' | 'load' | 'map', cells }
 
   function toggleTools() { if (tools) closeTools(); else openTools(); }
 
@@ -1474,7 +1236,7 @@
     menu.remove();
     const bar = loadBar(), b = bar && bar.querySelector('.byte-ib-load');
     if (bar) bar.removeAttribute('data-tools');
-    if (b && b.hasAttribute('aria-expanded')) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-controls'); }
+    if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-controls'); }
     if (refocus && b) b.focus({ preventScroll: true });
   }
 
@@ -1484,6 +1246,12 @@
     svg.append(svgEl('path', { d }));
     return svg;
   };
+  const DONE_ICON = 'm5.5 12.5 4.2 4.2 8.8-9.6';
+  const TOOL_ICONS = Object.freeze({ analyze: 'M5 20v-8M12 20V4M19 20v-5' });
+  const toolItem = () => Core.analyzeItem(load.phase, { videos: barTotals.videos, more: hasMore(), ms: loadTook && loadTook.videos === barTotals.videos ? loadTook.ms : 0 });
+
+  // BYTE's one motion helper for the menu: nothing under reduced motion.
+  const move = (node, frames, o) => (canAnimate() ? node.animate(frames, { id: M.ANIM_ID, easing: M.EASE, fill: 'backwards', ...o }) : null);
 
   function openTools() {
     const bar = loadBar(), row = bar && bar.querySelector(':scope > .byte-ib-row'), b = row && row.querySelector('.byte-ib-load');
@@ -1494,27 +1262,185 @@
       (document.head || document.documentElement).appendChild(css);
     }
     hideTip(bar);
-    const item = Core.analyzeItem(load.phase, { videos: barTotals.videos, more: hasMore(), ms: loadTook && loadTook.videos === barTotals.videos ? loadTook.ms : 0 });
-    const go = el('button', { type: 'button', class: 'byte-tool', 'data-on': '', 'aria-disabled': item.done ? 'true' : null }, [
-      item.done ? toolIcon('m5.5 12.5 4.2 4.2 8.8-9.6', true) : toolIcon('M5 20v-8M12 20V4M19 20v-5'),
-      el('span', null, [el('b', null, [item.name]), el('small', null, [item.line])]),
-    ]);
-    go.addEventListener('click', () => { if (item.done) return; closeTools(true); startLoad(); }); // focus stays on the button, now Stop
-    const see = el('div', { class: 'byte-see' }), room = row.clientWidth + 16;
-    const menu = el('div', { class: 'byte-tools', role: 'group', 'aria-label': 'Tools', id: 'byte-tools' }, [el('div', { class: 'byte-tools-list' }, [go]), see]);
-    menu.toggleAttribute('data-narrow', room < 264 + 6 + 444);
+    const tabs = Core.TOOLS.map(id => el('button', { type: 'button', class: 'byte-tool', role: 'tab', id: `byte-tool-${id}`, 'aria-controls': 'byte-see' }, [toolIcon(TOOL_ICONS[id]), el('span', null, [el('b', null, ['']), el('small', null, [''])])]));
+    const see = el('div', { class: 'byte-see', role: 'tabpanel', id: 'byte-see' }), width = Math.min(444, row.clientWidth + 16);
+    const menu = el('div', { class: 'byte-tools', role: 'group', 'aria-label': 'Tools', id: 'byte-tools' }, [el('div', { class: 'byte-tools-list', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': 'Tools' }, tabs), see]);
+    menu.toggleAttribute('data-narrow', row.clientWidth + 16 < 264 + 6 + 444);
     const off = new AbortController(), on = { signal: off.signal, capture: true };
-    tools = { menu, off };
+    tools = { menu, see, off, tabs, width, tab: null, face: null, cells: null };
     row.appendChild(menu);
     bar.setAttribute('data-tools', '');
     b.setAttribute('aria-expanded', 'true');
     b.setAttribute('aria-controls', 'byte-tools');
-    if (item.done) drawMap(see, Math.min(444, room)); else drawAnalyze(see);
+    showTool(Core.TOOLS[0]);
     document.addEventListener('pointerdown', e => { if (!e.composedPath().includes(menu) && !e.composedPath().includes(b)) closeTools(); }, on);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeTools(true); } }, on);
     menu.addEventListener('focusout', e => { if (e.relatedTarget && e.relatedTarget !== b && !menu.contains(e.relatedTarget)) closeTools(); });
     window.addEventListener('blur', () => closeTools(), { signal: off.signal });
-    if (canAnimate()) menu.animate([{ opacity: 0, transform: 'scale(.97) translateY(-4px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: 180, easing: M.EASE });
+    move(menu, [{ opacity: 0, transform: 'scale(.97) translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 180 });
+  }
+
+  function showTool(id) {
+    if (!tools || tools.tab === id) return;
+    tools.tab = id;
+    tools.tabs.forEach((tab, i) => {
+      const on = Core.TOOLS[i] === id;
+      tab.toggleAttribute('data-on', on);
+      tab.setAttribute('aria-selected', String(on));
+      tab.setAttribute('tabindex', on ? '0' : '-1');
+    });
+    tools.see.setAttribute('aria-labelledby', `byte-tool-${id}`);
+    tools.face = null;
+    syncCard();
+  }
+
+  // The list's words. Rows have one height, so they can change while you look.
+  function nameTools() {
+    const item = toolItem(), tab = tools.tabs[Core.TOOLS.indexOf('analyze')], [name, line] = tab.lastChild.children;
+    if (name.textContent !== item.name) { name.textContent = item.name; move(name, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }
+    if (line.textContent !== item.line) line.textContent = item.line;
+    if (tab.firstChild.hasAttribute('data-done') !== item.done) tab.firstChild.replaceWith(item.done ? toolIcon(DONE_ICON, true) : toolIcon(TOOL_ICONS.analyze));
+  }
+
+  // Puts the open menu's card in step with the load.
+  function syncCard() {
+    if (!tools) return;
+    nameTools();
+    if (tools.tab !== 'analyze') return;
+    const { phase } = load, { face } = tools;
+    const want = phase === 'idle' ? (face === 'demo' || face === 'map' ? face : hasMore() ? 'demo' : 'map') : phase === 'done' && face !== 'load' ? 'map' : 'load';
+    if (want === face) { if (want === 'load') tellLoad(); return; }
+    const start = tools.start; // the button, when it stays from one face to the next
+    tools.face = want;
+    if (want === 'demo') { putFace(demoFace(), 292); setStart('idle'); }
+    else if (want === 'load') { putFace(loadFace(), tools.width); tellLoad(true); }
+    else {
+      const held = start && start === document.activeElement;
+      if (face === 'load') becomeMap(); else putFace(mapFace(), tools.width);
+      setStart(null);
+      if (held) tools.see.querySelector('.byte-map-cells').focus({ preventScroll: true });
+    }
+  }
+
+  // Swaps the screen's face: the box takes its size, the old face fades out, the new one in.
+  function putFace(node, width) {
+    const { see } = tools, was = see.querySelector(':scope > .byte-face:not([inert])'), w = see.offsetWidth, h = see.offsetHeight;
+    node.classList.add('byte-face');
+    node.style.setProperty('width', `${width}px`);
+    see.append(node);
+    see.style.setProperty('width', `${width}px`);
+    const high = node.offsetHeight;
+    see.style.setProperty('height', `${high}px`);
+    if (!was) return;
+    if (!canAnimate()) { was.remove(); return; }
+    was.inert = true;
+    move(was, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: 'both' });
+    setTimeout(() => was.remove(), 130);
+    move(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 90 });
+    move(see, [{ width: `${w}px`, height: `${h}px` }, { width: `${width}px`, height: `${high}px` }], { duration: 380 });
+  }
+
+  // The card's button: under the picture (idle), in the corner after (busy, stopped,
+  // done), or gone (null). One button all along, so focus and the pointer stay on it.
+  function setStart(s) {
+    let b = tools.start;
+    if (!s) { if (b) b.remove(); tools.start = null; return; }
+    const fresh = !b;
+    if (fresh) {
+      const icon = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+      icon.append(svgEl('path', { d: 'M9 6.8v10.4a.6.6 0 0 0 .9.5l8.4-5.2a.6.6 0 0 0 0-1L9.9 6.3a.6.6 0 0 0-.9.5z' }), svgEl('rect', { x: 7.5, y: 7.5, width: 9, height: 9, rx: 2 }));
+      b = tools.start = el('button', { type: 'button', class: 'byte-go' }, [icon, el('span', null, ['Analyze feed'])]);
+      b.addEventListener('click', () => { if (load.phase === 'busy') endLoad('stopped'); else if (load.phase !== 'done') startLoad(); });
+      tools.see.append(b);
+    }
+    if (b.getAttribute('data-s') === s) return;
+    const was = fresh ? null : b.getBoundingClientRect(), idle = b.getAttribute('data-s') === 'idle';
+    b.setAttribute('data-s', s);
+    b.setAttribute('aria-label', s === 'idle' ? 'Analyze feed' : s === 'busy' ? 'Stop' : 'Keep going');
+    if (s === 'done') b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    if (s === 'idle') b.style.setProperty('--byte-go-y', `${tools.see.querySelector(':scope > .byte-face:not([inert])').offsetHeight - 52}px`);
+    if (!was || !idle) return;
+    const to = b.getBoundingClientRect();
+    move(b, [{ transform: `translate(${was.right - to.right}px, ${was.top - to.top}px)`, width: `${was.width}px`, height: `${was.height}px`, opacity: 1 }, { transform: 'none', width: `${to.width}px`, height: `${to.height}px`, opacity: 1 }], { duration: 420 });
+  }
+
+  // Before it does it, what it will do: a few blocks, then many.
+  function demoFace() {
+    const blocks = Array.from({ length: 96 }, () => el('i')), S = 5200;
+    const face = el('div', { class: 'byte-pre' }, [el('div', { class: 'byte-map-cells', 'aria-hidden': 'true' }, blocks), el('p', null, ['YouTube shows you a few.', el('br'), 'See the whole feed at once.'])]);
+    const out = { opacity: 0, transform: 'scale(.3)' }, on = { opacity: 1, transform: 'none' }, off = { opacity: 0, transform: 'none' };
+    blocks.forEach((c, k) => {
+      if (k < 6) c.style.setProperty('--a', '1');
+      else move(c, [{ ...out, offset: 0 }, { ...out, offset: 0.12 + k * 0.004, easing: M.EASE }, { ...on, offset: 0.19 + k * 0.004 }, { ...on, offset: 0.9 }, { ...off, offset: 0.97 }, { ...off, offset: 1 }], { duration: S, iterations: Infinity, easing: 'linear' });
+    });
+    return face;
+  }
+
+  // ── The loading screen ──
+  function setColumns(cells, columns) {
+    cells.style.setProperty('grid-template-columns', `repeat(${columns}, 1fr)`);
+    cells.style.setProperty('--byte-cell', `${(12 * Core.FEED_MAP.COLUMNS / columns).toFixed(2)}px`);
+  }
+
+  function loadFace() {
+    tools.cells = el('div', { class: 'byte-map-cells', 'aria-hidden': 'true' });
+    return el('div', { class: 'byte-map byte-load' }, [el('p', { class: 'byte-map-say' }), tools.cells, el('p', { class: 'byte-load-note' })]);
+  }
+
+  // `still`: the videos that were there already, so their blocks just are too.
+  function tellLoad(still) {
+    const { phase } = load, view = loadView(), face = tools.cells.parentNode, [say, , note] = face.children;
+    layBlocks(barTotals.videos, still);
+    setStart(phase === 'busy' || phase === 'done' ? phase : 'stopped');
+    const words = view.lead.join('');
+    if (say.textContent !== words) {
+      const ended = phase === 'done';
+      const tick = ended ? [svgEl('svg', { class: 'byte-ok', viewBox: '0 0 24 24', 'aria-hidden': 'true' })] : [];
+      say.replaceChildren(...tick, view.lead[0], el('b', null, [view.lead[1]]), view.lead[2]);
+      if (note.textContent !== view.note) note.textContent = view.note;
+      if (ended) {
+        const path = tick[0].appendChild(svgEl('path', { d: DONE_ICON, pathLength: 1 }));
+        move(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 320, delay: 120 });
+        move(say, [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
+        // One wave of colour through every block, from the top left corner.
+        const columns = Core.mapColumns(barTotals.videos), ring = { backgroundColor: 'var(--byte-ring)' };
+        [...tools.cells.children].forEach((c, k) => move(c, [{ transform: 'none' }, { ...ring, transform: 'scale(1.3)', offset: 0.35 }, { ...ring, transform: 'none' }], { duration: 420, delay: Math.min(1100, (k % columns) * 16 + Math.floor(k / columns) * 26), fill: 'both' }));
+      }
+    }
+  }
+
+  // A batch of videos arrives at once; its blocks are spread over the time to
+  // the next look, so they flow. All keyframes: YouTube freezes the page for
+  // ~80 ms at a time while loading, and that can't make them stutter.
+  function layBlocks(to, still) {
+    const from = tools.cells.childElementCount;
+    if (to <= from) return;
+    const fresh = Array.from({ length: to - from }, () => el('i')), step = Math.min(26, L.TICK_MS * 1.2 / fresh.length);
+    tools.cells.append(...fresh);
+    setColumns(tools.cells, Core.mapColumns(to));
+    if (still) return;
+    const ring = { backgroundColor: 'var(--byte-ring)' };
+    fresh.forEach((c, i) => {
+      move(c, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.18)', offset: 0.55 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * step });
+      move(c, [ring, { ...ring, offset: 0.25 }, {}], { duration: 1100, delay: i * step, easing: 'ease-out' });
+    });
+  }
+
+  // The same blocks become the map: they never leave, the rest arrives around them.
+  function becomeMap() {
+    const { see } = tools, was = tools.cells.parentNode, h = see.offsetHeight, have = [...tools.cells.children], columns = Core.mapColumns(have.length);
+    const face = mapFace(have);
+    tools.cells = null;
+    face.classList.add('byte-face');
+    face.style.setProperty('width', `${tools.width}px`);
+    was.replaceWith(face);
+    see.style.setProperty('height', `${face.offsetHeight}px`);
+    for (const [k, c] of have.entries()) {
+      for (const a of c.getAnimations()) a.cancel();
+      if (c.style.getPropertyValue('--a') !== '1') move(c, [{ backgroundColor: 'var(--byte-ring)' }, {}], { duration: 420, delay: (k % columns) * 7, easing: 'ease-out' });
+    }
+    move(see, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 420 });
+    [['say', 0], ['foot', 120], ['ways', 180]].forEach(([part, delay]) => move(face.querySelector(`.byte-map-${part}`), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }));
   }
 
   // The feed as the map needs it, in feed order. What a card doesn't say is null.
@@ -1544,19 +1470,22 @@
 
   const MAP_HINT = 'Point at a block. Click to go there.';
 
-  function drawMap(see, width) {
+  // `have`: the loading screen's blocks, which become the map's.
+  function mapFace(have = []) {
     const feed = readFeed();
     const above = feed.filter(v => { const r = v.card.getBoundingClientRect(); return r.height > 0 && r.top + scrollY + r.height / 2 < innerHeight; }).length;
     const ways = Core.feedLenses(feed, above);
     const columns = Core.mapColumns(feed.length), say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
     // One stop for Tab; the arrows move from block to block, Enter goes to the video.
-    const cells = el('div', { class: 'byte-map-cells', role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' }, feed.map((v, i) => el('i', { role: 'option', id: `byte-map-${i}`, 'aria-selected': 'false', 'aria-label': [v.title, v.rest].filter(Boolean).join(', ') })));
+    const cells = el('div', { class: 'byte-map-cells', role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' }, feed.map((v, i) => {
+      const block = have[i] || el('i');
+      for (const [k, x] of Object.entries({ role: 'option', id: `byte-map-${i}`, 'aria-selected': 'false', 'aria-label': [v.title, v.rest].filter(Boolean).join(', ') })) block.setAttribute(k, x);
+      return block;
+    }));
     const foot = el('div', { class: 'byte-map-foot', 'aria-hidden': 'true' }, [MAP_HINT]);
     const buttons = ways.map(w => el('button', { type: 'button', 'aria-pressed': 'false' }, [w.name]));
-    see.append(el('div', { class: 'byte-map' }, [say, cells, foot, el('div', { class: 'byte-map-ways' }, buttons)]));
-    see.style.setProperty('width', `${width}px`);
-    cells.style.setProperty('grid-template-columns', `repeat(${columns}, 1fr)`);
-    cells.style.setProperty('--byte-cell', `${(12 * Core.FEED_MAP.COLUMNS / columns).toFixed(2)}px`);
+    const face = el('div', { class: 'byte-map' }, [say, cells, foot, el('div', { class: 'byte-map-ways' }, buttons)]);
+    setColumns(cells, columns);
     const blocks = [...cells.children];
     let now = null;
     const show = i => {
@@ -1604,6 +1533,7 @@
       if (to === undefined) visit(here); else if (feed[to]) stand(to);
     });
     if (ways.length) show(0); else say.append('Every video in this feed, one block each.');
+    return face;
   }
 
   // Brings a card to the middle of the screen and rings it for a moment.
@@ -1613,41 +1543,6 @@
     card.querySelector(Core.CARD_FACTS.link)?.focus({ preventScroll: true });
     const ring = o => ({ outline: `3px solid ${Core.paletteFor(settings.accent).accent}`, outlineOffset: '6px', borderRadius: '12px', opacity: 1, ...o });
     card.animate([ring({}), ring({ offset: 0.8 }), ring({ outlineColor: 'transparent' })], { id: M.ANIM_ID, duration: 1800 });
-  }
-
-  // How Analyze works, as one moving picture: a few videos, then all of them,
-  // then who they belong to. Plain keyframes on one 7 s clock.
-  function drawAnalyze(see) {
-    const S = 7, svg = svgEl('svg', { viewBox: '0 0 280 128' }), words = el('div', { class: 'byte-pic-c' }), all = [];
-    see.append(el('div', { class: 'byte-pic', 'aria-hidden': 'true' }, [svg, words]));
-    const play = (node, steps) => all.push(node.animate(steps.map(([t, frame, easing]) => ({ offset: t / S, easing: easing || 'cubic-bezier(.4, 0, .2, 1)', ...frame })), { id: M.ANIM_ID, duration: S * 1000, iterations: Infinity }));
-    const GONE = [[6.6, 1], [6.9, 0], [S, 0]], cuts = [0, 1, 2.9, 6.6];
-    ['YouTube shows you a few', 'The bar counts as it loads', 'Now you see who fills your feed'].forEach((text, i) => {
-      const line = words.appendChild(el('span', null, [text])), a = cuts[i], z = cuts[i + 1], low = { opacity: 0, transform: 'translateY(4px)' }, on = { opacity: 1, transform: 'none' }, up = { opacity: 0, transform: 'translateY(-4px)' };
-      play(line, [[0, low], ...(a ? [[a, low]] : []), [a + 0.25, on], [z - 0.05, on], [z + 0.15, up], [S, up]]);
-    });
-    const ink = k => `color-mix(in srgb, var(--byte-ink2) ${k}%, var(--byte-pop))`, fill = ['var(--byte-ring)', ink(85), ink(58), ink(30)];
-    const who = [0, 3, 1, 0, 2, 0, 3, 1, 0, 1, 3, 0, 2, 0, 1, 3, 0, 3, 2, 0, 1, 0, 3, 0, 2, 1, 0, 3, 0, 1, 2, 0];
-    const order = who.map((w, i) => [w, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[1]);
-    who.forEach((w, i) => {
-      const col = i % 8, r = Math.floor(i / 8), x = 31 + col * 28, y = 14 + r * 26, k = order.indexOf(i);
-      const e = svg.appendChild(svgEl('rect', { width: 22, height: 14, rx: 2.5 }));
-      const home = `translate(${x}px, ${y}px) scale(1, 1)`, low = `translate(${x}px, ${y + 10}px) scale(1, 1)`, strip = `translate(${17 + k * 7.5 + w * 2}px, 46px) scale(.35, 1.1)`;
-      const t = r ? 0.9 + r * 0.35 + col * 0.03 : col * 0.02, go = 3 + k * 0.016;
-      play(e, [[0, { opacity: 0, transform: low }], ...(t ? [[t, { opacity: 0, transform: low }, M.EASE]] : []), [t + 0.35, { opacity: 1, transform: home }], [go, { opacity: 1, transform: home }, 'cubic-bezier(.5, 0, .1, 1)'], [go + 0.75, { opacity: 1, transform: strip }], ...GONE.map(([at, opacity]) => [at, { opacity, transform: strip }])]);
-      play(e, [[0, { fill: ink(38) }], [2.45, { fill: ink(38) }], [2.8, { fill: fill[w] }], [S, { fill: fill[w] }]]);
-    });
-    let from = 0;
-    ['Most', 'Some', 'A few'].forEach((name, w) => {
-      const n = who.filter(x => x === w).length, x = 17 + from * 7.5 + w * 2, g = svg.appendChild(svgEl('g', {})), low = { opacity: 0, transform: 'translateY(5px)' };
-      from += n;
-      const top = svgEl('text', { x, y: 80, class: 'byte-pic-n' }), sub = svgEl('text', { x, y: 95 });
-      top.textContent = name;
-      sub.textContent = `${n} videos`;
-      g.append(top, sub);
-      play(g, [[0, low], [3.9 + w * 0.12, low, M.EASE], [4.25 + w * 0.12, { opacity: 1, transform: 'none' }], ...GONE.map(([at, opacity]) => [at, { opacity, transform: 'none' }])]);
-    });
-    if (!canAnimate()) for (const a of all) { a.pause(); a.currentTime = 5500; }
   }
 
   // ── Health checks ─────────────────────────────────────

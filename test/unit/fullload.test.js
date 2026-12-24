@@ -29,32 +29,15 @@ test('a stall is no new videos for STALL_MS, in a visible tab', () => {
 test('a feed that got shorter was swapped by YouTube: back to the start', () => {
   assert.equal(look(start(), { cards: 10, videos: 10 }).phase, 'idle');
 });
-test('words: the button and the pill in every phase', () => {
-  const v = (phase, more = true) => Core.fullLoadView(phase, { videos: 1000, channels: 1, more });
-  for (const phase of ['idle', 'paused', 'stalled', 'stopped']) assert.equal(v(phase).button.label, 'Tools');
-  assert.equal(v('idle', false).button.label, 'Tools', 'the map is there with nothing left to load');
-  assert.deepEqual([v('busy').button.label, v('busy').pill.lead, v('busy').pill.rest], ['Stop', '1,000 videos', '1 channel']);
-  assert.deepEqual([v('paused').pill.label, v('stopped').pill], ['Keep loading', null]);
-  assert.equal(v('stalled').pill.lead, 'YouTube stopped loading');
-  assert.equal(v('done', false).button.label, 'Whole feed');
-});
-test('the flight spring starts where it is at the speed it has, and settles', () => {
-  for (const spring of [L.FLY_X, L.FLY_Y]) {
-    const start = Core.springAt(100, -30, spring, 0);
-    assert.ok(start.x === 100 && Math.abs(start.v + 30) < 1e-9);
-    let past = 0;
-    for (let t = 0; t < 1.5; t += 0.01) {
-      const p = Core.springAt(100, 0, spring, t), h = 1e-5;
-      assert.ok(Math.abs((Core.springAt(100, 0, spring, t + h).x - p.x) / h - p.v) < 1, `speed at ${t}`);
-      past = Math.min(past, p.x);
-    }
-    assert.ok(past > -2, 'it settles, it does not wobble');
-    assert.ok(Math.abs(Core.springAt(100, 0, spring, 1.5).x) < 0.01);
-  }
-  const { frames, duration } = Core.flightFrames({ x: 494, y: -600, s: -0.2, vx: 0, vy: 0, vs: 0 });
-  assert.equal(frames[0].transform, 'translate(494.00px, -600.00px) scale(0.8000)');
-  assert.equal(frames.at(-1).transform, 'none');
-  assert.ok(duration > 350 && duration < 900, `${duration} ms`);
+test('words: what the loading screen says in every phase', () => {
+  const v = (phase, videos = 1200) => Core.fullLoadView(phase, { videos });
+  assert.equal(v('busy').lead.join(''), '1,200 found so far');
+  assert.equal(v('stopped').lead.join(''), 'Stopped. 1,200 so far.');
+  assert.equal(v('paused').lead.join(''), 'Paused at 1,200.');
+  assert.equal(v('stalled').lead.join(''), 'YouTube stopped at 1,200.');
+  assert.equal(v('done').lead.join(''), 'That\u2019s all 1,200.');
+  assert.equal(v('done', 1).say, 'Whole feed loaded, 1 video');
+  assert.equal(v('idle').say, '');
 });
 test('the pin keeps the load-more element on screen, out of the way', () => {
   const css = Core.buildFullLoadCSS();

@@ -29,5 +29,12 @@ Rounds 16 to 22 moved "Load all" into a Tools menu in the bar, as "Analyze feed"
 - The map reads the cards on the page each time it opens. No new permission, no stored data.
 - "Pick these", which hands a group to Curate, comes with Curate (KIV-3).
 
+## Loading in the card (25 Dec 2026)
+Round 25 A replaced the round Stop button, its flight and the bottom pill. The owner: "the demo playing, and then the CTA for analyzing feed inside the card itself"; while loading, pointing at the card shows the button to stop.
+
+- Blocks pop in as videos arrive, then "That's all 241", then the same blocks become the map.
+- The menu can be closed; loading goes on and the Tools tiles show it.
+- After a stop the button stays in sight, as Play.
+
 ## Curate's Undo (KIV-3, not built)
 YouTube is told nothing for 8 seconds after Remove. One clock drives both the line on screen and the sending; pointing at the bar stops that clock, so what the user sees is what happens. After it, Undo is not offered. Leaving the page inside the 8 seconds sends nothing.

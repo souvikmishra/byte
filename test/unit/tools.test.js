@@ -21,8 +21,8 @@ test('age, in days', () => {
 test('the Analyze entry says where the feed is', () => {
   const at = (phase, more, ms) => Core.analyzeItem(phase, { videos: 1200, more, ms });
   assert.equal(at('idle', true).name, 'Analyze feed');
-  assert.deepEqual(at('stopped', true), { name: 'Keep loading', line: 'Stopped at 1,200 videos.', done: false });
-  assert.match(at('stalled', true).line, /YouTube stopped answering/);
+  assert.deepEqual(at('busy', false), { name: 'Analyzing', line: 'Loading your whole feed.', done: false }, 'between two batches there is no load-more element');
+  for (const phase of ['stopped', 'stalled', 'paused']) assert.deepEqual(at(phase, true), { name: 'Analyze feed', line: 'Stopped before the end.', done: false });
   assert.equal(at('idle', false, 5200).line, 'Everything is loaded. It took 5 seconds.');
   assert.equal(at('idle', false, 300).line, 'Everything is loaded. It took 1 second.');
   assert.equal(at('idle', false).line, 'Everything is loaded.', 'no time it did not measure');
@@ -61,5 +61,7 @@ test('facts most cards did not give are left out, and an empty feed says nothing
 });
 test('a long feed gets a finer map, not a taller one', () => {
   const height = n => { const c = Core.mapColumns(n); return Math.ceil(n / c) * 12 * Core.FEED_MAP.COLUMNS / c; };
-  for (const n of [241, 500, 1000, 2900]) assert.ok(height(n) < 145, `${n}: ${height(n)}`);
+  assert.equal(Core.mapColumns(241), Core.FEED_MAP.COLUMNS, 'a whole Home');
+  assert.equal(Core.mapColumns(300), Core.mapColumns(500), 'in steps: a batch does not shuffle the blocks');
+  for (const n of [241, 264, 265, 500, 1000, 2900]) assert.ok(height(n) < 145, `${n}: ${height(n)}`);
 });

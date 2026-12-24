@@ -20,7 +20,7 @@ async function home(page, { more = false, plain = false } = {}) {
     m.style.cssText = 'display:block;margin-top:56px';
     m.append(el);
   }, { more, plain, LONG });
-  await expect(button(page)).toHaveAttribute('aria-label', 'Tools');
+  await expect(button(page)).toHaveText('Tools');
   return errors;
 }
 const button = page => page.locator('#byte-insight .byte-ib-load');
@@ -97,8 +97,9 @@ test('before the feed is loaded it shows how Analyze works', async ({ page }) =>
   const errors = await home(page, { more: true });
   await button(page).click();
   await expect(page.locator('.byte-tool')).toContainText('Analyze feed');
-  await expect(page.locator('.byte-pic svg rect')).toHaveCount(32);
-  await expect(page.locator('.byte-map')).toHaveCount(0);
+  await expect(page.locator('.byte-pre .byte-map-cells i')).toHaveCount(96);
+  await expect(page.getByRole('button', { name: 'Analyze feed' })).toBeVisible();
+  await expect(page.locator('.byte-map-ways')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -170,19 +171,12 @@ test('all of it works from the keyboard', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('starting by keyboard leaves you on Stop; tabbing out closes the menu', async ({ page }) => {
+test('tabbing out closes the menu', async ({ page }) => {
   const errors = await home(page, { more: true });
   await button(page).focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   await expect(menu(page)).toHaveCount(0);
-  await button(page).focus();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await expect(button(page)).toHaveAttribute('aria-label', 'Stop');
-  await expect(button(page)).toBeFocused();
   expect(errors).toEqual([]);
 });
 

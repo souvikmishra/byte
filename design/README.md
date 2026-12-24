@@ -158,3 +158,4 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 15, 23 Dec 2026: Hide promos also hides the "2 months of ad-free holiday videos" banner on Home (KIV-64), and the notice if it gets through](reviews/2026-12-23-round-15-holiday-banner.html)
 - [Round 23, 25 Dec 2026: List view in place of Hide thumbnails (KIV-68), four ways (Byline, Ledger, Reading column, Quiet still), and calm titles (KIV-69) in two styles, with the popup rows](reviews/2026-12-25-round-23-list-view.html)
 - [Round 24, 25 Dec 2026: Ledger picked for List view (KIV-68); the picture three ways or none, watched marks four ways, and the loading rows](reviews/2026-12-25-round-24-ledger-pictures-and-watched.html)
+- [Round 25, 25 Dec 2026: sorting the list (KIV-80), by column names or from a menu in the channel bar; picture in the row and time left picked (KIV-68)](reviews/2026-12-25-round-25-sorting.html)

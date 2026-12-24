@@ -45,7 +45,12 @@ async function feed(page, { total = 120, batch = 24, answer = true, stored = {} 
 const button = page => page.locator('#byte-insight .byte-ib-load');
 const item = page => page.locator('.byte-tool');
 // Tools, then the Analyze entry ("Analyze feed", or "Keep loading" after a stop).
-const begin = async page => { await button(page).click(); await item(page).click(); };
+// Clicking while the menu is still opening makes Playwright scroll the page itself, so wait.
+const begin = async page => {
+  await button(page).click();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.byte-tools').getAnimations().length)).toBe(0);
+  await item(page).click();
+};
 const pill = page => page.locator('#byte-load-pill');
 const cards = page => page.locator('ytd-rich-item-renderer').count();
 const pinned = page => page.locator('#byte-fullload-style');

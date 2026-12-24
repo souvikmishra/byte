@@ -336,6 +336,7 @@
     }
     #byte-insight .byte-ib-row { position: relative; display: flex; align-items: center; gap: 4px; }
     #byte-insight[data-tools] { z-index: 3; }
+    #byte-insight[data-tools] > .byte-ib-row { z-index: 2; } /* the menu, over the open list and its sliding rows */
     #byte-insight .byte-ib-row .byte-ib-toggle { flex: 1 1 0; width: auto; min-width: 0; margin-right: 0; }
     #byte-insight .byte-ib-row .byte-ib-toggle:last-of-type { margin-right: -8px; }
     #byte-insight .byte-ib-load {
@@ -1518,7 +1519,14 @@
 
   // The feed as the map needs it, in feed order. What a card doesn't say is null.
   function readFeed() {
-    const F = Core.CARD_FACTS, first = (list, parse) => { for (const n of list) { const v = parse(n.textContent); if (v !== null) return { v, text: n.textContent.trim() }; } return { v: null, text: '' }; };
+    const F = Core.CARD_FACTS, first = (list, parse) => {
+      // On screen YouTube shortens ("6.4M", "4y ago"); the whole words are in aria-label.
+      for (const n of list) for (const text of [n.getAttribute('aria-label'), n.textContent]) {
+        const v = parse(text);
+        if (v !== null) return { v, text: text.trim() };
+      }
+      return { v: null, text: '' };
+    };
     return [...activePage().querySelectorAll(L.CARD)].map(card => {
       const from = cardChannel(card);
       if (!from) return null;

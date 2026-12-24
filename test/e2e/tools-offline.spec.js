@@ -6,13 +6,14 @@ const Core = require('../../lib/core.js');
 test.use({ viewport: { width: 1280, height: 800 } });
 const LONG = 'I spent 30 days living in the smallest apartment in Tokyo and this is what nobody tells you about it';
 
-// 60 cards as YouTube marks them up today; `more`: there is still feed to load.
+// 60 cards as YouTube marks them up today (seen live 25 Dec 2026: "6.4M" and "4y ago"
+// on screen, the whole words in aria-label); `more`: there is still feed to load.
 async function home(page, { more = false, plain = false } = {}) {
   await page.route('https://i.ytimg.com/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   const errors = await open(page, 'https://www.youtube.com/', {});
   await page.evaluate(({ more, plain, LONG }) => {
     const M = 'ytContentMetadataViewModelMetadataText';
-    const facts = i => (plain ? '' : `<span class="${M}">${i === 9 ? '312' : '12K'} views</span><span class="${M}">${i === 20 ? '14 years' : '2 weeks'} ago</span><div class="ytBadgeShapeText">${i % 10 === 3 ? '2:30' : '12:30'}</div>`);
+    const facts = i => (plain ? '' : `<span class="${M}" aria-label="${i === 9 ? '312' : i === 30 ? '6.4 million' : '12 thousand'} views">${i === 9 ? '312' : i === 30 ? '6.4M' : '12K'}</span><span class="${M}" aria-label="${i === 20 ? '14 years' : '2 weeks'} ago">${i === 20 ? '14y' : '2w'} ago</span><div class="ytBadgeShapeText">${i % 10 === 3 ? '2:30' : '12:30'}</div>`);
     const card = i => `<ytd-rich-item-renderer data-n="${i}"><div style="height:150px"></div><h3 title="${i === 4 ? LONG : `Video ${i}`}">Video</h3><a href="/watch?v=abcdefgh${100 + i}">v</a><a href="/@ch${i % 7}">Channel ${i % 7}</a>${facts(i)}</ytd-rich-item-renderer>`;
     const el = window.__page('home', Array.from({ length: 60 }, (_, i) => card(i)).join('') + (more ? '<ytd-continuation-item-renderer style="display:block;height:200px"></ytd-continuation-item-renderer>' : ''));
     const m = document.querySelector('ytd-page-manager');
@@ -39,11 +40,37 @@ test('with the whole feed there, Tools shows its map, and pointing changes it at
   await expect(say(page)).toHaveText('One has 312 views. Be number 313.');
   await way(page, 'Oldest').hover();
   await expect(say(page)).toHaveText('One has waited 14 years for you.');
+  await way(page, 'Huge hits').hover();
+  await expect(say(page)).toHaveText('1 video, 6.4 million views.');
   await way(page, 'Short ones').hover();
   await expect(say(page)).toHaveText('All 6 fit into 15 minutes.');
   await expect(way(page, 'Half-watched'), 'no card has a watched line').toHaveCount(0);
   expect(await size(), 'nothing resizes').toEqual(before);
   expect(errors).toEqual([]);
+});
+
+test('older cards, with the whole words on screen, read the same', async ({ page }) => {
+  await home(page);
+  await page.evaluate(() => document.querySelectorAll('.ytContentMetadataViewModelMetadataText').forEach(s => { s.textContent = s.getAttribute('aria-label'); s.removeAttribute('aria-label'); }));
+  await button(page).click();
+  for (const name of ['Hidden', 'Huge hits', 'Oldest']) await expect(way(page, name)).toHaveCount(1);
+});
+
+test('the menu covers the open channel list', async ({ page }) => {
+  await home(page);
+  await page.locator('.byte-ib-toggle').click();
+  await expect(page.locator('#byte-insight-rest')).toBeVisible();
+  await button(page).click();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.byte-tools').getAnimations().length)).toBe(0);
+  const through = await page.evaluate(() => [...document.querySelectorAll('.byte-tools > div')].flatMap(box => {
+    const r = box.getBoundingClientRect(), out = [];
+    for (let x = r.left + 8; x < r.right - 8; x += 12) for (let y = r.top + 8; y < r.bottom - 8; y += 6) {
+      const hit = document.elementFromPoint(x, y);
+      if (y < innerHeight && !box.contains(hit)) out.push(hit?.className);
+    }
+    return out;
+  }));
+  expect(through).toEqual([]);
 });
 
 test('a block shows its whole title and goes to its video', async ({ page }) => {

@@ -159,3 +159,4 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 23, 25 Dec 2026: List view in place of Hide thumbnails (KIV-68), four ways (Byline, Ledger, Reading column, Quiet still), and calm titles (KIV-69) in two styles, with the popup rows](reviews/2026-12-25-round-23-list-view.html)
 - [Round 24, 25 Dec 2026: Ledger picked for List view (KIV-68); the picture three ways or none, watched marks four ways, and the loading rows](reviews/2026-12-25-round-24-ledger-pictures-and-watched.html)
 - [Round 25, 25 Dec 2026: sorting the list (KIV-80), by column names or from a menu in the channel bar; picture in the row and time left picked (KIV-68)](reviews/2026-12-25-round-25-sorting.html)
+- [Round 26, 25 Dec 2026: sorting the normal grid (KIV-80): names above the grid, names in the channel bar, or a menu; column names picked for the list](reviews/2026-12-25-round-26-sorting-the-grid.html)

@@ -1070,7 +1070,7 @@
     if (was && now) { if (now === 'done') tickDial(b); return; }
     const inner = now ? dial() : el('span', null, [view.label]);
     b.replaceChildren(...(view.label === 'Tools' ? [tilesIcon()] : []), inner);
-    if (view.label === 'Tools') b.setAttribute('aria-expanded', 'false'); else b.removeAttribute('aria-expanded');
+    if (view.label === 'Tools') b.setAttribute('aria-expanded', 'false'); else { b.removeAttribute('aria-expanded'); b.removeAttribute('aria-controls'); }
     if (fresh || !canAnimate()) return;
     for (const a of b.getAnimations()) if (!flight || a !== flight.anim) a.cancel();
     b.animate([before, { width: `${b.offsetWidth}px`, marginRight: getComputedStyle(b).marginRight }], { id: M.ANIM_ID, duration: L.MORPH_MS, easing: M.EASE });
@@ -1412,13 +1412,14 @@
       right: -8px;
       top: calc(100% + 7px);
       display: flex;
+      flex-direction: row-reverse; /* the list comes first for the keyboard */
       align-items: flex-start;
       gap: 6px;
       transform-origin: 100% 0;
       color: var(--byte-ink);
     }
     html:not([dark]) .byte-tools { --byte-pop: #fff; }
-    .byte-tools[data-narrow] { flex-direction: column-reverse; align-items: flex-end; }
+    .byte-tools[data-narrow] { flex-direction: column; align-items: flex-end; }
     .byte-tools > div { box-sizing: border-box; flex: none; border-radius: 14px; background: var(--byte-pop); box-shadow: 0 0 0 1px var(--byte-line), 0 18px 44px -14px rgba(0, 0, 0, .55); }
     .byte-tools-list { width: 264px; padding: 6px; }
     .byte-tools button { box-sizing: border-box; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; outline: none; }
@@ -1443,10 +1444,13 @@
 
     .byte-map { padding: 20px 18px 14px; }
     .byte-map-say { min-height: 24px; margin: 0; font: 500 17px/24px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
-    .byte-map-say b { font-weight: 600; color: color-mix(in srgb, var(--byte-ring) 80%, var(--byte-ink)); }
+    .byte-map-say b { font-weight: 600; color: color-mix(in srgb, var(--byte-ring) 72%, var(--byte-ink)); }
+    html:not([dark]) .byte-map-say b { color: color-mix(in srgb, var(--byte-ring) 60%, var(--byte-ink)); } /* 4.5:1 or more in every colour */
     .byte-map-cells { --byte-cell: 12px; display: grid; margin: 10px -2px 0; cursor: pointer; }
     .byte-map-cells i { --a: 0; box-sizing: border-box; height: var(--byte-cell); border: calc(var(--byte-cell) / 6) solid transparent; border-radius: calc(var(--byte-cell) / 3); background-clip: padding-box; background-color: color-mix(in srgb, var(--byte-ring) calc(var(--a) * 100%), color-mix(in srgb, var(--byte-ink2) 30%, var(--byte-pop))); transition: background-color 200ms; }
-    .byte-map-cells i:hover { background-color: var(--byte-ink); transition: none; }
+    .byte-map-cells i:hover, .byte-map-cells i[data-at] { background-color: var(--byte-ink); transition: none; }
+    .byte-map-cells:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 4px; border-radius: 4px; }
+    @media (forced-colors: active) { .byte-map-cells { forced-color-adjust: none; } }
     .byte-map-foot { display: flex; align-items: center; gap: 11px; height: 52px; margin-top: 12px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
     .byte-map-foot img { flex: none; width: 92px; height: 52px; border-radius: 7px; object-fit: cover; background: var(--byte-tint2); }
     .byte-map-foot span { max-height: 52px; overflow: hidden; overflow-wrap: anywhere; }
@@ -1469,7 +1473,7 @@
     menu.remove();
     const bar = loadBar(), b = bar && bar.querySelector('.byte-ib-load');
     if (bar) bar.removeAttribute('data-tools');
-    if (b && b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false');
+    if (b && b.hasAttribute('aria-expanded')) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-controls'); }
     if (refocus && b) b.focus({ preventScroll: true });
   }
 
@@ -1494,18 +1498,20 @@
       item.done ? toolIcon('m5.5 12.5 4.2 4.2 8.8-9.6', true) : toolIcon('M5 20v-8M12 20V4M19 20v-5'),
       el('span', null, [el('b', null, [item.name]), el('small', null, [item.line])]),
     ]);
-    go.addEventListener('click', () => { if (item.done) return; closeTools(); startLoad(); });
+    go.addEventListener('click', () => { if (item.done) return; closeTools(true); startLoad(); }); // focus stays on the button, now Stop
     const see = el('div', { class: 'byte-see' }), room = row.clientWidth + 16;
-    const menu = el('div', { class: 'byte-tools', role: 'group', 'aria-label': 'Tools' }, [see, el('div', { class: 'byte-tools-list' }, [go])]);
+    const menu = el('div', { class: 'byte-tools', role: 'group', 'aria-label': 'Tools', id: 'byte-tools' }, [el('div', { class: 'byte-tools-list' }, [go]), see]);
     menu.toggleAttribute('data-narrow', room < 264 + 6 + 444);
     const off = new AbortController(), on = { signal: off.signal, capture: true };
     tools = { menu, off };
     row.appendChild(menu);
     bar.setAttribute('data-tools', '');
     b.setAttribute('aria-expanded', 'true');
+    b.setAttribute('aria-controls', 'byte-tools');
     if (item.done) drawMap(see, Math.min(444, room)); else drawAnalyze(see);
     document.addEventListener('pointerdown', e => { if (!e.composedPath().includes(menu) && !e.composedPath().includes(b)) closeTools(); }, on);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeTools(true); } }, on);
+    menu.addEventListener('focusout', e => { if (e.relatedTarget && e.relatedTarget !== b && !menu.contains(e.relatedTarget)) closeTools(); });
     window.addEventListener('blur', () => closeTools(), { signal: off.signal });
     if (canAnimate()) menu.animate([{ opacity: 0, transform: 'scale(.97) translateY(-4px)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: 180, easing: M.EASE });
   }
@@ -1535,7 +1541,8 @@
     const above = feed.filter(v => { const r = v.card.getBoundingClientRect(); return r.height > 0 && r.top + scrollY + r.height / 2 < innerHeight; }).length;
     const ways = Core.feedLenses(feed, above);
     const columns = Core.mapColumns(feed.length), say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
-    const cells = el('div', { class: 'byte-map-cells', 'aria-hidden': 'true' }, feed.map(() => el('i')));
+    // One stop for Tab; the arrows move from block to block, Enter goes to the video.
+    const cells = el('div', { class: 'byte-map-cells', role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' }, feed.map((v, i) => el('i', { role: 'option', id: `byte-map-${i}`, 'aria-selected': 'false', 'aria-label': [v.title, v.rest].filter(Boolean).join(', ') })));
     const foot = el('div', { class: 'byte-map-foot', 'aria-hidden': 'true' }, [MAP_HINT]);
     const buttons = ways.map(w => el('button', { type: 'button', 'aria-pressed': 'false' }, [w.name]));
     see.append(el('div', { class: 'byte-map' }, [say, cells, foot, el('div', { class: 'byte-map-ways' }, buttons)]));
@@ -1560,16 +1567,34 @@
       });
     };
     buttons.forEach((b, i) => { for (const type of ['pointerenter', 'focus', 'click']) b.addEventListener(type, () => show(i)); });
-    const at = e => blocks.indexOf(e.target);
-    cells.addEventListener('pointerover', e => {
-      const v = feed[at(e)];
-      if (!v) return;
+    let here = -1; // the keyboard's block
+    const tell = i => {
+      const v = feed[i];
+      if (!v) { foot.replaceChildren(MAP_HINT); return; }
       // The small picture YouTube's own cards use, from YouTube's own host.
       const pic = v.id ? [el('img', { src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: '' })] : [];
       foot.replaceChildren(...pic, el('span', null, [el('b', null, [v.title || v.name]), v.rest]));
+    };
+    const stand = i => {
+      if (here >= 0) { blocks[here].removeAttribute('data-at'); blocks[here].setAttribute('aria-selected', 'false'); }
+      here = i;
+      if (i < 0) cells.removeAttribute('aria-activedescendant');
+      else { blocks[i].setAttribute('data-at', ''); blocks[i].setAttribute('aria-selected', 'true'); cells.setAttribute('aria-activedescendant', blocks[i].id); }
+      tell(i);
+    };
+    const visit = i => { const v = feed[i]; if (v) { closeTools(); goToCard(v.card); } };
+    cells.addEventListener('pointerover', e => { const i = blocks.indexOf(e.target); if (i >= 0) tell(i); });
+    cells.addEventListener('pointerleave', () => tell(here));
+    cells.addEventListener('click', e => visit(blocks.indexOf(e.target)));
+    cells.addEventListener('focus', () => { if (cells.matches(':focus-visible')) stand(Math.max(0, here)); });
+    cells.addEventListener('blur', () => stand(-1));
+    cells.addEventListener('keydown', e => {
+      const to = { ArrowRight: here + 1, ArrowLeft: here - 1, ArrowDown: here + columns, ArrowUp: here - columns, Home: 0, End: feed.length - 1 }[e.key];
+      if (e.altKey || e.ctrlKey || e.metaKey || (to === undefined && e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      e.stopPropagation(); // the same keys are YouTube's shortcuts
+      if (to === undefined) visit(here); else if (feed[to]) stand(to);
     });
-    cells.addEventListener('pointerleave', () => foot.replaceChildren(MAP_HINT));
-    cells.addEventListener('click', e => { const v = feed[at(e)]; if (v) { closeTools(); goToCard(v.card); } });
     if (ways.length) show(0); else say.append('Every video in this feed, one block each.');
   }
 
@@ -1577,6 +1602,7 @@
   function goToCard(card) {
     if (!card.isConnected) return;
     card.scrollIntoView({ block: 'center' });
+    card.querySelector(Core.CARD_FACTS.link)?.focus({ preventScroll: true });
     const ring = o => ({ outline: `3px solid ${Core.paletteFor(settings.accent).accent}`, outlineOffset: '6px', borderRadius: '12px', opacity: 1, ...o });
     card.animate([ring({}), ring({ offset: 0.8 }), ring({ outlineColor: 'transparent' })], { id: M.ANIM_ID, duration: 1800 });
   }

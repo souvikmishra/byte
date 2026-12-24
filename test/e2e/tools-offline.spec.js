@@ -1,6 +1,7 @@
 // KIV-7, offline: the Tools menu and the feed's map. Harness: ./offline.js.
 const { test, expect } = require('@playwright/test');
 const { open } = require('./offline');
+const Core = require('../../lib/core.js');
 
 test.use({ viewport: { width: 1280, height: 800 } });
 const LONG = 'I spent 30 days living in the smallest apartment in Tokyo and this is what nobody tells you about it';
@@ -114,4 +115,71 @@ test('a narrow bar puts the map under the list, inside the screen', async ({ pag
   const [list, see] = [await page.locator('.byte-tools-list').boundingBox(), await page.locator('.byte-see').boundingBox()];
   expect(see.y).toBeGreaterThan(list.y + list.height);
   expect(see.x).toBeGreaterThanOrEqual(0);
+});
+
+test('all of it works from the keyboard', async ({ page }) => {
+  const errors = await home(page);
+  const focused = sel => expect(page.locator(sel)).toBeFocused();
+  await button(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(button(page)).toHaveAttribute('aria-controls', 'byte-tools');
+  await page.keyboard.press('Tab');
+  await focused('.byte-tool'); // the list first, then the map
+  await page.keyboard.press('Tab');
+  await focused('.byte-map-cells');
+  await expect(page.locator('.byte-map-foot')).toContainText('Video 0');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.byte-map-cells')).toHaveAttribute('aria-activedescendant', 'byte-map-25');
+  await expect(page.getByRole('option', { selected: true })).toHaveAccessibleName(/^Video 25, Channel 4/);
+  await page.keyboard.press('Tab');
+  await expect(way(page, 'First look')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(menu(page)).toHaveCount(0);
+  await focused('[data-n="59"] a[href*="watch"]');
+  await expect(page.locator('[data-n="59"]')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test('starting by keyboard leaves you on Stop; tabbing out closes the menu', async ({ page }) => {
+  const errors = await home(page, { more: true });
+  await button(page).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(menu(page)).toHaveCount(0);
+  await button(page).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(button(page)).toHaveAttribute('aria-label', 'Stop');
+  await expect(button(page)).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('the highlighted words are readable in every colour, light and dark', async ({ page }) => {
+  await home(page);
+  await button(page).click();
+  for (const dark of [true, false]) {
+    for (const p of Core.PALETTES) {
+      const ratio = await page.evaluate(([dark, accent]) => {
+        document.documentElement.toggleAttribute('dark', dark);
+        const bar = document.querySelector('#byte-insight'), set = (k, v) => bar.style.setProperty(k, v);
+        set('--byte-accent', accent);
+        set('--yt-sys-color-baseline--text-primary', dark ? '#f1f1f1' : '#0f0f0f');
+        const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const lum = css => {
+          g.fillStyle = css;
+          g.fillRect(0, 0, 1, 1);
+          const [r, gr, b] = [...g.getImageData(0, 0, 1, 1).data].map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+        };
+        const [a, z] = [getComputedStyle(document.querySelector('.byte-map-say b')).color, getComputedStyle(document.querySelector('.byte-tools-list')).backgroundColor].map(lum).sort((x, y) => y - x);
+        return (a + 0.05) / (z + 0.05);
+      }, [dark, p.accent]);
+      expect(ratio, `${p.id}, ${dark ? 'dark' : 'light'}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });

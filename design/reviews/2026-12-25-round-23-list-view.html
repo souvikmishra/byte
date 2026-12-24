@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 23, 25 Dec 2026: List view, four ways, and calm titles</title>
+<style>
+:root { color-scheme: dark; --page: #0b0b0c; --page-ink: #ececef; --page-ink2: #9c9ca4; --page-line: #26262b; --accent: #C6F135; --on-accent: #141414; --ring: #C6F135; --ease: cubic-bezier(.2,.8,.2,1); }
+body[data-theme="light"] { color-scheme: light; --page: #f4f4f5; --page-ink: #18181b; --page-ink2: #5c5c66; --page-line: #dcdce0; --ring: color-mix(in srgb, var(--accent) 82%, #000); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--page-ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; }
+main { max-width: 1656px; margin: 0 auto; padding: 40px 28px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 14px; text-wrap: balance; }
+main > h2 { font-size: 20px; margin: 48px 0 2px; }
+main > p { margin: 0 0 10px; max-width: 78ch; color: var(--page-ink2); text-wrap: pretty; }
+main > ul { padding-left: 20px; max-width: 84ch; margin: 0; } main > ul li { margin: 5px 0; }
+.switches { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 12px 0; margin-top: 18px; background: var(--page); border-bottom: 1px solid var(--page-line); }
+.sw { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--page-ink2); }
+.seg { display: inline-flex; border: 1px solid var(--page-line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--page-ink); font: inherit; padding: 5px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--page-ink); color: var(--page); }
+.dots { display: inline-flex; gap: 6px; }
+.dots button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; background-clip: padding-box; cursor: pointer; padding: 0; }
+.dots button[aria-pressed="true"] { border-color: var(--page-ink); }
+main :focus-visible { outline: 2px solid var(--page-ink); outline-offset: 2px; }
+.frame { margin: 14px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--page-line); height: 720px; max-width: 100%; }
+.frame .yt { height: 100%; overflow: auto; scrollbar-width: thin; }
+body[data-win="laptop"] .frame { width: 1180px; }
+body[data-win="narrow"] .frame { width: 700px; }
+
+/* ── YouTube copy: shell from round 15, cards in the markup YouTube serves today ── */
+.yt { --yt-bg: #0f0f0f; --yt-text: #f1f1f1; --yt-text2: #aaa; --yt-raised: rgba(255,255,255,.1); --yt-outline: rgba(255,255,255,.1); --yt-red: #ff4e45;
+  --yt-search-bg: #121212; --yt-search-bd: #303030; --yt-search-btn: #222; --yt-logo-ink: #fff; --yt-chip: rgba(255,255,255,.1); --yt-chip-on: #f1f1f1; --yt-chip-on-ink: #0f0f0f;
+  container-type: inline-size; background: var(--yt-bg); color: var(--yt-text); font: 14px/1.4 Roboto, Arial, sans-serif; }
+body[data-theme="light"] .yt { --yt-bg: #fff; --yt-text: #0f0f0f; --yt-text2: #606060; --yt-raised: rgba(0,0,0,.05); --yt-outline: rgba(0,0,0,.1); --yt-red: #c00;
+  --yt-search-bg: #fff; --yt-search-bd: #d3d3d3; --yt-search-btn: #f8f8f8; --yt-logo-ink: #0f0f0f; --yt-chip: rgba(0,0,0,.05); --yt-chip-on: #0f0f0f; --yt-chip-on-ink: #fff; }
+.yt a { color: inherit; text-decoration: none; }
+.yt svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.yt ytd-masthead, .yt ytd-browse, .yt ytd-rich-grid-renderer, .yt ytd-guide-renderer, .yt ytd-guide-section-renderer { display: block; }
+.yt ytd-masthead { position: sticky; top: 0; z-index: 5; background: var(--yt-bg); }
+.yt-mast { display: flex; align-items: center; height: 56px; padding: 0 16px; gap: 16px; }
+.yt-mast .l { display: flex; align-items: center; gap: 16px; flex: none; }
+.yt-ibtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.yt-search { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.yt-search .box { flex: 1; max-width: 560px; display: flex; height: 40px; min-width: 0; }
+.yt-search .in { flex: 1; min-width: 0; border: 1px solid var(--yt-search-bd); border-right: 0; border-radius: 40px 0 0 40px; background: var(--yt-search-bg); padding: 0 16px; display: flex; align-items: center; color: var(--yt-text2); }
+.yt-search .go { width: 64px; display: grid; place-items: center; border: 1px solid var(--yt-search-bd); border-radius: 0 40px 40px 0; background: var(--yt-search-btn); }
+.yt-mast .r { display: flex; align-items: center; gap: 8px; flex: none; }
+.yt-me { width: 32px; height: 32px; border-radius: 50%; margin: 0 6px; background: linear-gradient(135deg, #7a8b99, #4a5866); }
+.yt-body { display: flex; align-items: flex-start; }
+.yt ytd-guide-renderer { flex: none; width: 216px; padding: 8px 10px; position: sticky; top: 56px; }
+.yt ytd-guide-entry-renderer { display: flex; align-items: center; gap: 20px; height: 38px; padding: 0 12px; border-radius: 10px; white-space: nowrap; }
+.yt ytd-guide-entry-renderer[active] { background: var(--yt-raised); font-weight: 500; }
+.yt ytd-guide-section-renderer { border-bottom: 1px solid var(--yt-outline); padding: 8px 0; }
+.yt ytd-guide-section-renderer h4 { margin: 0; padding: 6px 12px; font-size: 15px; font-weight: 500; }
+@container (max-width: 1000px) { .yt ytd-guide-renderer { display: none; } }
+.yt ytd-browse { flex: 1; min-width: 0; padding: 4px 24px 60px; }
+.yt .chips { display: flex; gap: 10px; padding: 10px 0 12px; position: sticky; top: 56px; background: var(--yt-bg); z-index: 4; overflow: hidden; }
+.yt .chips span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--yt-chip); font-weight: 500; white-space: nowrap; }
+.yt .chips span:first-child { background: var(--yt-chip-on); color: var(--yt-chip-on-ink); }
+.yt .subs-head { font-size: 20px; font-weight: 700; margin: 14px 0 16px; }
+.yt .ch-head { display: flex; gap: 20px; align-items: center; padding: 16px 0; }
+.yt .ch-head i { width: 88px; height: 88px; border-radius: 50%; background: linear-gradient(135deg, #b45309, #7c2d12); }
+.yt .ch-head b { display: block; font-size: 26px; } .yt .ch-head span { color: var(--yt-text2); }
+.yt .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--yt-outline); margin-bottom: 16px; font-weight: 500; font-size: 16px; color: var(--yt-text2); }
+.yt .tabs span { padding: 10px 0; } .yt .tabs span:nth-child(2) { color: var(--yt-text); box-shadow: inset 0 -2px var(--yt-text); }
+/* BYTE's channel bar at rest, static */
+.yt .bar { display: flex; align-items: center; gap: 14px; height: 22px; margin: 0 0 18px; font: 400 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--yt-text2); white-space: nowrap; }
+.yt .bar b { color: var(--yt-text); font-weight: 600; }
+.yt .bar .st { flex: 1; min-width: 48px; display: flex; gap: 2px; height: 8px; } .yt .bar .st i { flex: 1 1 0; border-radius: 1.5px; background: color-mix(in srgb, var(--yt-text2) 50%, var(--yt-bg)); }
+.yt .bar .st i.l { background: var(--ring); }
+.yt .bar u { color: var(--yt-text); font-weight: 600; text-decoration: underline 2px var(--ring); text-underline-offset: 5px; }
+@container (max-width: 1000px) { .yt .bar .cl { display: none; } }
+
+/* Cards as YouTube lays them out in the grid */
+.yt #contents { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.yt ytd-rich-item-renderer { display: block; width: calc(100% / 3 - 16px); margin: 0 8px 36px; position: relative; }
+@container (max-width: 1000px) { .yt ytd-rich-item-renderer { width: calc(100% / 2 - 16px); } }
+.yt yt-lockup-view-model, .yt yt-content-metadata-view-model, .yt yt-lockup-metadata-view-model { display: block; }
+.yt .ytLockupViewModelHost { display: flex; flex-direction: column; position: relative; }
+.yt .ytLockupViewModelContentImage { display: block; margin-bottom: 12px; }
+.yt yt-thumbnail-view-model { display: block; position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--yt-raised); }
+.yt .ytThumbnailViewModelImage { position: absolute; inset: 0; }
+.yt .ytThumbnailViewModelImage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.yt yt-thumbnail-bottom-overlay-view-model { display: block; position: absolute; inset: auto 0 0; }
+.yt .ytThumbnailBottomOverlayViewModelBadgeContainer { display: flex; justify-content: flex-end; gap: 4px; padding: 0 8px 8px; }
+.yt badge-shape { display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.7); color: #fff; font: 500 12px/18px Roboto, Arial, sans-serif; }
+.yt badge-shape.ytBadgeShapeThumbnailLive { background: #c00; }
+.yt .ytThumbnailOverlayProgressBarHostWatchedProgressBar { position: absolute; inset: auto 0 0; height: 4px; background: rgba(255,255,255,.4); }
+.yt .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment { height: 100%; background: #f03; }
+.yt .ytLockupMetadataViewModelHost { display: flex; }
+.yt .ytLockupMetadataViewModelAvatar { flex: none; margin-right: 12px; }
+.yt .ytLockupMetadataViewModelAvatar span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-weight: 500; }
+.yt .ytLockupMetadataViewModelTextContainer { flex: 1; min-width: 0; }
+.yt h3 { margin: 0 0 4px; font: 500 16px/22px Roboto, Arial, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.yt .ytContentMetadataViewModelMetadataRow { display: flex; flex-wrap: wrap; align-items: center; color: var(--yt-text2); font: 400 14px/20px Roboto, Arial, sans-serif; }
+.yt .ytContentMetadataViewModelDelimiter::before { content: "•"; margin: 0 4px; font-size: 10px; }
+.yt .ytContentMetadataViewModelLeadingIcon { display: inline-flex; margin-right: 4px; } .yt .ytContentMetadataViewModelLeadingIcon svg { width: 12px; height: 12px; fill: currentColor; }
+.yt a.ytAttributedStringLink:hover { color: var(--yt-text); }
+.yt .ytLockupMetadataViewModelMenuButton { flex: none; width: 36px; margin-right: -8px; }
+.yt .ytLockupMetadataViewModelMenuButton button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--yt-text); cursor: pointer; }
+.yt .ytLockupMetadataViewModelMenuButton button:hover { background: var(--yt-raised); }
+.yt .ytLockupMetadataViewModelMenuButton svg { width: 20px; height: 20px; }
+.yt :focus-visible { outline-color: var(--yt-text); border-radius: 4px; }
+
+/* ── The popup, from popup.css (rows only) ── */
+.popwrap { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; margin-top: 14px; }
+.pop { --paper: #161618; --ink: #f4f4f5; --ink2: #a1a1aa; --line: #2a2a2e; --wash: #202024; --off: #3a3a40; --knob: #e4e4e7; width: 320px; padding-bottom: 8px; border-radius: 12px; border: 1px solid var(--page-line); background: var(--paper); color: var(--ink); font-size: 13px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+body[data-theme="light"] .pop { --paper: #fff; --ink: #18181b; --ink2: #52525b; --line: #e4e4e7; --wash: #f4f4f5; --off: #d4d4d8; --knob: #fff; }
+.pop header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 10px; color: var(--ink2); font-size: 12px; } .pop header svg { display: block; }
+.pop .row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; cursor: pointer; } .pop .row:hover { background: var(--wash); }
+.pop .row .label { flex: 1; font-weight: 500; } .pop .note { display: block; font-size: 11px; font-weight: 400; line-height: 14px; color: var(--ink2); }
+.pop input { position: absolute; opacity: 0; width: 30px; height: 18px; margin: 0; cursor: pointer; } .pop .switch { position: relative; display: block; width: 30px; height: 18px; }
+.pop .track { display: block; height: 18px; border-radius: 99px; background: var(--off); pointer-events: none; transition: background-color 150ms var(--ease); }
+.pop .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); transition: transform 150ms var(--ease); }
+.pop input:checked + .track { background: var(--accent); } .pop input:checked + .track::after { transform: translateX(12px); background: var(--on-accent); }
+.pop input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pop .stepper { display: flex; align-items: center; gap: 4px; } .pop .stepper b { min-width: 20px; text-align: center; font-weight: 600; }
+.pop .stepper i { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 6px; font-style: normal; }
+.pop .row.is-off { cursor: default; } .pop .row.is-off .stepper { opacity: .4; }
+.pop .new { font-size: 10px; font-weight: 600; margin-left: 6px; color: var(--ink2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.tt { border-collapse: collapse; font-size: 14px; flex: 1 1 560px; max-width: 900px; } .tt th { text-align: left; font-weight: 500; color: var(--page-ink2); font-size: 13px; } .tt th, .tt td { padding: 7px 16px 7px 0; border-bottom: 1px solid var(--page-line); vertical-align: top; }
+.end { margin-top: 24px !important; padding: 16px 18px; border: 1px dashed var(--page-line); border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; } }
+</style>
+<style id="byte-list-style"></style>
+</head>
+<body data-theme="dark" data-win="wide" data-view="list" data-peek="on">
+<main>
+<h1>Round 23: List view, four ways</h1>
+<ul>
+  <li>Scroll each list. Which one makes choosing easiest?</li>
+  <li>Point at a row and wait a moment: the picture comes back.</li>
+  <li>Compare <b>Titles</b>: “This Changed Everything” or “This changed everything”.</li>
+  <li>Try <b>Page</b>, <b>Window</b> and light theme.</li>
+</ul>
+
+<div class="switches" role="group" aria-label="Page switches">
+  <span class="sw">View <span class="seg" id="sw-view"><button data-v="list">List</button><button data-v="grid">Grid</button></span></span>
+  <span class="sw">Titles <span class="seg" id="sw-titles"><button data-v="0">YouTube’s</button><button data-v="1">Calm Titles</button><button data-v="2">Calm titles</button></span></span>
+  <span class="sw">Page <span class="seg" id="sw-page"><button data-v="home">Home</button><button data-v="subscriptions">Subscriptions</button><button data-v="channels">A channel</button></span></span>
+  <span class="sw">Picture on hover <span class="seg" id="sw-peek"><button data-v="on">On</button><button data-v="off">Off</button></span></span>
+  <span class="sw">Window <span class="seg" id="sw-win"><button data-v="wide">Wide</button><button data-v="laptop">Laptop</button><button data-v="narrow">Narrow</button></span></span>
+  <span class="sw">Theme <span class="seg" id="sw-theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span></span>
+  <span class="sw">Accent <span class="dots" id="sw-accent"></span></span>
+</div>
+
+<h2>A. Byline</h2>
+<p>Title, then channel and age. Length on the right. My pick.</p>
+<div class="frame"><div class="yt" data-byte-list="a"></div></div>
+
+<h2>B. Ledger</h2>
+<p>One line per video, in columns. The most like Vercel. The line under a row fills as far as you’ve watched. In a narrow window, titles get cut.</p>
+<div class="frame"><div class="yt" data-byte-list="b"></div></div>
+
+<h2>C. Reading column</h2>
+<p>Big titles, one narrow column, only space between them.</p>
+<div class="frame"><div class="yt" data-byte-list="c"></div></div>
+
+<h2>D. Quiet still</h2>
+<p>Byline with a small grey picture. Colour comes back when you point at it.</p>
+<div class="frame"><div class="yt" data-byte-list="d"></div></div>
+
+<h2>The popup, and more titles</h2>
+<p>These switches work, and move the lists above.</p>
+<div class="popwrap">
+  <div class="pop" id="pop"></div>
+  <table class="tt" id="tt"></table>
+</div>
+
+<h2>What I decided for you to check</h2>
+<ul>
+  <li><b>View counts are hidden.</b> In A and D they show when you point at a row. They push you towards what’s popular.</li>
+  <li><b>No channel pictures.</b> They bring the colour and faces back.</li>
+  <li><b>Calm titles keeps capitals on each word.</b> An all-caps title no longer says which words are names, so the other style writes “elon musk”.</li>
+  <li><b>Some titles will come out slightly wrong</b>, like “It Jobs”. YouTube’s own title still shows when you hover.</li>
+  <li><b>The upcoming row is my guess.</b> Everything else copies the cards on your real Home and Subscriptions.</li>
+</ul>
+<p class="end">Tell Claude which one, or which parts to mix.</p>
+</main>
+<script>
+/* ── The list itself. The same CSS would run on YouTube. ── */
+const LIST_CSS = v => {
+  const S = `[data-byte-list="${v}"]`;
+  const card = `${S} ytd-rich-grid-renderer #contents > ytd-rich-item-renderer`;
+  const img = `${card} a.ytLockupViewModelContentImage`;
+  const row = `${card} .ytContentMetadataViewModelMetadataRow`;
+  const views = `${row} > .ytContentMetadataViewModelLeadingIcon + .ytContentMetadataViewModelMetadataText:not(.ytContentMetadataViewModelMetadataTextLastPart)`;
+  const who = `${row} > .ytContentMetadataViewModelMetadataText:first-child:not(.ytContentMetadataViewModelMetadataTextLastPart)`;
+  const on = sel => `${card}:hover ${sel}, ${card}:focus-within ${sel}`;
+  const max = { a: 860, b: 1200, c: 680, d: 860 }[v];
+  let css = `
+${S} ytd-rich-grid-renderer #contents { display: block; align-self: ${v === 'c' ? 'center' : 'flex-start'}; width: 100%; max-width: ${max}px; margin: ${v === 'c' ? '0 auto' : '0'}; padding: 0; container-type: inline-size; }
+${card} { width: auto; margin: 0 -12px; position: relative; }
+/* Everything between the row and its text steps out of the way. */
+${card} .ytLockupViewModelMetadata, ${card} yt-lockup-metadata-view-model, ${card} yt-thumbnail-view-model { display: contents; }
+${card} .ytLockupMetadataViewModelAvatar, ${card} yt-touch-feedback-shape, ${card} .ytBadgeShapeNoText { display: none; }
+${card} .ytLockupViewModelHost { box-sizing: border-box; display: flex; flex-direction: row; align-items: center; gap: 0 16px; padding: 0 12px; min-height: ${{ a: 64, b: 48, c: 0, d: 72 }[v]}px; transition: background-color 150ms; }
+${card} .ytLockupMetadataViewModelTextContainer { order: 1; flex: 1 1 0; min-width: 0; padding: 0; }
+${card} h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin: 0; padding: 0; max-height: none; color: var(--yt-text); }
+/* The whole row opens the video; channel and menu stay on top. */
+${card} h3 a { position: static; }
+${card} h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+${row} { display: flex; flex-wrap: wrap; column-gap: 0; font-size: 13px; line-height: 18px; }
+${row} a, ${card} .ytLockupMetadataViewModelMenuButton { position: relative; z-index: 2; }
+${row} > .ytContentMetadataViewModelDelimiter, ${row} > .ytIconWrapperHost { display: none; }
+${row} > span { font-size: 13px; line-height: 18px; order: 1; }
+${row} > .ytContentMetadataViewModelMetadataTextLastPart { order: 2; }
+${who} ~ .ytContentMetadataViewModelMetadataTextLastPart::before { content: "·"; margin: 0 6px; }
+/* Views: last in the line and only on hover, so nothing moves. */
+${views} { order: 4; opacity: 0; }
+${views}::before { content: "·"; margin: 0 6px; }
+${views}::after { content: " views"; }
+${on(views.slice(card.length + 1))} { opacity: 1; transition: opacity 150ms; }
+/* Length: YouTube's own badge, without its picture. */
+${img} { order: 2; position: static; text-decoration: none; display: block; margin: 0; padding: 0; width: auto; height: auto; flex: none; border-radius: 0; }
+${card} yt-thumbnail-bottom-overlay-view-model { display: block; position: relative; inset: auto; height: auto; background: none; }
+${card} .ytThumbnailBottomOverlayViewModelBadgeContainer { padding: 0; margin: 0; justify-content: flex-end; }
+${card} badge-shape { height: auto; padding: 0; margin: 0; background: none; color: var(--yt-text2); font-weight: 400; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+${card} badge-shape.ytBadgeShapeThumbnailLive { color: var(--yt-red); font-weight: 500; font-size: 12px; }
+${card} badge-shape.ytBadgeShapeThumbnailLive::before { content: ""; width: 6px; height: 6px; margin-right: 2px; border-radius: 50%; background: currentColor; }
+/* Watched so far: a thin line under the length. */
+${card} .ytThumbnailOverlayProgressBarHostWatchedProgressBar { inset: auto 0 -4px auto; width: 36px; height: 2px; border-radius: 1px; background: var(--yt-outline); overflow: hidden; }
+${card} .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment { background: var(--yt-text2); }
+/* Menu: a kept slot, so nothing moves. */
+${card} .ytLockupMetadataViewModelMenuButton { order: 5; margin: 0 -6px 0 -8px; opacity: 0; }
+${on('.ytLockupMetadataViewModelMenuButton')} { opacity: 1; transition: opacity 150ms; }
+@media (hover: none) { ${card} .ytLockupMetadataViewModelMenuButton, ${views} { opacity: 1; } }
+/* The picture, on request: beside the list when there is room, else at its end. */
+${card} .ytThumbnailViewModelImage { position: absolute; inset: auto; top: 50%; left: calc(100% + 20px); width: 256px; height: auto; aspect-ratio: 16 / 9; z-index: 3; border-radius: 12px; overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-50%); }
+[data-peek="on"] ${card}:not([data-byte-shut]):hover .ytThumbnailViewModelImage, [data-peek="on"] ${card}:not([data-byte-shut]):has(h3 a:focus-visible) .ytThumbnailViewModelImage { opacity: 1; visibility: visible; transition: opacity 150ms 400ms, visibility 0s 400ms; }
+${card}:hover { z-index: 6; }
+`;
+  if (v !== 'b' && v !== 'c') css += `
+${card} .ytLockupViewModelHost { border-radius: 10px; }
+${card}:hover .ytLockupViewModelHost, ${card}:has(a:focus-visible) .ytLockupViewModelHost { background: color-mix(in srgb, var(--yt-text) 6%, transparent); }
+${card} h3 { font-size: 16px; line-height: 22px; font-weight: 500; }
+${card} .ytLockupMetadataViewModelMetadata { margin-top: 2px; }
+${card} .ytLockupViewModelHost { padding-top: 9px; padding-bottom: 9px; }
+${img} { min-width: 56px; }`;
+  if (v === 'b') css += `
+${card} .ytLockupViewModelHost { display: grid; grid-template-columns: minmax(0, 1fr) 176px 60px 96px 36px; gap: 0 20px; }
+${card} .ytLockupMetadataViewModelTextContainer, ${card} .ytLockupMetadataViewModelMetadata, ${card} yt-content-metadata-view-model, ${row} { display: contents; }
+${card} { box-shadow: inset 0 -1px var(--yt-outline); }
+${card}:hover, ${card}:has(a:focus-visible) { background: color-mix(in srgb, var(--yt-text) 5%, transparent); }
+${card} h3, ${row} > span, ${card} badge-shape { font-size: 14px; line-height: 20px; }
+${card} h3 { font-weight: 500; grid-area: 1 / 1; -webkit-line-clamp: 1; }
+${row} > span { color: var(--yt-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-row: 1; }
+${row} > .ytContentMetadataViewModelMetadataText:not(.ytContentMetadataViewModelMetadataTextLastPart) { grid-column: 2; }
+${row} > .ytContentMetadataViewModelMetadataTextLastPart { grid-column: 4; text-align: right; }
+${who} ~ .ytContentMetadataViewModelMetadataTextLastPart::before { content: none; }
+${views} { display: none; }
+${img} { grid-area: 1 / 3; }
+${card} .ytLockupMetadataViewModelMenuButton { grid-area: 1 / 5; margin: 0; }
+${card} yt-thumbnail-bottom-overlay-view-model { position: static; }
+${card} .ytThumbnailOverlayProgressBarHostWatchedProgressBar { inset: auto 0 0; width: auto; height: 1px; border-radius: 0; background: none; }
+${S} [page-subtype="channels"] #contents > ytd-rich-item-renderer .ytLockupViewModelHost { grid-template-columns: minmax(0, 1fr) 0 60px 96px 36px; }
+@container (max-width: 820px) { ${card} .ytLockupViewModelHost { grid-template-columns: minmax(0, 1fr) 120px 52px 76px 36px; gap: 0 12px; } }`;
+  if (v === 'c') css += `
+${card} { margin: 0 0 32px; }
+${card} .ytLockupViewModelHost { flex-wrap: wrap; gap: 6px 0; padding: 0 44px 0 0; }
+${card} .ytLockupMetadataViewModelTextContainer, ${card} .ytLockupMetadataViewModelMetadata, ${card} yt-content-metadata-view-model { display: contents; }
+${card} h3 { order: 0; flex: 0 0 100%; font-size: 19px; line-height: 27px; font-weight: 500; letter-spacing: -.005em; text-wrap: pretty; }
+${row} { order: 1; }
+${card}:hover h3 { text-decoration: underline 1px; text-underline-offset: 4px; }
+${img} { order: 2; display: flex; }
+${card} badge-shape { font-size: 13px; line-height: 18px; }
+${img}::before { content: "·"; margin: 0 6px; color: var(--yt-text2); font-size: 13px; line-height: 18px; }
+${card} .ytThumbnailOverlayProgressBarHostWatchedProgressBar { width: 100%; }
+${views} { display: none; }
+${card} .ytLockupMetadataViewModelMenuButton { position: absolute; right: 0; top: -4px; margin: 0; }`;
+  if (v === 'd') css += `
+${img} { display: flex; align-items: center; gap: 16px; min-width: 0; }
+${card} .ytThumbnailViewModelImage { order: 2; position: relative; inset: auto; top: auto; left: auto; transform: none; width: 96px; border-radius: 6px; opacity: .8; visibility: visible; filter: grayscale(1) contrast(.9); }
+[data-peek] ${card}:hover .ytThumbnailViewModelImage, [data-peek] ${card}:has(h3 a:focus-visible) .ytThumbnailViewModelImage { opacity: 1; filter: none; transition: opacity 200ms, filter 200ms; }
+@container (max-width: 520px) { ${card} .ytThumbnailViewModelImage { width: 72px; } }`;
+  // Not enough room beside the list: the picture sits over the row's end.
+  if (v !== 'd') css += `
+@container byte-page (max-width: ${max + 300 + (v === 'c' ? 300 : 0)}px) { ${card} .ytThumbnailViewModelImage { left: auto; right: ${v === 'b' ? 460 : v === 'c' ? 52 : 140}px; width: 208px; box-shadow: 0 6px 24px rgba(0,0,0,.35); } }`;
+  return css;
+};
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = {
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', home: '<path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>',
+  subs: '<rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M6 5h12M8.5 2h7"/>', hist: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4.5l3 2"/>',
+  list: '<path d="M4 6h12M4 11h12M4 16h7M15 15v6l5-3z"/>', later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/>',
+  like: '<path d="M7 10.5v10H4v-10zM7 10.5l4-7c1.6 0 2.5 1 2.2 2.7L12.6 10H19a1.5 1.5 0 0 1 1.5 1.8l-1.4 7.2a2 2 0 0 1-2 1.5H7"/>',
+};
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg>';
+
+// [YouTube's title, Calm Titles, calm titles, channel, views, age, length, hue, emoji, words on the picture, extra]
+const same = t => [t, t, t];
+const VIDEOS = [
+  ['THIS CHANGED EVERYTHING!!! 😱🔥', 'This Changed Everything!', 'This changed everything!', 'Desk Theory', '4.1M', '2d ago', '18:04', 210, '😱', 'NO WAY'],
+  [...same('The quiet genius of city buses'), 'Transit Notes', '1.2M', '1w ago', '24:51', 160, '🚌', 'GENIUS?', { prog: 62 }],
+  ['I tried living on $1 a day and it was INSANE', 'I tried living on $1 a day and it was insane', 'I tried living on $1 a day and it was insane', 'Volt Lab', '8.8M', '5h ago', '21:30', 25, '💸', '$1 ONLY'],
+  ['WHY THE NEW IPHONE CAN’T BEAT A 5 YEAR OLD GPU???', 'Why the New iPhone Can’t Beat a 5 Year Old GPU?', 'Why the new iPhone can’t beat a 5 year old GPU?', 'Under the Hood', '640K', '3w ago', '9:12', 195, '📱', 'DESTROYED'],
+  [...same('A week of film photography in Kyoto'), 'Grain Diaries', '230K', '4d ago', '21:40', 340, '📷', 'KYOTO'],
+  ['WE MET ELON MUSK IN LONDON 🚨 (GONE WRONG)', 'We Met Elon Musk in London (Gone Wrong)', 'We met elon musk in london (gone wrong)', 'Miles & Mind', '2.4M', '1d ago', '14:02', 280, '🚨', 'GONE WRONG'],
+  [...same('lofi radio, beats to relax and study to'), 'Quiet Hours', '1.2K', '', 'LIVE', 250, '🎧', 'LIVE', { live: 1 }],
+  [...same('How a lighthouse keeper spends the winter alone on a rock in the North Sea, and what it teaches us about doing less'), 'Far North', '97K', '6d ago', '1:31:15', 200, '🗼', 'ALONE'],
+  ['Why You Should NEVER Buy This Car', 'Why You Should Never Buy This Car', 'Why You Should Never Buy This Car', 'Second Life Shop', '1.9M', '8mo ago', '38:20', 5, '🚗', 'NEVER', { prog: 24 }],
+  [...same('【MV】夜の電車 / あおい'), 'あおい', '803K', '1mo ago', '4:12', 230, '🌙', '夜の電車'],
+  [...same('Building a tiny game in 48 hours'), 'Pixel Sprint', '154K', '2w ago', '27:33', 120, '👾', '48 HOURS'],
+  [...same('30-minute dinners that actually taste like something'), 'Pan & Pantry', '88K', '3d ago', '12:30', 35, '🍝', 'SO GOOD'],
+  ['I SPENT 100 HOURS IN THE WORLD’S QUIETEST ROOM!!', 'I Spent 100 Hours in the World’s Quietest Room!', 'I spent 100 hours in the world’s quietest room!', 'Desk Theory', '12M', '1y ago', '32:48', 300, '🤫', '100 HOURS'],
+  [...same('Season premiere: rebuilding a 1970s typewriter'), 'Second Life Shop', '', 'Premieres 27 Dec, 7:00 PM', 'UPCOMING', 45, '⌨️', 'SOON'],
+  [...same('GTA VI Trailer 2'), 'Pixel Sprint', '61M', '7mo ago', '2:46', 320, '🌴', 'TRAILER'],
+  ['NASA’S PLAN TO LAND ON THE MOON BY 2028', 'NASA’s Plan to Land on the Moon by 2028', 'NASA’s plan to land on the moon by 2028', 'Volt Lab', '520K', '3d ago', '19:55', 240, '🌕', '2028?!'],
+  [...same('Sunday long run: 21 km and a lot of thinking'), 'Miles & Mind', '41K', '1d ago', '11:09', 140, '🏃', '21 KM', { prog: 100 }],
+  [...same('What happens inside a data center'), 'Under the Hood', '520K', '3d ago', '16:48', 185, '🖥️', 'SECRET'],
+];
+const pic = (h, e, w) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${h} 85% 52%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360} 80% 26%)"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="232" cy="88" r="66" fill="#fff" opacity=".18"/><text x="232" y="118" font-size="88" text-anchor="middle">${e}</text><text x="14" y="160" font-family="Impact, Arial Black, sans-serif" font-size="42" fill="#ffe600" stroke="#000" stroke-width="7" paint-order="stroke">${esc(w)}</text></svg>`);
+const state = { view: 'list', titles: 1, page: 'home', peek: 'on', win: 'wide', theme: 'dark' };
+
+function card(v) {
+  const [t0, t1, t2, ch, views, age, dur, hue, e, w, x = {}] = v;
+  const chan = state.page === 'channels';
+  const delim = '<span aria-hidden="true" class="ytContentMetadataViewModelDelimiter"></span>';
+  const text = (s, last) => `<span class="ytContentMetadataViewModelMetadataText${last ? ' ytContentMetadataViewModelMetadataTextLastPart' : ''}" role="text">${s}</span>`;
+  const who = chan ? [] : [text(`<span><a class="ytAttributedStringLink" href="#c" tabindex="0">${esc(ch)}</a></span>`)];
+  const vw = `<span class="ytIconWrapperHost ytContentMetadataViewModelLeadingIcon"><svg viewBox="0 0 12 12"><path d="M3 2v8l7-4z"/></svg></span>`;
+  const parts = x.live ? [...who, text(`${views} watching`, 1)] : views ? [...who, vw + text(views), text(age, 1)] : [...who, text(age, 1)];
+  const badge = `<yt-thumbnail-badge-view-model><badge-shape class="ytBadgeShapeHost ${x.live ? 'ytBadgeShapeThumbnailLive' : 'ytBadgeShapeThumbnailDefault'}" role="img"><div class="ytBadgeShapeText">${x.live ? 'LIVE' : dur === 'UPCOMING' ? 'Upcoming' : dur}</div></badge-shape></yt-thumbnail-badge-view-model>`;
+  return `<ytd-rich-item-renderer class="ytdRichItemRendererHost"><yt-lockup-view-model><div class="ytLockupViewModelHost ytLockupViewModelVertical">
+<a class="ytLockupViewModelContentImage" href="#v" tabindex="-1" aria-hidden="true"><yt-thumbnail-view-model><div class="ytThumbnailViewModelImage"><img alt="" src="${pic(hue, e, w)}"></div>
+<yt-thumbnail-bottom-overlay-view-model>${x.prog ? `<yt-thumbnail-overlay-progress-bar-view-model><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width:${x.prog}%"></div></div></yt-thumbnail-overlay-progress-bar-view-model>` : ''}<div class="ytThumbnailBottomOverlayViewModelBadgeContainer">${badge}</div></yt-thumbnail-bottom-overlay-view-model></yt-thumbnail-view-model></a>
+<div class="ytLockupViewModelMetadata"><yt-lockup-metadata-view-model class="ytLockupMetadataViewModelHost">${chan ? '' : `<div class="ytLockupMetadataViewModelAvatar"><span style="background:hsl(${hue} 40% 40%)">${esc(ch[0])}</span></div>`}
+<div class="ytLockupMetadataViewModelTextContainer"><h3 title="${esc(t0)}"><a class="ytLockupMetadataViewModelTitle" href="#v"><span>${esc([t0, t1, t2][state.titles])}</span></a></h3>
+<div class="ytLockupMetadataViewModelMetadata"><yt-content-metadata-view-model><div class="ytContentMetadataViewModelMetadataRow">${parts.join(delim)}</div></yt-content-metadata-view-model></div></div>
+<div class="ytLockupMetadataViewModelMenuButton"><button type="button" aria-label="More actions">${DOTS}</button></div></yt-lockup-metadata-view-model></div></div></yt-lockup-view-model></ytd-rich-item-renderer>`;
+}
+const g = (ic, label, a = '') => `<ytd-guide-entry-renderer ${a}>${icon(ic)}<span>${label}</span></ytd-guide-entry-renderer>`;
+const logo = '<svg width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="YouTube (stand-in)"><rect width="29" height="20" rx="5.6" fill="#FF0033"/><path d="M11.5 5.8 19 10.05 11.5 14.3z" fill="#fff"/><text x="32.4" y="16.7" font-family="Roboto, Arial, sans-serif" font-weight="700" font-size="19.5" textLength="59.6" lengthAdjust="spacingAndGlyphs" fill="var(--yt-logo-ink)">YouTube</text></svg>';
+const BAR = `<div class="bar"><span><b>18</b> videos from <b>12</b> channels</span><span class="st">${[2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1].map((n, i) => `<i${i < 5 ? ' class="l"' : ''} style="flex-grow:${n}"></i>`).join('')}</span><span class="cl"><u>Desk Theory</u>, <u>Volt Lab</u> and 3 more fill half</span></div>`;
+const HEAD = {
+  home: () => `<div class="chips">${['All', 'Music', 'Gaming', 'Live', 'Podcasts', 'Cooking', 'Recently uploaded'].map(c => `<span>${c}</span>`).join('')}</div>${BAR}`,
+  subscriptions: () => `<h2 class="subs-head">Latest</h2>${BAR}`,
+  channels: () => '<div class="ch-head"><i></i><div><b>Second Life Shop</b><span>@secondlifeshop · 412K subscribers · 218 videos</span></div></div><div class="tabs"><span>Home</span><span>Videos</span><span>Playlists</span><span>Posts</span></div>',
+};
+const shell = () => `<ytd-masthead><div class="yt-mast"><div class="l"><span class="yt-ibtn">${icon('menu')}</span>${logo}</div>
+  <div class="yt-search"><div class="box"><span class="in">Search</span><span class="go">${icon('search')}</span></div></div>
+  <div class="r"><span class="yt-ibtn">${icon('bell')}</span><span class="yt-me"></span></div></div></ytd-masthead>
+  <div class="yt-body"><ytd-guide-renderer><ytd-guide-section-renderer>${g('home', 'Home', state.page === 'home' ? 'active' : '')}${g('subs', 'Subscriptions', state.page === 'subscriptions' ? 'active' : '')}</ytd-guide-section-renderer>
+  <ytd-guide-section-renderer><h4>You</h4>${g('hist', 'History')}${g('list', 'Playlists')}${g('later', 'Watch later')}${g('like', 'Liked videos')}</ytd-guide-section-renderer></ytd-guide-renderer>
+  <ytd-browse page-subtype="${state.page}">${HEAD[state.page]()}<div style="container: byte-page / inline-size"><ytd-rich-grid-renderer><div id="contents">${VIDEOS.map(card).join('')}</div></ytd-rich-grid-renderer></div></ytd-browse></div>`;
+
+const TITLES = [
+  ...[0, 3, 5, 15].map(i => VIDEOS[i].slice(0, 3)),
+  ['DO NOT BUY THE RTX 5090 | GAMERS WEEKLY', 'Do Not Buy the RTX 5090 | GAMERS WEEKLY', 'Do not buy the RTX 5090 | GAMERS WEEKLY'],
+  ['QUEEN - WE WILL ROCK YOU', 'QUEEN - We Will Rock You', 'QUEEN - We will rock you'],
+  ['GTA VI Trailer 2', 'GTA VI Trailer 2', 'GTA VI Trailer 2'],
+  ['WHAT US TARIFFS MEAN FOR IT JOBS', 'What US Tariffs Mean for It Jobs', 'What US tariffs mean for it jobs'],
+];
+document.getElementById('tt').innerHTML = '<thead><tr><th>YouTube’s</th><th>Calm Titles</th><th>Calm titles</th></tr></thead><tbody>' + TITLES.map(r => `<tr>${r.map(t => `<td>${esc(t)}</td>`).join('')}</tr>`).join('') + '</tbody>';
+
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="86" height="24" viewBox="0 0 86 24" shape-rendering="crispEdges"><g fill="var(--accent)" transform="scale(1)"><rect x="2" y="0" width="1" height="1"/><rect x="1" y="1" width="2" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="0" y="3" width="4" height="1"/><rect x="14" y="3" width="4" height="1"/><rect x="0" y="4" width="5" height="1"/><rect x="14" y="4" width="4" height="1"/><rect x="0" y="5" width="4" height="1"/><rect x="14" y="5" width="4" height="1"/><rect x="0" y="6" width="4" height="1"/><rect x="14" y="6" width="4" height="1"/><rect x="0" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="0" y="9" width="5" height="1"/><rect x="0" y="10" width="7" height="1"/><rect x="16" y="10" width="4" height="1"/><rect x="0" y="11" width="8" height="1"/><rect x="16" y="11" width="4" height="1"/><rect x="0" y="12" width="8" height="1"/><rect x="16" y="12" width="4" height="1"/><rect x="0" y="13" width="8" height="1"/><rect x="16" y="13" width="4" height="1"/><rect x="0" y="14" width="8" height="1"/><rect x="0" y="15" width="9" height="1"/><rect x="0" y="16" width="13" height="1"/><rect x="0" y="17" width="13" height="1"/><rect x="0" y="18" width="14" height="1"/><rect x="0" y="19" width="15" height="1"/><rect x="19" y="19" width="1" height="1"/><rect x="0" y="20" width="21" height="1"/><rect x="0" y="21" width="22" height="1"/><rect x="1" y="22" width="22" height="1"/><rect x="2" y="23" width="20" height="1"/></g><g fill="var(--ink)" transform="translate(32 4) scale(2)"><rect x="0" y="0" width="1" height="1"/><rect x="1" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="3" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="3" y="7" width="1" height="1"/><rect x="4" y="7" width="1" height="1"/><rect x="7" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="11" y="0" width="1" height="1"/><rect x="12" y="0" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="11" y="1" width="1" height="1"/><rect x="12" y="1" width="1" height="1"/><rect x="7" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="11" y="2" width="1" height="1"/><rect x="12" y="2" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="10" y="5" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="10" y="6" width="1" height="1"/><rect x="9" y="7" width="1" height="1"/><rect x="10" y="7" width="1" height="1"/><rect x="14" y="0" width="1" height="1"/><rect x="15" y="0" width="1" height="1"/><rect x="16" y="0" width="1" height="1"/><rect x="17" y="0" width="1" height="1"/><rect x="18" y="0" width="1" height="1"/><rect x="19" y="0" width="1" height="1"/><rect x="14" y="1" width="1" height="1"/><rect x="15" y="1" width="1" height="1"/><rect x="16" y="1" width="1" height="1"/><rect x="17" y="1" width="1" height="1"/><rect x="18" y="1" width="1" height="1"/><rect x="19" y="1" width="1" height="1"/><rect x="16" y="2" width="1" height="1"/><rect x="17" y="2" width="1" height="1"/><rect x="16" y="3" width="1" height="1"/><rect x="17" y="3" width="1" height="1"/><rect x="16" y="4" width="1" height="1"/><rect x="17" y="4" width="1" height="1"/><rect x="16" y="5" width="1" height="1"/><rect x="17" y="5" width="1" height="1"/><rect x="16" y="6" width="1" height="1"/><rect x="17" y="6" width="1" height="1"/><rect x="16" y="7" width="1" height="1"/><rect x="17" y="7" width="1" height="1"/><rect x="21" y="4" width="1" height="1"/><rect x="21" y="5" width="1" height="1"/><rect x="21" y="6" width="1" height="1"/><rect x="22" y="6" width="1" height="1"/><rect x="21" y="7" width="1" height="1"/><rect x="22" y="7" width="1" height="1"/><rect x="23" y="7" width="1" height="1"/><rect x="24" y="7" width="1" height="1"/><rect x="25" y="7" width="1" height="1"/><rect x="26" y="7" width="1" height="1"/><rect x="24.882" y="3.738" width="1.25" height="1.25"/><rect x="23.758" y="1.257" width="1.25" height="1.25"/></g></svg>`;
+const sw = (id, label, checked, isNew) => `<label class="row"><span class="label">${label}${isNew ? '<span class="new">New</span>' : ''}</span><span class="switch"><input type="checkbox" role="switch" data-id="${id}" ${checked ? 'checked' : ''}><span class="track"></span></span></label>`;
+function popup() {
+  const list = state.view === 'list';
+  document.getElementById('pop').innerHTML = `<header>${LOGO}<span>your home feed</span></header>
+    ${sw('shorts', 'Hide Shorts', 1)}${sw('list', 'List view', list, 1)}
+    <div class="row${list ? ' is-off' : ''}"><span class="label">Videos per row${list ? '<span class="note">Off in List view</span>' : ''}</span><span class="stepper"><i>−</i><b>3</b><i>+</i></span></div>
+    ${sw('titles', 'Calm titles', state.titles > 0, 1)}${sw('promos', 'Hide promos', 1)}${sw('mini', 'Keep playing', 1)}${sw('bar', 'Channel bar', 1)}`;
+}
+document.getElementById('pop').addEventListener('change', e => {
+  const id = e.target.dataset.id;
+  if (id === 'list') set('view', e.target.checked ? 'list' : 'grid');
+  if (id === 'titles') set('titles', e.target.checked ? 1 : 0);
+  document.querySelector(`#pop [data-id="${id}"]`).focus();
+});
+
+const frames = [...document.querySelectorAll('.yt')];
+const SW = { view: 'sw-view', titles: 'sw-titles', page: 'sw-page', peek: 'sw-peek', win: 'sw-win', theme: 'sw-theme' };
+function render(cards) {
+  for (const k of ['view', 'peek', 'win', 'theme']) document.body.dataset[k] = state[k];
+  for (const [k, id] of Object.entries(SW)) document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(state[k])));
+  document.getElementById('byte-list-style').textContent = state.view === 'list' ? ['a', 'b', 'c', 'd'].map(LIST_CSS).join('\n') : '';
+  if (cards) frames.forEach(f => { const y = f.scrollTop; f.innerHTML = shell(); f.scrollTop = y; });
+  popup();
+}
+function set(k, v) { state[k] = k === 'titles' ? Number(v) : v; render(k === 'titles' || k === 'page'); }
+for (const [k, id] of Object.entries(SW)) document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(k, b.dataset.v); });
+const acc = document.getElementById('sw-accent');
+acc.innerHTML = [['Lime', '#C6F135', '#141414'], ['Cobalt', '#3D5AFE', '#fff'], ['Tangerine', '#FF7A1A', '#1A1208'], ['Violet', '#8B5CF6', '#fff']].map(([n, h, o], i) => `<button data-v="${h}" data-on="${o}" aria-label="${n}" aria-pressed="${!i}" style="background-color:${h}"></button>`).join('');
+acc.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; acc.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); document.body.style.setProperty('--accent', b.dataset.v); document.body.style.setProperty('--on-accent', b.dataset.on); });
+// Links in the copies go nowhere. Esc puts a picture away until the pointer or focus moves on.
+frames.forEach(f => f.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('ytd-rich-item-renderer:hover, ytd-rich-item-renderer:focus-within').forEach(c => { c.dataset.byteShut = ''; const open = () => { delete c.dataset.byteShut; }; c.addEventListener('pointerleave', open, { once: true }); c.addEventListener('focusout', open, { once: true }); }); });
+render(true);
+</script>
+</body>
+</html>

@@ -31,8 +31,8 @@ const way = (page, name) => page.locator('.byte-map-ways button', { hasText: nam
 test('with the whole feed there, Tools shows its map, and pointing changes it at once', async ({ page }) => {
   const errors = await home(page);
   await button(page).click();
-  await expect(page.locator('.byte-tool')).toContainText('Feed analyzed');
-  await expect(page.locator('.byte-tool')).toContainText('Everything is loaded.');
+  await expect(page.locator('#byte-tool-analyze')).toContainText('Feed analyzed');
+  await expect(page.locator('#byte-tool-analyze')).toContainText('Everything is loaded.');
   await expect(page.locator('.byte-map-cells i')).toHaveCount(60);
   await expect(say(page)).toContainText('out of sight');
   const size = () => menu(page).evaluate(m => [m.offsetWidth, m.offsetHeight]), before = await size();
@@ -96,7 +96,7 @@ test('facts the cards do not give are not there', async ({ page }) => {
 test('before the feed is loaded it shows how Analyze works', async ({ page }) => {
   const errors = await home(page, { more: true });
   await button(page).click();
-  await expect(page.locator('.byte-tool')).toContainText('Analyze feed');
+  await expect(page.locator('#byte-tool-analyze')).toContainText('Analyze feed');
   await expect(page.locator('.byte-pre .byte-map-cells i')).toHaveCount(96);
   await expect(page.getByRole('button', { name: 'Analyze feed' })).toBeVisible();
   await expect(page.locator('.byte-map-ways')).toHaveCount(0);
@@ -152,7 +152,7 @@ test('all of it works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(button(page)).toHaveAttribute('aria-controls', 'byte-tools');
   await page.keyboard.press('Tab');
-  await focused('.byte-tool'); // the list first, then the map
+  await focused('#byte-tool-analyze'); // the list first, then the map
   await page.keyboard.press('Tab');
   await focused('.byte-map-cells');
   await expect(page.locator('.byte-map-foot')).toContainText('Video 0');
@@ -161,7 +161,11 @@ test('all of it works from the keyboard', async ({ page }) => {
   await expect(page.locator('.byte-map-cells')).toHaveAttribute('aria-activedescendant', 'byte-map-25');
   await expect(page.getByRole('option', { selected: true })).toHaveAccessibleName(/^Video 25, Channel 4/);
   await page.keyboard.press('Tab');
+  await focused('.byte-map-pick'); // hands the lit ones to Curate
+  await expect(page.locator('.byte-map-pick')).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Tab');
   await expect(way(page, 'First look')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');

@@ -1,0 +1,61 @@
+// A fake signed-in Home for Curate's specs: cards as YouTube marks them up, and
+// its card menu with the structure seen live on 25 Dec 2026. Every press of a
+// menu entry is written down in window.__pressed as [video id, entry].
+const { expect } = require('@playwright/test');
+const { open } = require('./offline');
+
+const id = i => `vid${String(i).padStart(8, '0')}`;
+const LABELS = { less: 'Not interested', stop: 'Don\'t recommend channel' };
+
+function build({ n, more, labels, dark }) {
+  document.documentElement.toggleAttribute('dark', dark);
+  document.body.style.cssText = `margin:0;font-family:sans-serif;background:${dark ? '#0f0f0f' : '#fff'};color:${dark ? '#f1f1f1' : '#0f0f0f'}`;
+  if (!dark) document.head.insertAdjacentHTML('beforeend', '<style>:root{--yt-sys-color-baseline--text-primary:#0f0f0f;--yt-sys-color-baseline--text-secondary:#606060;--yt-sys-color-baseline--outline:rgba(0,0,0,.1);--yt-sys-color-baseline--base-background:#fff;--yt-sys-color-baseline--additive-background:rgba(0,0,0,.05)}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>ytd-rich-grid-renderer a{color:inherit;text-decoration:none}ytd-rich-item-renderer img{width:100%;height:120px;border-radius:12px;display:block;object-fit:cover}ytd-rich-item-renderer h3{margin:8px 0 2px;font-size:14px}</style>');
+  // ch0…ch6 have several videos each; one0, one1… have one.
+  const M = 'ytContentMetadataViewModelMetadataText', vid = i => `vid${String(i).padStart(8, '0')}`;
+  const card = i => { const ch = i % 12 === 11 ? `one${(i - 11) / 12}` : `ch${(i * i) % 7}`; return `<ytd-rich-item-renderer data-n="${i}"><img src="https://i.ytimg.com/vi/${vid(i)}/hq.jpg"><h3 title="Video number ${i}"><a href="/watch?v=${vid(i)}">Video number ${i}</a></h3><a href="/@${ch}">Channel ${ch}</a> <span class="${M}">${i === 9 ? '312' : '12 thousand'} views</span> <span class="${M}">${i % 13 === 0 ? '9 years' : '2 weeks'} ago</span><div class="ytBadgeShapeText">${i % 10 === 3 ? '2:30' : '12:30'}</div><button-view-model><button aria-label="More actions">⋮</button></button-view-model></ytd-rich-item-renderer>`; };
+  const manager = document.querySelector('ytd-page-manager');
+  manager.style.cssText = 'display:block;margin:56px 24px 0';
+  manager.append(window.__page('home', Array.from({ length: n }, (_, i) => card(i)).join('') + (more ? '<ytd-continuation-item-renderer style="display:block;height:200px"></ytd-continuation-item-renderer>' : '')));
+  document.querySelector('ytd-app').insertAdjacentHTML('beforeend', '<ytd-popup-container><tp-yt-iron-dropdown style="display:none;position:fixed;right:20px;top:80px;background:#333;color:#fff;z-index:2202"><yt-list-view-model></yt-list-view-model></tp-yt-iron-dropdown></ytd-popup-container>');
+  const drop = document.querySelector('tp-yt-iron-dropdown'), list = drop.firstChild;
+  window.__pressed = [];
+  window.__menu = { delay: 60, labels, opened: 0, seen: 0 };
+  const close = () => { drop.style.display = 'none'; };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.querySelector('#contents').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const from = b.closest('ytd-rich-item-renderer');
+    window.__menu.opened++;
+    setTimeout(() => {
+      list.replaceChildren(...['Add to queue', window.__menu.labels.less, window.__menu.labels.stop, 'Report'].filter(Boolean).map(text => {
+        const item = document.createElement('yt-list-item-view-model'), button = document.createElement('button');
+        button.setAttribute('role', 'menuitem');
+        button.textContent = text;
+        item.append(button);
+        button.addEventListener('click', () => {
+          window.__pressed.push([/v=([\w-]+)/.exec(from.innerHTML)[1], text]);
+          close();
+          from.innerHTML = '<div>Video removed</div>'; // a guess; BYTE keeps the card hidden either way
+        });
+        return item;
+      }));
+      drop.style.display = 'block';
+      if (getComputedStyle(drop).opacity !== '0') window.__menu.seen++;
+      list.querySelector('button').focus();
+    }, window.__menu.delay);
+  });
+}
+
+// opts: n cards; more: still feed to load; labels: the menu's words; script: ytInitialData.
+async function home(page, { n = 36, more = false, labels = LABELS, dark = true, stored = {}, script = '' } = {}) {
+  await page.route('https://i.ytimg.com/**', r => { const hue = parseInt(r.request().url().replace(/\D/g, '').slice(-6), 10) * 47 % 360; return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 40% 38%)"/></svg>` }); });
+  const errors = await open(page, 'https://www.youtube.com/', stored, { body: script && `<script>${script}</script>` });
+  await page.evaluate(build, { n, more, labels, dark });
+  await expect(page.locator('.byte-ib-load')).toHaveText('Tools');
+  return errors;
+}
+
+module.exports = { home, id, LABELS };

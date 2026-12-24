@@ -31,10 +31,10 @@ test('a feed that got shorter was swapped by YouTube: back to the start', () => 
 });
 test('words: the button and the pill in every phase', () => {
   const v = (phase, more = true) => Core.fullLoadView(phase, { videos: 1000, channels: 1, more });
-  assert.equal(v('idle').button.label, 'Load all');
-  assert.equal(v('idle', false).button, null);
+  for (const phase of ['idle', 'paused', 'stalled', 'stopped']) assert.equal(v(phase).button.label, 'Tools');
+  assert.equal(v('idle', false).button.label, 'Tools', 'the map is there with nothing left to load');
   assert.deepEqual([v('busy').button.label, v('busy').pill.lead, v('busy').pill.rest], ['Stop', '1,000 videos', '1 channel']);
-  assert.deepEqual([v('paused').button.label, v('paused').pill.label, v('stopped').button.label, v('stopped').pill], ['Keep loading', 'Keep loading', 'Keep loading', null]);
+  assert.deepEqual([v('paused').pill.label, v('stopped').pill], ['Keep loading', null]);
   assert.equal(v('stalled').pill.lead, 'YouTube stopped loading');
   assert.equal(v('done', false).button.label, 'Whole feed');
 });

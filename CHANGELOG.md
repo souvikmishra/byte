@@ -5,12 +5,12 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 ## [1.0.2] - Unreleased
 
 ### Added
-- **Load all:** A button in the channel bar loads your whole feed without scrolling. Progress is in the bar, with a round Stop button that moves to a small pill at the bottom when you scroll down and back when you return. It pauses at every 1,000 videos and asks before going on.
+- **Tools, with Analyze feed:** A Tools button in the channel bar. Analyze feed loads your whole feed without scrolling; progress is in the bar, with a round Stop button that moves to a small pill at the bottom when you scroll down and back when you return. Then it shows your feed as a map, one block per video, with up to eight ways to light it: what's out of sight, half-watched, short, hidden, huge or old videos, channels that show up once, and your top three. Point at a block to see the video, click to go there. What YouTube's cards don't say (or don't say in English) is left out.
 - **Hide promos:** Also hides YouTube's "2 months of ad-free holiday videos" banner on Home. Other banners stay, and so does this one if YouTube rewords its title. If a banner with that exact title still gets through, BYTE says so on the page.
 - **More colours:** Eight new ones (Sky, Mint, Forest, Sunflower, Bubblegum, Magenta, Lilac, Cocoa), making twelve. The popup's Colour row is now a list with every colour's name.
 
 ### Changed
-- **Channel bar:** The open list no longer numbers the channels. They're still in order, most videos first.
+- **Channel bar:** The open list no longer numbers the channels. They're still in order, most videos first. The row and the buttons in it react to the pointer at once.
 
 ## [1.0.1] - 2026-12-20
 

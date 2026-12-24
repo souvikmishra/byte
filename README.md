@@ -20,7 +20,7 @@ Free, open source, and nothing you do leaves your browser.</p>
 - **Videos per row**: fit more videos on each row.
 - **Hide promos**: Memberships, Premium and music banners go away.
 - **Keep playing**: search or browse, and the video keeps going in the corner.
-- **Channel bar**: see which channels fill your feed, right on the page. **Load all** loads the whole feed without scrolling.
+- **Channel bar**: see which channels fill your feed, right on the page. **Tools → Analyze feed** loads the whole feed without scrolling and shows it as a map.
 - **Hide thumbnails**: just titles, so clickbait images don't pull you in.
 
 Hold **Compare** in the popup to see YouTube without BYTE for a moment. **Pause** turns everything off at once.

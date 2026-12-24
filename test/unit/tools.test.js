@@ -1,0 +1,65 @@
+'use strict';
+// The channel bar's Tools (KIV-7): reading cards, and what the feed's map says.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Core = require('../../lib/core.js');
+const words = l => l.say.join('');
+const video = (over = {}) => ({ channel: 'a', seconds: 600, views: 50000, days: 30, watched: null, ...over });
+const lenses = (videos, first = 0) => Object.fromEntries(Core.feedLenses(videos, first).map(l => [l.id, l]));
+
+test('lengths: a clock is a length, anything else is not', () => {
+  assert.deepEqual(['0:41', '12:05', '1:02:03', '11 episodes', 'LIVE', '', null].map(Core.parseLength), [41, 725, 3723, null, null, null, null]);
+});
+test('views: every way YouTube writes them in English, and nothing guessed', () => {
+  assert.deepEqual(['No views', '1 view', '312 views', '1,204 views', '5.4K views', '7.7M views', '1.2B views', '7.7 million views', '12 lakh views', '1.2 crore views'].map(Core.parseViews),
+    [0, 1, 312, 1204, 5400, 7.7e6, 1.2e9, 7.7e6, 1.2e6, 1.2e7]);
+  assert.deepEqual(['312 watching', '7,7 M de vistas', 'View full podcast', 'Desk Theory', ''].map(Core.parseViews), [null, null, null, null, null]);
+});
+test('age, in days', () => {
+  assert.deepEqual(['3 hours ago', '1 day ago', '2 weeks ago', '5 months ago', 'Streamed 14 years ago', 'Updated today', 'hace 3 días'].map(Core.parseAge), [0, 1, 14, 150, 5110, null, null]);
+});
+test('the Analyze entry says where the feed is', () => {
+  const at = (phase, more, ms) => Core.analyzeItem(phase, { videos: 1200, more, ms });
+  assert.equal(at('idle', true).name, 'Analyze feed');
+  assert.deepEqual(at('stopped', true), { name: 'Keep loading', line: 'Stopped at 1,200 videos.', done: false });
+  assert.match(at('stalled', true).line, /YouTube stopped answering/);
+  assert.equal(at('idle', false, 5200).line, 'Everything is loaded. It took 5 seconds.');
+  assert.equal(at('idle', false, 300).line, 'Everything is loaded. It took 1 second.');
+  assert.equal(at('idle', false).line, 'Everything is loaded.', 'no time it did not measure');
+});
+test('the map’s sentences are computed from the feed', () => {
+  const l = lenses([
+    video({ seconds: 60, channel: 'x' }), video({ seconds: 120 }), video({ views: 312 }), video({ views: 4000 }),
+    video({ days: 14 * 365 }), video({ days: 400 }), video({ views: 8e6 }), video({ views: 6.5e6 }),
+    video({ watched: 50, seconds: 7200 }), video({ watched: 97 }),
+  ], 6);
+  assert.equal(words(l.first), 'Only 6 on top. 4 are out of sight.');
+  assert.equal(words(l.half), 'You walked out on 1. 60 minutes to go.');
+  assert.equal(words(l.short), 'All 2 fit into 3 minutes.');
+  assert.equal(words(l.hidden), 'One has 312 views. Be number 313.');
+  assert.equal(words(l.huge), '2 videos, 14 million views.');
+  assert.equal(words(l.oldest), 'One has waited 14 years for you.');
+  assert.equal(words(l.once), '1 channel got a single shot at you.');
+  assert.deepEqual(l.hidden.lit, [0, 0, 1, 0.42, 0, 0, 0, 0, 0, 0], 'the one in the sentence is bright');
+  assert.equal(l.top, undefined, 'three of two channels means nothing');
+});
+test('rounded views are never turned into an exact place in line', () => {
+  assert.equal(words(lenses([video({ views: 1200 }), video()]).hidden), 'One has only 1.2 thousand views.');
+});
+test('three channels: their share, never more than it is', () => {
+  const feed = counts => counts.flatMap((n, c) => Array.from({ length: n }, () => video({ channel: `c${c}` })));
+  assert.equal(words(lenses(feed([4, 3, 3, 10, 10, 10].sort((a, b) => b - a))).top), 'Three channels own most of your feed.');
+  assert.equal(words(lenses(feed([4, 3, 3, ...Array(15).fill(2)])).top), 'Three channels own 1 in 4 of your feed.');
+});
+test('facts most cards did not give are left out, and an empty feed says nothing', () => {
+  const foreign = [video(), ...Array.from({ length: 9 }, () => video({ views: null, days: null, seconds: null }))].map(v => ({ ...v, days: v.days && 900, views: v.views && 10, seconds: v.seconds && 5 }));
+  const l = lenses(foreign, 3);
+  assert.deepEqual([l.hidden, l.huge, l.oldest, l.short, l.half], Array(5).fill(undefined));
+  assert.ok(l.first);
+  assert.deepEqual(Core.feedLenses([], 0), []);
+  assert.equal(words(lenses([video({ watched: 40, seconds: null }), video()]).half), 'You walked out on 1.', 'no hours without lengths');
+});
+test('a long feed gets a finer map, not a taller one', () => {
+  const height = n => { const c = Core.mapColumns(n); return Math.ceil(n / c) * 12 * Core.FEED_MAP.COLUMNS / c; };
+  for (const n of [241, 500, 1000, 2900]) assert.ok(height(n) < 145, `${n}: ${height(n)}`);
+});

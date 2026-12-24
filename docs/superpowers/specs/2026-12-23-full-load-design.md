@@ -22,3 +22,12 @@ Stop, the end of the feed, 1,000 more videos, 12 s with nothing new in a visible
 
 ## Not in this version
 Loading by itself on page open, and a setting for the pause.
+
+## Tools and the map (25 Dec 2026)
+Rounds 16 to 22 moved "Load all" into a Tools menu in the bar, as "Analyze feed". The owner picked the menu (round 16 A, 17 A1), the feed map (round 20 B), and said to build it. Rules they gave: no layout shift that isn't explicit, the list reacts at once and only the preview animates, one-line titles whose point is highlighted, video names never cut, the bar and Tools share one height and shape, and never a false statement.
+
+- The map reads the cards on the page each time it opens. No new permission, no stored data.
+- "Pick these", which hands a group to Curate, comes with Curate (KIV-3).
+
+## Curate's Undo (KIV-3, not built)
+YouTube is told nothing for 8 seconds after Remove. One clock drives both the line on screen and the sending; pointing at the bar stops that clock, so what the user sees is what happens. After it, Undo is not offered. Leaving the page inside the 8 seconds sends nothing.

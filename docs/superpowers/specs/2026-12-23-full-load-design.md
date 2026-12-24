@@ -27,7 +27,7 @@ Loading by itself on page open, and a setting for the pause.
 Rounds 16 to 22 moved "Load all" into a Tools menu in the bar, as "Analyze feed". The owner picked the menu (round 16 A, 17 A1), the feed map (round 20 B), and said to build it. Rules they gave: no layout shift that isn't explicit, the list reacts at once and only the preview animates, one-line titles whose point is highlighted, video names never cut, the bar and Tools share one height and shape, and never a false statement.
 
 - The map reads the cards on the page each time it opens. No new permission, no stored data.
-- "Pick these", which hands a group to Curate, comes with Curate (KIV-3).
+- "Pick these" on the map hands the lit group to Curate.
 
 ## Loading in the card (25 Dec 2026)
 Round 25 A replaced the round Stop button, its flight and the bottom pill. The owner: "the demo playing, and then the CTA for analyzing feed inside the card itself"; while loading, pointing at the card shows the button to stop.
@@ -36,5 +36,13 @@ Round 25 A replaced the round Stop button, its flight and the bottom pill. The o
 - The menu can be closed; loading goes on and the Tools tiles show it.
 - After a stop the button stays in sight, as Play.
 
-## Curate's Undo (KIV-3, not built)
-YouTube is told nothing for 8 seconds after Remove. One clock drives both the line on screen and the sending; pointing at the bar stops that clock, so what the user sees is what happens. After it, Undo is not offered. Leaving the page inside the 8 seconds sends nothing.
+## Curate (KIV-3, 25 Dec 2026)
+Built from round 22. The owner: "the Round 22 check screen is the one to build", and Curate is something to come back to again and again. Anything can be picked: a video, a channel (one-video channels too), a group.
+
+**Flow.** Tools → Curate → pick on the page → check (what goes, and what YouTube is asked, per channel) → Remove → 8 seconds to undo → YouTube is told → done.
+
+**Undo is real.** YouTube is told nothing for 8 seconds after Remove. One clock drives both the line on screen and the sending; pointing at the dock stops it, so what the user sees is what happens. After it, Undo is not offered. Leaving the page inside the 8 seconds sends nothing.
+
+**What YouTube is asked.** Home's card menu, signed in, has "Not interested" (See less, one press per video) and "Don't recommend channel" (Don't suggest, one press per channel). The words on screen say "asks", because YouTube decides. **No Unsubscribe**, which round 22 showed: the menu doesn't have it, and it would need a visit to each channel.
+
+**Checked live, 25 Dec 2026**, signed in, with the press itself disabled: picking, the dust, the held time (8.04 s), both entries found by name, the menu never visible. **Not checked:** what YouTube does with the card after a real press, and Firefox.

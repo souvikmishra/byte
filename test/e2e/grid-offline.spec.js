@@ -70,21 +70,38 @@ for (const [name, marks] of Object.entries(MARKS)) {
 
 for (const name of ['classes', 'attributes']) {
   test(`${name}: the loading skeletons line up with the videos`, async ({ page }) => {
-    await channel(page, MARKS[name], { byte_grid_columns: 5 }, 12);
+    const errors = await channel(page, MARKS[name], { byte_grid_columns: 5 }, 12);
     await expect.poll(async () => (await rowShapes(page, '.byte-ghost-card')).length).toBe(2);
     const [row] = await rowShapes(page);
     for (const ghosts of await rowShapes(page, '.byte-ghost-card')) {
       ghosts.forEach((x, i) => expect(Math.abs(x - row[i])).toBeLessThanOrEqual(1));
     }
+    expect(errors).toEqual([]);
   });
 }
+
+// YouTube's Home stylesheet has a heavier card rule; BYTE's must win even when
+// that rule comes later.
+test("BYTE's margins beat YouTube's page-level card rule", async ({ page }) => {
+  const errors = await channel(page, MARKS.attributes, { byte_grid_columns: 5 });
+  await expect(page.locator('#byte-grid-style')).toBeAttached();
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = 'ytd-browse[page-subtype] #contents > ytd-rich-item-renderer.ytd-rich-grid-renderer { margin-left: 8px; margin-right: 8px; }';
+    document.documentElement.append(style);
+  });
+  const margins = await page.locator('#contents > ytd-rich-item-renderer').nth(1).evaluate(el => [getComputedStyle(el).marginLeft, getComputedStyle(el).marginRight]);
+  expect(margins).toEqual(['0px', '16px']);
+  expect(errors).toEqual([]);
+});
 
 // Shorts and compact grids have margins of their own, which BYTE leaves alone.
 for (const [mark, margin] of [['ytdRichItemRendererIsShortsGrid', '2px'], ['ytdRichItemRendererIsCompactGrid', '6px']]) {
   test(`${mark} keeps YouTube's margins`, async ({ page }) => {
-    await channel(page, () => `class="ytdRichItemRendererHost ytdRichItemRendererNoGutterMargins ${mark}"`, { byte_grid_columns: 5 });
+    const errors = await channel(page, () => `class="ytdRichItemRendererHost ytdRichItemRendererNoGutterMargins ${mark}"`, { byte_grid_columns: 5 });
     await expect(page.locator('#byte-grid-style')).toBeAttached();
     const margins = await page.locator('#contents > ytd-rich-item-renderer').nth(3).evaluate(el => [getComputedStyle(el).marginLeft, getComputedStyle(el).marginRight]);
     expect(margins).toEqual([margin, margin]);
+    expect(errors).toEqual([]);
   });
 }

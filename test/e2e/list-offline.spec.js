@@ -11,11 +11,14 @@ const shown = (loc, attr) => loc.evaluate((el, a) => el.getAttribute(a) || el.te
 const title = (page, id) => shown(card(page, id).locator('h3 a'), 'data-byte-title');
 const length = (page, id) => shown(card(page, id).locator('.ytBadgeShapeText'), 'data-byte-left');
 const change = (page, next) => page.evaluate(n => window.__change(n), next);
+// The channel bar comes a moment after the rows and moves them down: measure after it.
+const settled = page => expect(page.locator('#byte-insight .byte-sort')).toBeVisible();
 const columns = async page => new Set((await cards(page)).map(c => c.x)).size;
 
 test('one row per video, 48px, long titles whole, as wide as the page', async ({ page }) => {
   const errors = await feed(page, LIST);
   await expect.poll(() => columns(page)).toBe(1);
+  await settled(page);
   const rows = await cards(page);
   expect(rows).toHaveLength(8);
   for (const r of rows.filter(x => x.id !== 'v5')) expect(r.h).toBe(48);
@@ -43,6 +46,7 @@ const edges = page => page.evaluate(() => {
 for (const width of [1500, 2400, 900, 760]) {
   test(`${width}px: the header names the columns, words start and numbers end under it`, async ({ page }) => {
     await feed(page, LIST, { width });
+    await settled(page);
     const names = page.locator('#byte-list-head > div > span');
     await expect(names).toHaveText(['Title', 'Channel', 'Length', 'Views', 'Age']);
     await expect.poll(() => card(page, 'v0').locator('[data-byte-cell]').count()).toBe(1);
@@ -76,6 +80,7 @@ test('views and age are short, and the header goes with the list', async ({ page
 
 test('a channel’s own page: no channel column', async ({ page }) => {
   await feed(page, LIST);
+  await settled(page);
   await expect(page.locator('#byte-list-head')).toBeVisible();
   await page.evaluate(() => document.querySelector('ytd-browse:has(ytd-rich-grid-renderer)').setAttribute('page-subtype', 'channels'));
   await expect(page.locator('#byte-list-head').getByText('Channel')).toBeHidden();
@@ -114,6 +119,7 @@ test('the length column says what is left; watched to the end says so', async ({
 test('the picture shows inside the row you point at or tab to, and nothing moves', async ({ page }) => {
   await feed(page, LIST);
   await expect.poll(() => columns(page)).toBe(1);
+  await settled(page);
   const pic = card(page, 'v2').locator('.ytThumbnailViewModelImage');
   await page.mouse.move(5, 900);
   await expect(pic).toBeHidden();
@@ -134,6 +140,7 @@ test('the picture shows inside the row you point at or tab to, and nothing moves
 test('a click anywhere on the row opens the video; the channel link still wins', async ({ page }) => {
   await feed(page, LIST);
   await expect.poll(() => columns(page)).toBe(1);
+  await settled(page);
   const at = await page.evaluate(() => {
     const c = document.querySelector('[data-id="v0"]'), b = c.getBoundingClientRect(), l = c.querySelector('.ytAttributedStringLink').getBoundingClientRect();
     const hit = (x, y) => document.elementFromPoint(x, y).closest('a')?.getAttribute('href');

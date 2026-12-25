@@ -74,11 +74,12 @@ Your feed turns into a loop: the same few channels, with Shorts in between. You 
 
 WHAT IT DOES
 • Hide Shorts: the Shorts shelf and the Shorts tab disappear. A real off-switch, not "show me less".
+• List view: your feed as a clean list, one video per row, without the pictures.
 • Videos per row: fit more videos on each row.
+• Calm titles: no more SHOUTING!!! in titles.
 • Hide promos: Memberships, Premium and music banners go away.
 • Keep playing: search or browse, and the video keeps going in the corner.
 • Channel bar: see which channels fill your feed, right on the page.
-• Hide thumbnails: just titles, if you'd rather not be pulled in by pictures.
 
 THE POPUP
 • See what your feed is made of: which channels take up your Home feed.

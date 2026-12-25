@@ -116,6 +116,7 @@ How it is surfaced:
   - Durations: hide 200ms, show 260ms, grid FLIP 300ms, channel bar unfold 280ms, fold 200ms, same easing curve as the popup.
   - Full-width rows (shelves, sections) fade with a 4px lift; cards fade and scale from .96.
   - The grid FLIPs with a uniform scale of up to 1.5x; a card that would scale more fades in instead.
+  - Sort glides: videos that leave fade where they were (110ms), those that stay move to their new places (380ms), new ones come in from the side they were on (28px, 300ms, each line a little later). Grid to list: the new layout is there at once and settles in from the top.
   - Web Animations only, never inline styles. A new change while one runs settles the first (commit, then cancel) and glides on.
 
 ## Principles
@@ -135,7 +136,7 @@ These are made with sample data (a stubbed Home feed), not a real account.
 |---|---|---|---|---|
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
-All 27 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+All 30 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
 
 ## Design reviews
 

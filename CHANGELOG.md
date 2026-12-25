@@ -2,6 +2,13 @@
 
 All notable changes to BYTE are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - Unreleased
+
+### Added
+- **List view:** Your feed as a clean list, one video per row: title, channel, length and age. Point at a row for its picture. Videos you started show how much is left. It takes the place of Hide thumbnails, and is on if you had that on. Videos per row waits while the list is on and keeps your number.
+- **Calm titles:** Turns "THIS CHANGED EVERYTHING!!! 😱" into "This Changed Everything!". Works in the grid and the list, for English titles, and leaves a title alone when it isn't sure. Point at a title for YouTube's own.
+- **Sort:** A menu in the channel bar puts the videos on the page in the order you want: newest, oldest, shortest, longest, most viewed, or by channel. A dot shows when it isn't YouTube's order. Videos that load later wait below until you sort them in.
+
 ## [1.0.2] - Unreleased
 
 ### Added

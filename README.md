@@ -17,11 +17,12 @@ Free, open source, and nothing you do leaves your browser.</p>
 ## What it does
 
 - **Hide Shorts**: the Shorts shelf and the Shorts tab disappear.
+- **List view**: your feed as a clean list, one video per row, without the pictures.
 - **Videos per row**: fit more videos on each row.
+- **Calm titles**: no more SHOUTING!!! in titles.
 - **Hide promos**: Memberships, Premium and music banners go away.
 - **Keep playing**: search or browse, and the video keeps going in the corner.
-- **Channel bar**: see which channels fill your feed, right on the page.
-- **Hide thumbnails**: just titles, so clickbait images don't pull you in.
+- **Channel bar**: see which channels fill your feed, right on the page, and sort it by newest, shortest or most viewed.
 
 Hold **Compare** in the popup to see YouTube without BYTE for a moment. **Pause** turns everything off at once.
 

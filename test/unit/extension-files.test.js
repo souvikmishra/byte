@@ -434,13 +434,12 @@ test('store builds contain no dev mode', t => {
   }
 });
 
-// The share page exists because WhatsApp only reads the first 300 KB of a page
-// and the Chrome Web Store puts its preview tags far past that.
-test('the share page has a full preview card and forwards to the store', () => {
+// BYTE's page is byte.avgweb.dev (the portfolio repo). The old share link keeps
+// its preview card for links already shared, and forwards people there.
+test('the old share link has a full preview card and forwards to the new page', () => {
   const html = read('site/index.html');
   const workflow = read('.github/workflows/pages.yml');
-  const page = 'https://souvikmishra.github.io/byte/';
-  const store = read('README.md').match(/https:\/\/chromewebstore\.google\.com\/detail\/[a-z]{32}/)[0];
+  const page = 'https://byte.avgweb.dev/';
   const meta = name => {
     const found = [...html.matchAll(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`, 'g'))];
     assert.equal(found.length, 1, `one ${name} tag`);
@@ -452,7 +451,7 @@ test('the share page has a full preview card and forwards to the store', () => {
   assert.equal(meta('og:title'), html.match(/<title>([^<]+)<\/title>/)[1]);
   assert.equal(meta('og:description'), meta('description'));
   assert.equal(meta('og:url'), page);
-  assert.equal(meta('og:image'), `${page}card.png`);
+  assert.equal(meta('og:image'), 'https://souvikmishra.github.io/byte/card.png');
   assert.equal(meta('twitter:card'), 'summary_large_image');
 
   // The deploy copies the card from the store images; its size must match the tags.
@@ -461,11 +460,9 @@ test('the share page has a full preview card and forwards to the store', () => {
   assert.equal(meta('og:image:width'), String(png.readUInt32BE(16)));
   assert.equal(meta('og:image:height'), String(png.readUInt32BE(20)));
 
-  // Script only: a preview bot could follow a meta refresh to the store page.
-  // Firefox goes to Firefox Add-ons (the README's link), every other browser to the Chrome Web Store.
-  const amo = read('README.md').match(/https:\/\/addons\.mozilla\.org\/firefox\/addon\/[a-z0-9-]+\//)[0];
-  assert.ok(html.includes(`location.replace(/Firefox\\//.test(navigator.userAgent) ? '${amo}' : '${store}')`), 'forwards to the right store');
-  assert.ok(html.includes(`<a href="${store}">`), 'has a Chrome link if the script does not run');
-  assert.ok(html.includes(`<a href="${amo}">`), 'has a Firefox link if the script does not run');
+  // Script only: a preview bot could follow a meta refresh and miss this card.
+  assert.ok(html.includes(`location.replace('${page}' + location.search + location.hash)`), 'forwards to the new page');
+  assert.ok(html.includes(`<link rel="canonical" href="${page}">`), 'names the new page as the real one');
+  assert.ok(html.includes(`<a href="${page}">`), 'has a link if the script does not run');
   assert.doesNotMatch(html, /http-equiv/i);
 });

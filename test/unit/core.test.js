@@ -237,6 +237,14 @@ test('buildGridCSS skeleton rule targets an incomplete last row', () => {
   assert.ok(css.includes(':nth-child(4n + 5):nth-last-child(-n + 3)'));
 });
 
+// KIV-81: YouTube renamed its card markers from attributes to classes.
+test('buildGridCSS evens the margins of cards marked by class or by attribute', () => {
+  const css = Core.buildGridCSS(5);
+  for (const mark of ['.ytdRichItemRendererNoGutterMargins', '[no-gutter-margins]', '.ytdRichItemRendererNoFirstColumnMargin', '[is-in-first-column]']) {
+    assert.ok(css.includes(mark), mark);
+  }
+});
+
 test('buildGridCSS has balanced braces', () => {
   const css = Core.buildGridCSS(5);
   assert.equal((css.match(/{/g) || []).length, (css.match(/}/g) || []).length);

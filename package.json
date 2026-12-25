@@ -13,6 +13,7 @@
     "store-assets": "node scripts/store-assets.js",
     "site-assets": "node scripts/site-assets.js",
     "playground": "node scripts/build-playground.js",
+    "site-hero": "node scripts/site-hero.js",
     "film": "npm --prefix video run render"
   },
   "devDependencies": {

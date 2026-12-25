@@ -17,9 +17,13 @@ const undo = page => dock(page).getByRole('button', { name: /^Undo/ });
 const hidden = page => page.locator('ytd-rich-item-renderer').evaluateAll(cs => cs.filter(c => getComputedStyle(c).display === 'none').map(c => Number(c.dataset.n)));
 const pressed = page => page.evaluate(() => window.__pressed);
 const away = page => page.mouse.move(3, 3);
+// Playwright scrolls the page when it retries on something that moves.
+const still = page => page.waitForFunction(() => !document.getAnimations().some(a => a.id === 'byte-motion' && a.playState === 'running'));
 async function pick(page, ...cards) {
   await tools(page).click();
   await tab(page).hover();
+  await expect(page.locator('.byte-cta')).toBeVisible();
+  await still(page);
   await page.locator('.byte-cta').click();
   await expect(face(page, 'pick')).toBeVisible();
   for (const n of cards) await card(page, n).click({ position: { x: 60, y: 60 } });

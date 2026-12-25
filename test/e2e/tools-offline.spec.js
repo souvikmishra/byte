@@ -97,7 +97,7 @@ test('before the feed is loaded it shows how Analyze works', async ({ page }) =>
   const errors = await home(page, { more: true });
   await button(page).click();
   await expect(page.locator('#byte-tool-analyze')).toContainText('Analyze feed');
-  await expect(page.locator('.byte-pre .byte-map-cells i')).toHaveCount(96);
+  await expect.poll(() => page.locator('.byte-pre canvas').evaluate(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(x => x > 0)), 'the picture is drawn').toBe(true);
   await expect(page.getByRole('button', { name: 'Analyze feed' })).toBeVisible();
   await expect(page.locator('.byte-map-ways')).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -56,6 +56,39 @@ test('groups are the map\u2019s, for what the cards say', () => {
   assert.deepEqual(Core.curateGroups(feed), [{ id: 'half', name: 'Half-watched', ids: [0] }, { id: 'oldest', name: 'Oldest', ids: [2] }, { id: 'short', name: 'Short ones', ids: [1] }, { id: 'hidden', name: 'Hidden', ids: [3] }]);
   assert.deepEqual(Core.curateGroups([]), []);
 });
+test('a click changes what was clicked and nothing else, however much groups share', () => {
+  // old: a b c; hidden: a b; half: b d; short: a b c d. Turning off half used to turn off all of them.
+  const feed = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, channel: id < 'c' ? '/@x' : '/@y' })), groups = { oldest: ['a', 'b', 'c'], hidden: ['a', 'b'], half: ['b', 'd'], short: ['a', 'b', 'c', 'd'] };
+  const p = Core.curatePicks(), on = () => feed.filter(v => Core.isPicked(p, v)).map(v => v.id).join(''), press = id => Core.pickGroup(p, id, groups[id]), pressed = () => [...p.groups.keys()].join(' ');
+  for (const id of Object.keys(groups)) press(id);
+  assert.equal(on(), 'abcd');
+  press('short');
+  assert.equal(pressed(), 'oldest hidden half');
+  assert.equal(on(), 'abcd', 'the others still hold them');
+  press('half');
+  assert.equal(on(), 'abc');
+  Core.pickVideo(p, feed[1], feed);
+  assert.equal(on(), 'ac');
+  assert.equal(pressed(), 'oldest hidden');
+  press('half');
+  assert.equal(on(), 'abcd', 'a group you click is all there');
+  press('half');
+  press('hidden');
+  press('oldest');
+  assert.equal(on(), '');
+  Core.pickVideo(p, feed[4], feed);
+  Core.pickChannel(p, '/@y', feed);
+  assert.equal(on(), 'cde');
+  Core.pickChannel(p, '/@y', feed);
+  assert.equal(on(), 'e', 'the video picked by hand stays');
+  Core.pickChannel(p, '/@y', feed);
+  Core.pickVideo(p, feed[2], feed);
+  assert.equal(on(), 'de', 'all of the channel but one');
+  assert.equal(p.channels.size, 0);
+  press('hidden');
+  Core.unpickVideos(p, feed.slice(0, 2), feed);
+  assert.equal(pressed(), '', 'a group with nothing left is off');
+});
 test('words', () => {
   const say = (stage, o) => Core.curateSay(stage, o).join('');
   assert.equal(say('pick'), 'Click a video, a channel or a group');

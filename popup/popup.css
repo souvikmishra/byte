@@ -386,7 +386,7 @@ body.paused #pause .icon-play { display: block; }
   outline-offset: 1px;
   transition: padding-top 400ms var(--ease), outline-color 200ms;
 }
-.wf-l1, .wf-l2 { height: 3px; border-radius: 2px; background: var(--b2); }
+.wf-l1, .wf-l2 { height: 3px; border-radius: 2px; background: var(--b2); outline: 1.5px dashed transparent; outline-offset: 1px; transition: width 400ms var(--ease), background-color 300ms, outline-color 200ms; }
 .wf-l2 { width: 60%; background: var(--b1); }
 .wf-shelf {
   display: flex;
@@ -440,7 +440,17 @@ body.paused #pause .icon-play { display: block; }
 .wf.mini .wf-mini { opacity: 1; transform: none; }
 .wf.no-shorts .wf-shelf { max-height: 0; padding: 0 3px; margin-top: -5px; opacity: 0; }
 .wf.no-shorts .wf-side .sh { max-height: 0; margin-top: -4px; opacity: 0; }
-.wf.no-thumbs .wf-thumb { padding-top: 0; }
+/* List view: each card is a line, its title on the left. */
+.wf.list .wf-grid { gap: 0; }
+.wf.list .wf-card { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; padding: 3px 0; border-bottom: 1px solid var(--b1); }
+.wf.list .wf-thumb { display: none; }
+.wf.list .wf-l1 { width: 52%; }
+.wf.list .wf-card:nth-child(3n) .wf-l1 { width: 38%; }
+.wf.list .wf-l2 { width: 20%; }
+.wf.list .wf-shelf { margin-top: 2px; }
+/* Calm titles: shorter and quieter. */
+.wf.calm .wf-l1 { width: 72%; background: var(--b1); }
+.wf.list.calm .wf-l1 { width: 40%; }
 .wf.no-promos .wf-promo { max-height: 0; margin-top: -5px; border-width: 0; opacity: 0; }
 .wf.plain .wf-chan { max-height: 0; margin-top: -5px; opacity: 0; }
 
@@ -448,7 +458,8 @@ body.paused #pause .icon-play { display: block; }
    player are additions: there is nothing to outline before they appear. */
 .wf.flag-shorts .wf-shelf,
 .wf.flag-shorts .wf-side .sh,
-.wf.flag-thumbs .wf-thumb,
+.wf.flag-titles .wf-l1,
+.wf.flag-list .wf-card,
 .wf.flag-promos .wf-promo,
 .wf.flag-grid .wf-card { outline-color: var(--hi); }
 
@@ -463,7 +474,7 @@ body.paused #rows { opacity: .4; }
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 33px; /* the whole popup must fit in 600px: Chrome scrolls it after that */
   padding: 0 16px;
   transition: background-color var(--snap);
 }
@@ -557,6 +568,7 @@ label.row { cursor: pointer; }
 }
 .stepper button:hover:not(:disabled) { background: var(--wash); }
 .stepper button:disabled { opacity: .35; cursor: default; }
+.row.off #grid-count { opacity: .4; }
 #grid-count {
   min-width: 16px;
   text-align: center;

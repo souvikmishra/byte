@@ -10,10 +10,10 @@ const Core = require('../../lib/core.js');
 const H = Core.HEALTH_CHECKS;
 const on = Core.effectiveState(Core.readSettings({}));
 
-test('four checks, each a plain description with a check id, page kinds and a fallback', () => {
-  assert.deepEqual(Object.keys(H), ['grid', 'shorts', 'promos', 'channelBar']);
+test('the checks, each a plain description with a check id, page kinds and a fallback', () => {
+  assert.deepEqual(Object.keys(H), ['grid', 'list', 'titles', 'shorts', 'promos', 'channelBar']);
   assert.deepEqual(Object.fromEntries(Object.entries(H).map(([f, c]) => [f, c.check])), {
-    grid: 'row-count', shorts: 'shorts-visible', promos: 'promo-visible', channelBar: 'grid-found',
+    grid: 'row-count', list: 'one-per-line', titles: 'titles-found', shorts: 'shorts-visible', promos: 'promo-visible', channelBar: 'grid-found',
   });
   assert.deepEqual([...H.grid.pages], ['home', 'subscriptions']);
   assert.deepEqual([...H.shorts.pages], ['home', 'subscriptions', 'search']);
@@ -23,8 +23,26 @@ test('four checks, each a plain description with a check id, page kinds and a fa
     assert.ok(Object.isFrozen(c), `${f} is frozen`);
     assert.ok(Core.FEATURES.some(x => x.id === f), `${f} is a popup feature`);
     assert.equal(typeof c.decide, 'function');
-    assert.equal(c.on(on), true, `${f} is on by default`);
+    assert.equal(c.on(on), !['list', 'titles'].includes(f), `${f}: its default`);
   }
+});
+
+test('list: one card to a line, each with its title and no taller than text needs', () => {
+  const d = rows => H.list.decide({ rows });
+  const row = (top, over = {}) => ({ top, height: 48, title: true, ...over });
+  assert.equal(d([row(0), row(48), row(96)]), 'pass');
+  assert.equal(d([row(96), row(0), row(48)]), 'pass'); // sorted: any order in the page
+  assert.equal(d([row(0), row(0), row(300)]), 'fail'); // still a grid
+  assert.equal(d([row(0), row(48, { title: false })]), 'fail');
+  assert.equal(d([row(0, { height: 420 }), row(420, { height: 420 })]), 'fail'); // one big card per line
+  assert.equal(d([row(0)]), 'skip');
+  assert.equal(d(undefined), 'skip');
+});
+
+test('list: a failure puts YouTube\u2019s layout back and keeps the pictures hidden', () => {
+  const s = Core.effectiveState(Core.readSettings({ byte_list_view: true }));
+  const after = Core.applyHealth(s, { failed: { list: 'one-per-line' } });
+  assert.deepEqual([after.listView, after.hideThumbs, after.gridColumns], [false, true, null]);
 });
 
 test('grid: the first row of the first run with n+1 laid-out cards must hold n', () => {

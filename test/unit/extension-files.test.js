@@ -51,6 +51,7 @@ test('every setting has an install default', () => {
   const defaults = installDefaults();
   for (const key of Object.values(Core.STORAGE)) {
     if (key === Core.STORAGE.FEED_MEMORY) continue; // not a setting: written by content.js
+    if (key === Core.STORAGE.HIDE_THUMBS) continue; // List view's old key: only read
     assert.ok(key in defaults, `no install default for ${key}`);
   }
 });
@@ -63,7 +64,7 @@ test('install defaults match what content.js assumes for missing keys', () => {
 
 test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before content.js, dev mode last', () => {
   const [cs] = manifest.content_scripts;
-  assert.deepEqual(cs.js, ['lib/core.js', 'lib/mark.js', 'content.js', 'dev/dev-core.js', 'dev/dev.js']);
+  assert.deepEqual(cs.js, ['lib/core.js', 'lib/titles.js', 'lib/mark.js', 'content.js', 'dev/dev-core.js', 'dev/dev.js']);
   assert.equal(cs.run_at, 'document_start');
 });
 
@@ -396,7 +397,7 @@ test('a page-load reset never lands after a failure the new page reported meanwh
 // (card images or ytInitialData), which may not have loaded yet.
 test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
   const shipped = [
-    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js',
+    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js', 'lib/titles.js',
     ...fs.readdirSync(path.join(ROOT, 'popup')).map(f => `popup/${f}`),
   ];
   const banned = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|\bWebSocket\b|\bEventSource\b|importScripts\s*\(\s*['"]https?:|<script[^>]+src=["']https?:|<link[^>]+href=["']https?:|@import\s+(url\()?["']?https?:/;
@@ -425,7 +426,7 @@ test('store builds contain no dev mode', t => {
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     stageTarget(target, dir);
     const staged = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-    assert.deepEqual(staged.content_scripts[0].js, ['lib/core.js', 'lib/mark.js', 'content.js']);
+    assert.deepEqual(staged.content_scripts[0].js, ['lib/core.js', 'lib/titles.js', 'lib/mark.js', 'content.js']);
     assert.equal(fs.existsSync(path.join(dir, 'dev')), false);
     for (const f of fs.readdirSync(dir, { recursive: true }).map(String)) {
       if (!/\.(js|json|html|css)$/.test(f)) continue;

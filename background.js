@@ -113,7 +113,8 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
     byte_theme: 'system',
     byte_count: 0,
     byte_grid_columns: 3,
-    byte_hide_thumbs: false,
+    byte_list_view: false,
+    byte_calm_titles: false,
     byte_hide_promos: true,
     byte_miniplayer: true,
   });

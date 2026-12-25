@@ -30,10 +30,10 @@ test('grid preview ends where the at-rest picture is', () => {
 
 test('switch previews go from off to on and keep everything else', () => {
   const state = stateWith({});
-  const [before, after] = Wireframe.previewViews('thumbs', state);
-  assert.equal(before.thumbs, false);
-  assert.equal(after.thumbs, true);
-  assert.deepEqual({ ...after, thumbs: false }, before);
+  const [before, after] = Wireframe.previewViews('list', state);
+  assert.equal(before.list, false);
+  assert.equal(after.list, true);
+  assert.deepEqual({ ...after, list: false }, before);
   assert.equal(before.cols, Wireframe.view(state).cols);
 });
 

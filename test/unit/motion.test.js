@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Core = require('../../lib/core.js');
 
-const base = { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: 3,
+const base = { hideShorts: false, hidePromos: false, listView: false, channelBar: false, gridColumns: 3,
   miniplayer: true };
 const withState = (o) => Object.assign({}, base, o);
 
@@ -38,7 +38,8 @@ test('diffState: each feature, with its direction', () => {
   const one = (o) => Core.diffState(base, withState(o));
   assert.deepEqual(one({ hideShorts: true }), [{ feature: 'shorts', dir: 'hide' }]);
   assert.deepEqual(one({ hidePromos: true }), [{ feature: 'promos', dir: 'hide' }]);
-  assert.deepEqual(one({ hideThumbs: true }), [{ feature: 'thumbs', dir: 'hide' }]);
+  // The columns go and come with the list: one change.
+  assert.deepEqual(one({ listView: true, gridColumns: null }), [{ feature: 'list', dir: 'move' }]);
   assert.deepEqual(one({ channelBar: true }), [{ feature: 'channelBar', dir: 'show' }]);
   const on = withState({ hideShorts: true, channelBar: true });
   assert.deepEqual(Core.diffState(on, base), [
@@ -56,16 +57,15 @@ test('diffState ignores miniplayer', () => {
 });
 
 test('diffState: pause reports every change, in fixed order', () => {
-  const on = withState({ hideShorts: true, hidePromos: true, hideThumbs: true, channelBar: true, gridColumns: 5 });
-  const off = withState({ hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null,
+  const on = withState({ hideShorts: true, hidePromos: true, channelBar: true, gridColumns: 5 });
+  const off = withState({ hideShorts: false, hidePromos: false, channelBar: false, gridColumns: null,
     miniplayer: false });
   assert.deepEqual(Core.diffState(on, off), [
     { feature: 'channelBar', dir: 'hide' },
     { feature: 'shorts', dir: 'show' },
     { feature: 'promos', dir: 'show' },
-    { feature: 'thumbs', dir: 'show' },
     { feature: 'grid', dir: 'move', from: 5, to: null }]);
-  assert.deepEqual(Core.diffState(off, on).map(c => c.feature), ['channelBar', 'shorts', 'promos', 'thumbs', 'grid']);
+  assert.deepEqual(Core.diffState(off, on).map(c => c.feature), ['channelBar', 'shorts', 'promos', 'grid']);
 });
 
 test('diffState: pausing the install defaults reports exactly what pause turns off', () => {

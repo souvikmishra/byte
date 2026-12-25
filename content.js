@@ -14,7 +14,9 @@
   const INSIGHT_CSS_ID  = 'byte-insight-css';
   const INSIGHT_BAR_ID  = 'byte-insight';
   const PROCESSED_ATTR  = 'data-byte-seen';
-  const DURATION_ATTR   = 'data-byte-dur';
+  const LIST_STYLE_ID   = 'byte-list-style';
+  const TITLES_STYLE_ID = 'byte-titles-style';
+  const SORT_STYLE_ID   = 'byte-sort-style';
   const GHOST_STYLE_ID  = 'byte-ghost-style';
   const STORAGE         = Core.STORAGE;
 
@@ -32,6 +34,18 @@
   let barBusy          = false; // the channel bar is animating: hold its re-renders
   let pageHealth       = Core.emptyHealth(); // this page visit's health checks; reset on navigation
   let shortsCssTicks   = 0;     // observer ticks since the Shorts CSS went in (the shorts check waits for one)
+
+  // One <style id="byte-…"> per visual feature; css null = off. No-op writes skipped.
+  function setStyle(id, css) {
+    let el = document.getElementById(id);
+    if (css === null) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('style');
+      el.id = id;
+      (document.head || document.documentElement).appendChild(el);
+    }
+    if (el.textContent !== css) el.textContent = css;
+  }
 
   // ── Shorts blocking ───────────────────────────────────
 
@@ -126,35 +140,36 @@
     let watch = null;
     for (const cont of document.querySelectorAll(Core.GHOST_SELECTORS.continuation)) {
       let plan = null;
-      try { plan = columns === null ? null : ghostLayout(cont, columns); } catch (_) { plan = null; }
+      try { plan = state.listView || columns !== null ? ghostLayout(cont, columns) : null; } catch (_) { plan = null; }
       if (!plan) { clearGhosts(cont); continue; }
       renderGhosts(cont, plan);
       if (plan.pull) { pulls.push(plan.pull); watch = watch || plan.lastCard; }
     }
-    applyGhostStyle(columns === null ? null : Core.buildGhostCSS(pulls));
+    setStyle(GHOST_STYLE_ID, state.listView || columns !== null ? Core.buildGhostCSS(pulls) : null);
     watchGhostRow(watch);
   }
 
   // What the skeletons need: the last row's card count and height, and
   // YouTube's own skeleton list to copy from. Layout boxes (offset*), so a
-  // running FLIP transform is not measured.
+  // running FLIP transform is not measured. In List view: a screen of rows.
   function ghostLayout(cont, columns) {
     const S = Core.GHOST_SELECTORS;
     if (!cont.offsetHeight) return null; // on a page that isn't showing
     const holder = cont.querySelector(`:scope > ${S.holder}`);
     const host = holder && !holder.hidden && holder.querySelector(`:scope > ${S.host}`);
     if (!host || host.matches(S.shortsHost)) return null;
+    if (state.listView) return { list: true, pull: 0, holder };
     const grid = host.firstElementChild;
     const template = grid && grid.firstElementChild;
     if (!template) return null;
 
-    let last = cont.previousElementSibling;
-    while (last && !last.offsetHeight) last = last.previousElementSibling;
+    // Sorted, the last one on the page is not the last in YouTube's order.
+    const items = seenOrder([...cont.parentElement.children].filter(el => el !== cont && el.offsetHeight)).reverse();
+    const last = items[0];
     let partial = 0, line = 0;
     if (last && last.matches(S.card)) {
       const top = last.offsetTop;
-      for (let el = last; el; el = el.previousElementSibling) {
-        if (!el.offsetHeight) continue;
+      for (const el of items) {
         if (!el.matches(S.card) || el.offsetTop !== top) break;
         const cs = getComputedStyle(el);
         line = Math.max(line, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom));
@@ -167,43 +182,42 @@
   }
 
   function renderGhosts(cont, plan) {
-    const key = `${plan.spacers}/${plan.ghosts}`;
+    const key = plan.list ? 'list' : `${plan.spacers}/${plan.ghosts}`;
     let block = plan.holder.querySelector(`:scope > .${Core.GHOST_BLOCK}`);
     if (!block || block.getAttribute('data-plan') !== key) {
       // YouTube's own classes on plain copies: the same look, theme and shimmer.
       const next = document.createElement('div');
-      next.className = `${plan.host.className} ${Core.GHOST_BLOCK}`;
+      next.className = plan.list ? `${Core.GHOST_BLOCK} ${Core.GHOST_LIST}` : `${plan.host.className} ${Core.GHOST_BLOCK}`;
       next.setAttribute('data-plan', key);
       next.setAttribute('aria-hidden', 'true');
-      const grid = plan.grid.cloneNode(false);
-      for (let i = 0; i < plan.spacers + plan.ghosts; i++) {
-        const card = plan.template.cloneNode(true);
-        card.classList.add(Core.GHOST_CARD);
-        if (i < plan.spacers) card.classList.add(Core.GHOST_SPACER);
-        grid.appendChild(card);
-      }
-      next.appendChild(grid);
+      if (plan.list) next.append(...Core.GHOST_ROWS.map(ghostRow)); else next.appendChild(ghostGrid(plan));
       if (block) block.replaceWith(next); else plan.holder.appendChild(next);
     }
     const pull = String(plan.pull);
     if (cont.getAttribute(Core.GHOST_ATTR) !== pull) cont.setAttribute(Core.GHOST_ATTR, pull);
   }
 
+  function ghostRow(width) {
+    const row = el('div', null, [el('i'), el('i'), el('i'), el('i')]);
+    row.firstChild.style.setProperty('width', `${width}%`);
+    return row;
+  }
+
+  function ghostGrid(plan) {
+    const grid = plan.grid.cloneNode(false);
+    for (let i = 0; i < plan.spacers + plan.ghosts; i++) {
+      const card = plan.template.cloneNode(true);
+      card.classList.add(Core.GHOST_CARD);
+      if (i < plan.spacers) card.classList.add(Core.GHOST_SPACER);
+      grid.appendChild(card);
+    }
+    return grid;
+  }
+
   function clearGhosts(cont) {
     const block = cont.querySelector(`.${Core.GHOST_BLOCK}`);
     if (block) block.remove();
     if (cont.hasAttribute(Core.GHOST_ATTR)) cont.removeAttribute(Core.GHOST_ATTR);
-  }
-
-  function applyGhostStyle(css) {
-    let el = document.getElementById(GHOST_STYLE_ID);
-    if (css === null) { if (el) el.remove(); return; }
-    if (!el) {
-      el = document.createElement('style');
-      el.id = GHOST_STYLE_ID;
-      (document.head || document.documentElement).appendChild(el);
-    }
-    if (el.textContent !== css) el.textContent = css;
   }
 
   // The last row's height changes without a DOM change: a resize, the
@@ -217,59 +231,80 @@
     ghostWatch.observe(el);
   }
 
-  // ── Thumbnail hide + duration injection ───────────────
+  // ── List view and calm titles ─────────────────────────
+  // List view is CSS (Core.buildListCSS); its rows only need how much of a
+  // video is left. Calm titles puts its words in an attribute that CSS shows
+  // (Core.buildTitlesCSS). YouTube reuses a card for another video when the
+  // topic changes, so both are worked out again before the next frame whenever
+  // the page changes: a card never shows another video's title or time.
 
-  function applyThumbStyle(enabled) {
-    let el = document.getElementById(THUMB_STYLE_ID);
-    if (enabled) {
-      if (!el) {
-        el = document.createElement('style');
-        el.id = THUMB_STYLE_ID;
-        (document.head || document.documentElement).appendChild(el);
+  const LIST = Core.LIST_SELECTORS;
+  const TITLES = Core.TITLE_LINKS.join(',');
+  const calmed = new WeakMap(); // title link -> [YouTube's text, ours or null]
+  let cardWatch = null;
+  let cardFrame = 0;
+
+  function applyListStyle(on) {
+    setStyle(LIST_STYLE_ID, on ? Core.buildListCSS() : null);
+    if (!on) document.querySelectorAll(`[${Core.LEFT_ATTR}], [${Core.DONE_ATTR}]`).forEach(el => { el.removeAttribute(Core.LEFT_ATTR); el.removeAttribute(Core.DONE_ATTR); });
+  }
+
+  function applyTitlesStyle(on) {
+    setStyle(TITLES_STYLE_ID, on ? Core.buildTitlesCSS() : null);
+    if (!on) document.querySelectorAll(`[${Core.TITLE_ATTR}]`).forEach(el => el.removeAttribute(Core.TITLE_ATTR));
+  }
+
+  function setAttr(el, name, value) {
+    if (value === null) { if (el.hasAttribute(name)) el.removeAttribute(name); }
+    else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+
+  function syncTitles() {
+    for (const link of activePage().querySelectorAll(TITLES)) {
+      const text = link.querySelector(':scope > span, :scope > yt-formatted-string')?.textContent || '';
+      let known = calmed.get(link);
+      if (!known || known[0] !== text) {
+        const ours = globalThis.ByteTitles.calm(text);
+        calmed.set(link, known = [text, ours && ours !== text.replace(/\s+/g, ' ').trim() ? ours : null]);
       }
-      const css = 'a.ytLockupViewModelContentImage { display: none !important; }';
-      if (el.textContent !== css) el.textContent = css;
-      injectDurations();
-    } else {
-      if (el) el.remove();
-      removeDurations();
+      setAttr(link, Core.TITLE_ATTR, known[1]);
     }
   }
 
-  function injectDurations() {
-    document.querySelectorAll(`ytd-rich-item-renderer:not([${DURATION_ATTR}])`).forEach(card => {
-      // Skip Shorts cards
-      if (card.querySelector('ytm-shorts-lockup-view-model')) return;
-
-      const durationEl = card.querySelector('.ytBadgeShapeText');
-      if (!durationEl) return;
-      const duration = durationEl.textContent.trim();
-      if (!duration) return;
-
-      // Last metadata row is always views • time ago
-      const rows = card.querySelectorAll('.ytContentMetadataViewModelMetadataRow');
-      if (!rows.length) return;
-      const viewsRow = rows[rows.length - 1];
-
-      const sep = document.createElement('span');
-      sep.setAttribute('aria-hidden', 'true');
-      sep.className = 'ytContentMetadataViewModelDelimiter byte-injected';
-      sep.textContent = ' • ';
-
-      const durSpan = document.createElement('span');
-      durSpan.className = 'ytContentMetadataViewModelMetadataText byte-injected';
-      durSpan.setAttribute('role', 'text');
-      durSpan.textContent = duration;
-
-      viewsRow.appendChild(sep);
-      viewsRow.appendChild(durSpan);
-      card.setAttribute(DURATION_ATTR, '1');
-    });
+  // Seconds, and how much of them was watched (percent, or 0).
+  function cardLength(card) {
+    return {
+      seconds: Core.parseLength(card.querySelector(LIST.length)?.textContent),
+      percent: parseFloat(card.querySelector(LIST.watched)?.style.width) || 0,
+    };
   }
 
-  function removeDurations() {
-    document.querySelectorAll('.byte-injected').forEach(el => el.remove());
-    document.querySelectorAll(`[${DURATION_ATTR}]`).forEach(el => el.removeAttribute(DURATION_ATTR));
+  function syncTimeLeft() {
+    for (const card of activePage().querySelectorAll(LIST.card)) {
+      const badge = card.querySelector(LIST.length);
+      if (!badge) continue;
+      const { seconds, percent } = cardLength(card);
+      const left = Core.timeLeft(seconds, percent);
+      setAttr(badge, Core.LEFT_ATTR, left);
+      setAttr(card, Core.DONE_ATTR, left === 'Watched' ? '' : null);
+    }
+  }
+
+  function syncCards() {
+    if (cardFrame) cancelAnimationFrame(cardFrame);
+    cardFrame = 0;
+    try {
+      if (state.calmTitles) syncTitles();
+      if (state.listView) syncTimeLeft();
+    } catch (_) { /* fail safe: YouTube's own titles and lengths */ }
+  }
+
+  function watchCards(on) {
+    if (on === !!cardWatch) return;
+    if (!on) { cardWatch.disconnect(); cardWatch = null; if (cardFrame) cancelAnimationFrame(cardFrame); cardFrame = 0; return; }
+    // At most once a frame, before it is painted. Attributes aren't watched, so our own writes don't count.
+    cardWatch = new MutationObserver(() => { if (!cardFrame) cardFrame = requestAnimationFrame(syncCards); });
+    cardWatch.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
   }
 
   // ── Channel insight bar ───────────────────────────────
@@ -308,6 +343,87 @@
       --byte-tint2: color-mix(in srgb, var(--byte-ink) 9%, transparent);
     }
     #byte-insight:empty { display: none; }
+    #byte-insight .byte-ib-row { position: relative; display: flex; align-items: center; gap: 4px; }
+    #byte-insight[data-sorting] { z-index: 3; }
+    #byte-insight .byte-ib-row .byte-ib-toggle { flex: 1 1 0; width: auto; min-width: 0; margin-right: 0; }
+    /* Sort: 28px tall in a 22px row, so the bar keeps its height. */
+    #byte-insight .byte-sort {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      margin: -3px -8px -3px 0;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--byte-ink);
+      font: inherit;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      outline: none;
+    }
+    #byte-insight .byte-sort[hidden] { display: none; }
+    #byte-insight .byte-sort:hover, #byte-insight .byte-sort[aria-expanded="true"] { background: var(--byte-tint); }
+    #byte-insight .byte-sort:active { background: var(--byte-tint2); }
+    #byte-insight .byte-sort:focus-visible { box-shadow: 0 0 0 2px var(--byte-ink); }
+    #byte-insight .byte-sort svg { display: block; width: 14px; height: 14px; fill: currentColor; }
+    /* The dot: another order than YouTube's. The button never changes size. */
+    #byte-insight .byte-sort-ic { position: relative; }
+    #byte-insight .byte-sort-ic::after {
+      content: "";
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--byte-ring);
+      box-shadow: 0 0 0 2px var(--byte-bg);
+      transform: scale(.4);
+      opacity: 0;
+      transition: transform 260ms cubic-bezier(.34, 1.4, .64, 1), opacity 120ms ease;
+    }
+    #byte-insight .byte-sort[data-sorted] .byte-sort-ic::after { transform: none; opacity: 1; }
+    #byte-insight .byte-sort-menu {
+      position: absolute;
+      z-index: 9;
+      top: calc(100% + 6px);
+      right: -8px;
+      box-sizing: border-box;
+      width: 216px;
+      padding: 6px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--byte-ink) 6%, var(--byte-bg));
+      box-shadow: 0 0 0 1px var(--byte-line), 0 18px 44px -14px rgba(0, 0, 0, .55);
+      transform-origin: calc(100% - 40px) 0;
+    }
+    html:not([dark]) #byte-insight .byte-sort-menu { background: var(--byte-bg); }
+    #byte-insight .byte-sort-menu button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--byte-ink);
+      font: inherit;
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+    }
+    #byte-insight .byte-sort-menu button:is(:hover, :focus-visible) { background: var(--byte-tint2); }
+    #byte-insight .byte-sort-menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--byte-ink); }
+    #byte-insight .byte-sort-menu button[aria-checked="true"] { font-weight: 500; }
+    #byte-insight .byte-sort-menu button[aria-checked="true"]::after { content: "✓" / ""; }
+    #byte-insight .byte-sort-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 820px) { #byte-insight .byte-sort-t { display: none; } }
 
     /* The row is the button: 22px tall, 8px of air either side; tints on hover. */
     #byte-insight .byte-ib-toggle {
@@ -589,18 +705,28 @@
     return false;
   }
 
+  function countsAsVideo(card) {
+    return !card.querySelector('ytm-shorts-lockup-view-model') && !(state.hidePromos && card.closest(PROMO_SELECTORS));
+  }
+
+  // { href, name } of the channel on a video's card, or null.
+  function cardChannel(card) {
+    if (!countsAsVideo(card)) return null;
+    const links = [...card.querySelectorAll('a[href^="/@"]')];
+    if (!links.length) return null;
+    // The first link may be the avatar, with no text: prefer one that has a
+    // name, and fall back to the handle only when none does.
+    const link = links.find(a => a.textContent.trim()) || links[0];
+    const href = link.getAttribute('href').split('?')[0];
+    return { href, name: link.textContent.trim() || channelHandle(href) };
+  }
+
   function collectChannelData() {
     const map = new Map();
     activePage().querySelectorAll('ytd-rich-item-renderer').forEach(card => {
-      if (card.querySelector('ytm-shorts-lockup-view-model')) return;
-      if (state.hidePromos && card.closest(PROMO_SELECTORS)) return;
-      const links = [...card.querySelectorAll('a[href^="/@"]')];
-      if (!links.length) return;
-      // The first link may be the avatar, with no text: prefer one that has a
-      // name, and fall back to the handle only when none does.
-      const channelLink = links.find(a => a.textContent.trim()) || links[0];
-      const href = channelLink.getAttribute('href').split('?')[0];
-      const name = channelLink.textContent.trim() || channelHandle(href);
+      const from = cardChannel(card);
+      if (!from) return;
+      const { href, name } = from;
       const avatarSrc = card.querySelector(AVATAR_IMG)?.src || '';
       let ch = map.get(href);
       if (!ch) map.set(href, ch = { name, href, avatarSrc: '', count: 0 });
@@ -861,7 +987,13 @@
         ]))),
       ]));
     }
-    bar.replaceChildren(toggle, rest);
+    // The row stays: Sort in it keeps its focus and its open menu.
+    const row = bar.querySelector(':scope > .byte-ib-row');
+    if (!row) { bar.replaceChildren(el('div', { class: 'byte-ib-row' }, [toggle]), rest); return; }
+    row.querySelector(':scope > .byte-ib-toggle').replaceWith(toggle);
+    bar.querySelector(':scope > .byte-ib-rest').replaceWith(rest);
+    const tip = bar.querySelector(':scope > .byte-tip');
+    if (tip) tip.remove();
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
@@ -908,6 +1040,194 @@
       if (refocus) refocusBar(bar, refocus);
     }
     syncExpanded(bar);
+    syncSortButton(bar);
+  }
+
+  // ── Sorting (KIV-80) ──────────────────────────────────
+  // The bar's Sort menu. Core.sortPlaces decides, Core.buildSortCSS shows; a
+  // card carries its place in a custom property, set once per sort. Nothing
+  // is moved or added in #contents. The order lasts while the feed does: per
+  // row, List view, Shorts and promos keep it; compare and pause only take the
+  // stylesheet out; another page, topic or no channel bar ends it.
+
+  let sortId = '';
+  let sortLate = 0;            // videos that came after the sort, waiting below it
+  const sorted = new Map();    // card -> { place, video }
+  const LATE_ID = 'byte-sort-late';
+
+  function feedCards() {
+    const contents = activePage().querySelector(LIST.contents);
+    return contents ? [...contents.children].filter(el => el.matches('ytd-rich-item-renderer')) : [];
+  }
+
+  function cardVideo(card) {
+    return /[?&]v=([\w-]+)/.exec(card.querySelector('a[href*="watch?v="]')?.getAttribute('href') || '')?.[1] || '';
+  }
+
+  // The grid's children the way they are seen.
+  function seenOrder(els) {
+    if (!sortId || !document.getElementById(SORT_STYLE_ID)) return els;
+    const at = el => (sorted.has(el) ? sorted.get(el).place : el.matches('ytd-rich-item-renderer') ? 9000 : 8998);
+    return els.map((el, i) => ({ el, i, at: at(el) })).sort((a, b) => a.at - b.at || a.i - b.i).map(x => x.el);
+  }
+
+  // What the card says. YouTube shortens on screen ("6.4M", "5h ago"); the
+  // whole words are in aria-label where there is one.
+  function cardFacts(card) {
+    const facts = { age: null, views: null, length: null, channel: cardChannel(card)?.name || null };
+    if (card.querySelector('.ytBadgeShapeThumbnailLive')) { facts.age = 0; return facts; }
+    for (const n of card.querySelectorAll('.ytContentMetadataViewModelMetadataText')) {
+      for (const text of [n.getAttribute('aria-label'), n.textContent]) {
+        if (!text) continue;
+        if (facts.age === null) facts.age = Core.ageMinutes(text);
+        if (facts.views === null) facts.views = Core.parseViews(text);
+      }
+      if (facts.views === null && n.previousElementSibling?.matches('.ytContentMetadataViewModelLeadingIcon')) {
+        facts.views = Core.parseViews(`${n.textContent} views`);
+      }
+    }
+    // The number you see: the whole length in the grid, what's left in the list.
+    const { seconds, percent } = cardLength(card);
+    const left = state.listView ? Core.timeLeft(seconds, percent) : null;
+    facts.length = left === 'Watched' ? null : left ? seconds * (1 - percent / 100) : seconds;
+    return facts;
+  }
+
+  function sortFeed(id) {
+    glide(() => {
+      clearSort();
+      const cards = feedCards();
+      sortId = Core.sortById(id).id;
+      if (sortId) {
+        const places = Core.sortPlaces(cards.map(cardFacts), sortId);
+        cards.forEach((card, i) => {
+          sorted.set(card, { place: places[i], video: cardVideo(card) });
+          card.style.setProperty(Core.ORDER_PROP, String(places[i]));
+        });
+      }
+      applySort();
+      syncGhostCards();
+    });
+    const bar = document.getElementById(INSIGHT_BAR_ID), say = bar && bar.querySelector('.byte-sort-say');
+    if (say) say.textContent = Core.sortById(sortId).label;
+  }
+
+  function clearSort() {
+    for (const card of sorted.keys()) card.style.removeProperty(Core.ORDER_PROP);
+    sorted.clear();
+    sortId = '';
+    sortLate = 0;
+  }
+
+  function resetSort() {
+    openSort(false);
+    if (!sortId) return;
+    clearSort();
+    applySort();
+  }
+
+  const lateText = n => `${n} new ${n === 1 ? 'video' : 'videos'}, in YouTube’s order`;
+
+  // The stylesheet, the line above late videos, and the button's dot.
+  function applySort() {
+    // Turned off for good, not held (compare) or paused: the order goes with it.
+    if (sortId && !settings.channelBar) clearSort();
+    const on = !!sortId && state.channelBar;
+    setStyle(SORT_STYLE_ID, on ? Core.buildSortCSS({ id: sortId, list: state.listView, late: sortLate ? lateText(sortLate) : '' }) : null);
+    renderLate(on ? sortLate : 0);
+    const bar = document.getElementById(INSIGHT_BAR_ID);
+    if (bar) syncSortButton(bar);
+  }
+
+  // Next to #contents, never in it: placed over the gap the stylesheet leaves.
+  function renderLate(n) {
+    let line = document.getElementById(LATE_ID);
+    const contents = n ? activePage().querySelector(LIST.contents) : null;
+    if (!contents) { if (line) line.remove(); return; }
+    if (!line) {
+      const button = el('button', { type: 'button' }, ['Sort them in']);
+      button.addEventListener('click', () => {
+        sortFeed(sortId); // takes this line away: the focus goes to Sort
+        document.querySelector(`#${INSIGHT_BAR_ID} .byte-sort`)?.focus({ preventScroll: true });
+      });
+      line = el('div', { id: LATE_ID }, [el('span', null, ['']), button]);
+    }
+    if (line.previousElementSibling !== contents) contents.after(line);
+    if (line.firstChild.textContent !== lateText(n)) line.firstChild.textContent = lateText(n);
+  }
+
+  // After the page changed: another feed ends the order, more videos wait.
+  function syncSort() {
+    if (!sortId || !state.channelBar) return;
+    let same = 0;
+    for (const [card, { video }] of sorted) if (card.isConnected && cardVideo(card) === video) same++;
+    if (same < sorted.size / 2) { resetSort(); return; }
+    const late = feedCards().filter(card => !sorted.has(card) && card.offsetHeight && countsAsVideo(card)).length;
+    if (late === sortLate) { renderLate(late); return; }
+    sortLate = late;
+    applySort();
+    syncGhostCards();
+  }
+
+  function syncSortButton(bar) {
+    const row = bar.querySelector(':scope > .byte-ib-row');
+    if (!row) return;
+    let b = row.querySelector('.byte-sort');
+    // A page of shelves only (e.g. Podcasts): nothing of the feed's own to sort.
+    const none = feedCards().length < 2;
+    if (b) b.hidden = none;
+    if (none && !b) return;
+    if (!b) {
+      const icon = svgEl('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+      icon.appendChild(svgEl('path', { d: 'M1 3h14v2H1zM1 7h9v2H1zM1 11h5v2H1z' }));
+      b = el('button', { type: 'button', class: 'byte-sort', 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+        [el('span', { class: 'byte-sort-ic' }, [icon]), el('span', { class: 'byte-sort-t' }, ['Sort'])]);
+      b.addEventListener('click', () => openSort(!sortMenu(), true));
+      b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !sortMenu()) { stopKey(e); openSort(true); } });
+      row.append(b, el('span', { class: 'byte-sort-say', role: 'status' }));
+    }
+    const { label } = Core.sortById(sortId);
+    setAttr(b, 'aria-label', `Sort: ${label}`);
+    setAttr(b, 'title', sortId ? label : null);
+    setAttr(b, 'data-sorted', sortId ? '' : null);
+  }
+
+  const sortMenu = () => document.querySelector(`#${INSIGHT_BAR_ID} .byte-sort-menu`);
+  function stopKey(e) { e.preventDefault(); e.stopPropagation(); } // or YouTube's shortcuts hear it
+
+  function openSort(open, refocus = false) {
+    const menu = sortMenu();
+    if (!open && !menu) return;
+    const bar = document.getElementById(INSIGHT_BAR_ID), b = bar.querySelector('.byte-sort');
+    if (menu) menu.remove();
+    b.setAttribute('aria-expanded', String(open));
+    bar.toggleAttribute('data-sorting', open);
+    if (!open) {
+      document.removeEventListener('pointerdown', onSortOutside, true);
+      if (refocus) b.focus({ preventScroll: true });
+      return;
+    }
+    const items = Core.SORTS.map(o => {
+      const item = el('button', { type: 'button', role: 'menuitemradio', tabindex: '-1', 'aria-checked': String(o.id === sortId) }, [o.label]);
+      item.addEventListener('click', () => { openSort(false, true); if (o.id || sortId) sortFeed(o.id); });
+      return item;
+    });
+    const next = el('div', { class: 'byte-sort-menu', role: 'menu', 'aria-label': 'Sort videos' }, items);
+    next.addEventListener('keydown', e => {
+      const at = items.indexOf(document.activeElement), n = items.length;
+      if (e.key === 'Tab') { openSort(false, true); return; } // Tab goes on from the button
+      if (e.key === 'Escape') { stopKey(e); openSort(false, true); return; }
+      const to = { ArrowDown: (at + 1) % n, ArrowUp: (at - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+      if (to !== undefined) { stopKey(e); items[to].focus({ preventScroll: true }); }
+    });
+    b.after(next);
+    if (canAnimate()) next.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { id: M.ANIM_ID, duration: 140, easing: M.EASE });
+    items.find(i => i.getAttribute('aria-checked') === 'true').focus({ preventScroll: true });
+    document.addEventListener('pointerdown', onSortOutside, true);
+  }
+
+  function onSortOutside(e) {
+    if (!(e.target instanceof Element) || !e.target.closest('.byte-sort-menu, .byte-sort')) openSort(false);
   }
 
   // ── Health checks ─────────────────────────────────────
@@ -935,7 +1255,7 @@
       if (contents) {
         let run = [];
         let read = 0;
-        for (const el of contents.children) {
+        for (const el of seenOrder([...contents.children])) {
           if (++read > Core.HEALTH.GRID_MAX_SCAN) break;
           if (!el.offsetWidth && !el.offsetHeight) continue; // hidden (by BYTE or YouTube): not in the layout
           if (el.matches(HEALTH_SEL.card)) { run.push(el.offsetTop); continue; }
@@ -944,6 +1264,21 @@
         if (run.length) runs.push(run);
       }
       return { columns: state.gridColumns, runs };
+    },
+    // The feed's own cards as laid out. A card YouTube draws some other way (no lockup) isn't a row.
+    list() {
+      const rows = [];
+      for (const card of feedCards()) {
+        if (rows.length >= Core.HEALTH.GRID_MAX_SCAN) break;
+        const lockup = card.offsetHeight && card.querySelector(LIST.lockup);
+        if (!lockup) continue;
+        rows.push({ top: card.offsetTop, height: card.offsetHeight, title: !!card.querySelector(LIST.title)?.offsetHeight });
+      }
+      return { rows };
+    },
+    titles() {
+      const cards = feedCards().filter(c => c.offsetHeight && c.querySelector(LIST.lockup));
+      return { cards: cards.length > 0, titles: cards.some(c => c.querySelector(TITLES)) };
     },
     // Shorts links shown on the page being viewed (never the guide or the
     // mini player). One is enough.
@@ -1452,7 +1787,7 @@
       const getChannels = () => walked || (walked = collectChannelData());
       if (state.channelBar && !barBusy) updateInsightBar(getChannels);
       syncGhostCards();
-      if (state.hideThumbs) injectDurations();
+      syncSort();
       rememberFeed(getChannels);
       scheduleHealth();
     }, 120);
@@ -1846,8 +2181,8 @@
     return true;
   }
 
-  function play(m, el, keyframes, duration, fill = 'none') {
-    m.anims.push(el.animate(keyframes, { id: M.ANIM_ID, duration, easing: M.EASE, fill }));
+  function play(m, el, keyframes, duration, fill = 'none', delay = 0) {
+    m.anims.push(el.animate(keyframes, { id: M.ANIM_ID, duration, delay, easing: M.EASE, fill }));
     if (el.id === INSIGHT_BAR_ID) m.bar = true;
   }
 
@@ -1885,7 +2220,7 @@
 
   // { el, box, row }: `row` = full width (a fade lifts instead of scaling);
   // `box` = collapse/expand it. A feature's rows collapse only outside the
-  // FLIPping grid, never for thumbnails, and only when all of them can (at
+  // FLIPping grid, and only when all of them can (at
   // most MAX_COLLAPSE); otherwise that feature's targets all fade.
   function planRows(targets, flip) {
     const plans = targets.map(({ el, r, feature }) => {
@@ -1893,7 +2228,7 @@
       while (p && !p.getBoundingClientRect().width) p = p.parentElement;
       const cs = getComputedStyle(el);
       const row = !!p && r.width >= M.ROW_RATIO * p.getBoundingClientRect().width && cs.display !== 'inline';
-      const collapsible = row && feature !== 'thumbs' && !(flip && el.closest('ytd-rich-grid-renderer'));
+      const collapsible = row && !(flip && el.closest('ytd-rich-grid-renderer'));
       return { el, feature, row, box: collapsible ? measureBox(el, cs) : null };
     });
     const count = {};
@@ -1903,7 +2238,7 @@
   }
 
   function gridCards() {
-    try { return activePage().querySelectorAll(Core.MOTION_SELECTORS.flip.join(',')); } catch (_) { return []; }
+    try { return seenOrder([...activePage().querySelectorAll(Core.MOTION_SELECTORS.flip.join(','))]); } catch (_) { return []; }
   }
 
   // Grid card rects in DOM order from the top of the band to 2 viewports down.
@@ -1924,6 +2259,7 @@
   function transition(target, changes, seen) {
     try {
       if (!canAnimate()) { commitState(target); return; }
+      if (changes.some(c => c.feature === 'list')) { settleIn(target); return; }
       // Every feature diffState reports can move the grid's cards.
       const inView = r => Core.inView(r, innerHeight, M.VIEW_MARGIN_PX);
       const flip = [...cardRects().values(), ...(seen ? seen.values() : [])].some(inView);
@@ -1948,7 +2284,7 @@
       if (state !== target) commitState(target);
 
       // Reads: new card rects, then the arrivals.
-      const scale = changes.some(c => c.feature === 'grid') && !changes.some(c => c.feature === 'thumbs');
+      const scale = changes.some(c => c.feature === 'grid');
       const flips = [], fadeIns = [], moved = new Set();
       if (flip) {
         for (const el of gridCards()) {
@@ -1983,6 +2319,81 @@
       endMotion(m, Math.max(flips.length ? M.FLIP_MS : 0, M.SHOW_MS) + 32);
     } catch (_) {
       fallback(target);
+    }
+  }
+
+  // Between grid and list: the new layout is there at once, and what's on
+  // screen settles into it, the top first.
+  function settleIn(target) {
+    commitState(target);
+    const m = startMotion(null);
+    endMotion(m, land(m, null, cardsSeen()) + 32);
+  }
+
+  const onScreen = r => !!r && r.width > 0 && r.bottom > M.TOP_PX && r.top < innerHeight + M.TOP_PX;
+
+  // Where the feed's cards and sections are seen, mid-move too. All of them:
+  // a sort can bring any card on screen.
+  function cardsSeen() {
+    return new Map(gridCards().map(el => [el, el.getBoundingClientRect()]));
+  }
+
+  // The second half of a move, from `before` (null = no way to tell: all of
+  // them settle in). Returns how long it takes.
+  function land(m, before, after) {
+    const here = [...after].filter(([, r]) => onScreen(r)).sort(([, a], [, b]) => a.top - b.top || a.left - b.left);
+    const lines = [...new Set(here.map(([, r]) => Math.round(r.top)))];
+    const step = state.listView ? M.STEP_LIST_MS : M.STEP_GRID_MS;
+    let total = 0;
+    const run = (el, frames, ms, delay = 0) => { play(m, el, frames, ms, 'backwards', delay); total = Math.max(total, ms + delay); };
+    for (const [el, a] of here) {
+      const b = before && before.get(el);
+      const wait = Math.min(lines.indexOf(Math.round(a.top)), M.MAX_STEPS) * step;
+      const near = b && b.width && b.top < a.top ? -M.NEAR_PX : M.NEAR_PX;
+      if (!before) { run(el, [{ transform: `translateY(${M.NEAR_PX}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], M.ARRIVE_MS, wait); continue; }
+      if (!onScreen(b)) { run(el, [{ transform: `translateY(${near}px) scale(.97)`, opacity: 0 }, { transform: 'none', opacity: 1 }], M.ARRIVE_MS, wait / 2); continue; }
+      const d = Core.flipDelta(b, a);
+      if (!d) continue;
+      run(el, [{ transform: `translate(${d.dx}px, ${d.dy}px)` }, { transform: 'none' }], M.GLIDE_MS);
+      // Rows pass over each other, not through each other.
+      if (state.listView) run(el, [{ backgroundColor: PAGE_COLOUR }, { backgroundColor: PAGE_COLOUR }], M.GLIDE_MS - 40);
+    }
+    return total;
+  }
+
+  const PAGE_COLOUR = 'var(--yt-sys-color-baseline--base-background, #0f0f0f)';
+
+  // Sorting (A. Glide, design/reviews round 27). `change` puts the videos in
+  // their new places. Those that leave the screen fade where they were while
+  // the others hold still; then those that stay glide to their new places and
+  // new ones come in from the side they were on.
+  function glide(change) {
+    let before = null;
+    try { if (canAnimate() && !document.hidden) before = cardsSeen(); } catch (_) { /* no motion */ }
+    settleMotion();
+    const y = scrollY;
+    change();
+    if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); // before measuring where things are
+    if (!before) return;
+    try {
+      const after = cardsSeen();
+      const leaving = new Set([...before].filter(([el, b]) => onScreen(b) && !onScreen(after.get(el))).map(([el]) => el));
+      const second = () => {
+        settleMotion();
+        try { const m = startMotion(null); endMotion(m, land(m, before, after) + 32); } catch (_) { settleMotion(); }
+      };
+      if (!leaving.size) { second(); return; }
+      const m = startMotion(null);
+      for (const [el, b] of before) {
+        const a = after.get(el), was = onScreen(b);
+        if (!a?.width || (!was && !onScreen(a))) continue;
+        const at = `translate(${b.left - a.left}px, ${b.top - a.top}px)`, out = leaving.has(el);
+        play(m, el, was ? [{ transform: at, opacity: 1 }, { transform: at + (out ? ' scale(.97)' : ''), opacity: out ? 0 : 1 }]
+          : [{ opacity: 0 }, { opacity: 0 }], M.LEAVE_MS, 'both');
+      }
+      endMotion(m, M.LEAVE_MS, second);
+    } catch (_) {
+      settleMotion();
     }
   }
 
@@ -2041,7 +2452,11 @@
     if (state.hideShorts) injectCSS(); else removeCSS();
     applyPromoStyle(state.hidePromos);
     if (state.gridColumns === null) removeGridStyle(); else applyGridStyle(state.gridColumns);
-    applyThumbStyle(state.hideThumbs);
+    setStyle(THUMB_STYLE_ID, state.hideThumbs ? 'a.ytLockupViewModelContentImage { display: none !important; }' : null);
+    applyListStyle(state.listView);
+    applyTitlesStyle(state.calmTitles);
+    watchCards(state.listView || state.calmTitles);
+    syncCards();
     applyHighlight();
 
     if (state.channelBar) {
@@ -2051,8 +2466,10 @@
       removeInsightBar();
     }
 
+    applySort();
+
     const visualOn = state.hideShorts || state.hidePromos || state.hideThumbs
-      || state.channelBar || state.gridColumns !== null;
+      || state.calmTitles || state.channelBar || state.gridColumns !== null;
     if (visualOn) {
       startObserver();
       countNewElements();
@@ -2066,7 +2483,7 @@
 
   function removeInsightBar() {
     const bar = document.getElementById(INSIGHT_BAR_ID);
-    if (bar) bar.remove();
+    if (bar) { openSort(false); bar.remove(); }
     insightKey = '';
     tipTarget = null;
   }
@@ -2102,6 +2519,7 @@
   document.addEventListener('yt-navigate-finish', () => {
     navigating = false;
     resetHealth(); // a new page visit: every feature is tried again
+    resetSort();
     onesExpanded = false;
     insightExpanded = false;
     applyAll('navigate');

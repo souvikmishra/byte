@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BYTE: Hide Shorts for YouTube",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Nothing you do leaves your browser.",
   "icons": {
     "16": "icons/icon16.png",
@@ -26,7 +26,7 @@
   "content_scripts": [
     {
       "matches": ["*://*.youtube.com/*"],
-      "js": ["lib/core.js", "lib/mark.js", "content.js", "dev/dev-core.js", "dev/dev.js"],
+      "js": ["lib/core.js", "lib/titles.js", "lib/mark.js", "content.js", "dev/dev-core.js", "dev/dev.js"],
       "run_at": "document_start",
       "all_frames": false
     }

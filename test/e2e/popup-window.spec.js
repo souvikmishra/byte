@@ -93,14 +93,14 @@ test.describe('Popup window', () => {
     expect(await maxVisibleShorts(page)).toBeGreaterThan(0);
   });
 
-  test('hovering Hide thumbnails outlines thumbnails on the page', async ({ page, extension }) => {
+  test('hovering Calm titles outlines the titles on the page', async ({ page, extension }) => {
     await yt.gotoYouTube(page, GRID_PAGE);
-    const thumb = page.locator(yt.SEL.lockupThumbnail).first();
-    await expect(thumb).toBeVisible();
-    const outline = () => thumb.evaluate(el => getComputedStyle(el).outlineStyle);
+    const title = page.locator(`${yt.SEL.gridItem} a.ytLockupMetadataViewModelTitle`).first();
+    await expect(title).toBeVisible();
+    const outline = () => title.evaluate(el => getComputedStyle(el).outlineStyle);
 
     const popup = await openConnected(extension, page);
-    await popup.locator('.row[data-feature=thumbs]').hover();
+    await popup.locator('.row[data-feature=titles]').hover();
     await expect.poll(outline).toBe('dashed');
 
     await popup.locator('#mark').hover();

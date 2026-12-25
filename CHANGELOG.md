@@ -8,6 +8,9 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 - **Hide promos:** Also hides YouTube's "2 months of ad-free holiday videos" banner on Home. Other banners stay, and so does this one if YouTube rewords its title. If a banner with that exact title still gets through, BYTE says so on the page.
 - **More colours:** Eight new ones (Sky, Mint, Forest, Sunflower, Bubblegum, Magenta, Lilac, Cocoa), making twelve. The popup's Colour row is now a list with every colour's name.
 
+### Fixed
+- **Videos per row:** On channel pages, some videos sat slightly out of line with the ones above and below at certain numbers per row. YouTube had renamed the markers BYTE uses to even them out.
+
 ## [1.0.1] - 2026-12-20
 
 A fix release.

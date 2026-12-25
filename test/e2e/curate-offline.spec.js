@@ -326,3 +326,18 @@ test('the dock is readable in every colour, light and dark', async ({ page }) =>
     }
   }
 });
+
+test('when YouTube reuses a card for another video, the pick does not stay on it', async ({ page }) => {
+  await home(page);
+  await pick(page, 0, 1);
+  await page.evaluate(() => { // a topic chip: the same card, another video
+    const c = document.querySelector('[data-n="0"]');
+    c.querySelector('h3').innerHTML = '<a href="/watch?v=another00001">Another video</a>';
+  });
+  await expect(card(page, 0)).not.toHaveAttribute('data-byte-pick');
+  await expect(dock(page)).toContainText('1 video');
+  await card(page, 0).click({ position: { x: 60, y: 60 } });
+  await remove(page);
+  await done(page);
+  expect((await pressed(page)).map(p => p[0])).toEqual(['another00001', id(1)]);
+});

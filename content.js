@@ -1939,7 +1939,12 @@
   // Shows what is picked, on the cards, in the bar and in the dock.
   function markPicks() {
     const cards = homeCards().length, all = !hasMore();
-    if (curate.cards !== cards) { curate.cards = cards; curate.feed = curateFeed(); } // more has loaded
+    // More has loaded, or YouTube put other videos in the same cards (a topic chip does).
+    if (curate.cards !== cards || curate.feed.some(v => cardId(v.card) !== v.id)) {
+      for (const v of curate.feed) v.card.removeAttribute(PICK);
+      curate.cards = cards;
+      curate.feed = curateFeed();
+    }
     if (curate.all !== all && curate.stage === 'pick') { curate.all = all; setStage('pick', true); } // the groups can be offered
     for (const v of curate.feed) if (v.card.hasAttribute(PICK) !== isPicked(v)) v.card.toggleAttribute(PICK, isPicked(v));
     const bar = loadBar();

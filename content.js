@@ -198,7 +198,7 @@
   }
 
   function ghostRow(width) {
-    const row = el('div', null, [el('i'), el('i'), el('i'), el('i')]);
+    const row = el('div', null, [el('i'), el('i'), el('i'), el('i'), el('i')]);
     row.firstChild.style.setProperty('width', `${width}%`);
     return row;
   }
@@ -246,7 +246,9 @@
 
   function applyListStyle(on) {
     setStyle(LIST_STYLE_ID, on ? Core.buildListCSS() : null);
-    if (!on) document.querySelectorAll(`[${Core.LEFT_ATTR}], [${Core.DONE_ATTR}]`).forEach(el => { el.removeAttribute(Core.LEFT_ATTR); el.removeAttribute(Core.DONE_ATTR); });
+    if (on) return;
+    document.getElementById(Core.LIST_HEAD_ID)?.remove();
+    for (const name of [Core.LEFT_ATTR, Core.DONE_ATTR, Core.CELL_ATTR]) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
   }
 
   function applyTitlesStyle(on) {
@@ -279,8 +281,23 @@
     };
   }
 
-  function syncTimeLeft() {
+  // The columns' names, beside #contents (never in it). Only over a feed of
+  // videos: a page of shelves (Podcasts) starts with a shelf's own heading.
+  function syncListHead() {
+    const contents = activePage().querySelector(LIST.contents);
+    const kids = contents ? [...contents.children] : [];
+    const show = feedCards().length > 0 || (kids.length > 0 && !kids.some(k => k.matches('ytd-rich-section-renderer')));
+    let head = document.getElementById(Core.LIST_HEAD_ID);
+    if (!show) { if (head) head.remove(); return; }
+    if (!head) head = el('div', { id: Core.LIST_HEAD_ID, 'aria-hidden': 'true' }, [el('div', null, Core.LIST_HEAD.map(name => el('span', null, [name])))]);
+    if (head.nextElementSibling !== contents) contents.before(head);
+  }
+
+  function syncListCells() {
     for (const card of activePage().querySelectorAll(LIST.card)) {
+      for (const text of card.querySelectorAll('.ytContentMetadataViewModelMetadataText')) {
+        setAttr(text, Core.CELL_ATTR, text.querySelector('a') ? null : Core.listCell(text.textContent));
+      }
       const badge = card.querySelector(LIST.length);
       if (!badge) continue;
       const { seconds, percent } = cardLength(card);
@@ -295,7 +312,7 @@
     cardFrame = 0;
     try {
       if (state.calmTitles) syncTitles();
-      if (state.listView) syncTimeLeft();
+      if (state.listView) { syncListHead(); syncListCells(); syncGhostCards(); }
     } catch (_) { /* fail safe: YouTube's own titles and lengths */ }
   }
 
@@ -1011,18 +1028,20 @@
       channels = Core.mergeAvatars(channels, avatarMemory);
     }
 
+    // List view's header stays between the bar and the rows.
+    const above = contentsEl.previousElementSibling, below = above?.id === Core.LIST_HEAD_ID ? above : contentsEl;
     let bar = document.getElementById(INSIGHT_BAR_ID);
     if (!bar) {
       bar = document.createElement('div');
       bar.id = INSIGHT_BAR_ID;
       bar.addEventListener('click', onInsightClick);
       listenForTips(bar);
-      contentsEl.parentNode.insertBefore(bar, contentsEl);
+      contentsEl.parentNode.insertBefore(bar, below);
       insightKey = '';
-    } else if (bar.parentNode !== contentsEl.parentNode || bar.nextElementSibling !== contentsEl) {
+    } else if (bar.parentNode !== contentsEl.parentNode || bar.nextElementSibling !== below) {
       // Each browse page is its own element and earlier ones stay, hidden:
       // follow the grid of the page being shown. Moved only when misplaced.
-      contentsEl.parentNode.insertBefore(bar, contentsEl);
+      contentsEl.parentNode.insertBefore(bar, below);
     }
 
     const stat = Core.loopStat(channels.map(ch => ch.count));
@@ -1133,7 +1152,7 @@
     // Turned off for good, not held (compare) or paused: the order goes with it.
     if (sortId && !settings.channelBar) clearSort();
     const on = !!sortId && state.channelBar;
-    setStyle(SORT_STYLE_ID, on ? Core.buildSortCSS({ id: sortId, list: state.listView, late: sortLate ? lateText(sortLate) : '' }) : null);
+    setStyle(SORT_STYLE_ID, on ? Core.buildSortCSS({ list: state.listView, late: sortLate ? lateText(sortLate) : '' }) : null);
     renderLate(on ? sortLate : 0);
     const bar = document.getElementById(INSIGHT_BAR_ID);
     if (bar) syncSortButton(bar);

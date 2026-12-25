@@ -2,6 +2,7 @@
 // YouTube's markup. Harness: ./offline.js, feed: ./feed.js.
 const { test, expect } = require('@playwright/test');
 const { feed, cards, lockup, MORE } = require('./feed');
+const Core = require('../../lib/core.js');
 
 const LIST = { byte_list_view: true };
 const card = (page, id) => page.locator(`[data-id="${id}"]`);
@@ -12,7 +13,7 @@ const length = (page, id) => shown(card(page, id).locator('.ytBadgeShapeText'), 
 const change = (page, next) => page.evaluate(n => window.__change(n), next);
 const columns = async page => new Set((await cards(page)).map(c => c.x)).size;
 
-test('one row per video: title, channel, length and age, 48px, long titles whole', async ({ page }) => {
+test('one row per video, 48px, long titles whole, as wide as the page', async ({ page }) => {
   const errors = await feed(page, LIST);
   await expect.poll(() => columns(page)).toBe(1);
   const rows = await cards(page);
@@ -21,13 +22,81 @@ test('one row per video: title, channel, length and age, 48px, long titles whole
   expect(rows.find(r => r.id === 'v5').h).toBeGreaterThan(48);
   const long = await card(page, 'v5').locator('h3 a').evaluate(a => a.scrollHeight <= a.clientHeight + 1);
   expect(long).toBe(true);
-  // Every row's columns start at the same place.
-  const lefts = await page.evaluate(() => ['h3 a', '.ytAttributedStringLink', '.ytBadgeShapeText'].map(s =>
-    new Set([...document.querySelectorAll(`ytd-rich-item-renderer ${s}`)].map(e => Math.round(e.getBoundingClientRect().left))).size));
-  expect(lefts).toEqual([1, 1, 1]);
-  await expect(card(page, 'v0').getByText('2d ago')).toBeVisible();
-  await expect(card(page, 'v0').getByText('4.1M', { exact: true })).toBeHidden();
+  // The same margin on both sides.
+  const grid = await page.locator('ytd-rich-grid-renderer').boundingBox();
+  expect(Math.round(grid.x + grid.width - (rows[0].x + rows[0].w))).toBe(Math.round(rows[0].x - grid.x));
   expect(errors).toEqual([]);
+});
+
+// Where each row's cells end (or start), as drawn: { title, channel, length, views, age }.
+const edges = page => page.evaluate(() => {
+  const words = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+  const box = el => el.getBoundingClientRect();
+  return [...document.querySelectorAll('ytd-rich-item-renderer')].map(c => {
+    const texts = [...c.querySelectorAll('.ytContentMetadataViewModelMetadataText')].filter(t => !t.querySelector('a'));
+    const live = !!c.querySelector('.ytBadgeShapeThumbnailLive');
+    return { title: box(c.querySelector('h3 a')).left, channel: words(c.querySelector('.ytAttributedStringLink')).left,
+      length: box(c.querySelector('.ytBadgeShapeText')).right, views: box(texts[0]).right, age: live ? null : box(texts[1]).right };
+  });
+});
+
+for (const width of [1500, 2400, 900, 760]) {
+  test(`${width}px: the header names the columns, words start and numbers end under it`, async ({ page }) => {
+    await feed(page, LIST, { width });
+    const names = page.locator('#byte-list-head > div > span');
+    await expect(names).toHaveText(['Title', 'Channel', 'Length', 'Views', 'Age']);
+    await expect.poll(() => card(page, 'v0').locator('[data-byte-cell]').count()).toBe(1);
+    const head = await names.evaluateAll(els => els.map(e => { const b = e.getBoundingClientRect(); return [b.left, b.right]; }));
+    for (const r of await edges(page)) {
+      expect(Math.abs(r.title - head[0][0])).toBeLessThan(1);
+      expect(Math.abs(r.channel - head[1][0])).toBeLessThan(1);
+      expect(Math.abs(r.length - head[2][1])).toBeLessThan(1);
+      expect(Math.abs(r.views - head[3][1])).toBeLessThan(1);
+      if (r.age !== null) expect(Math.abs(r.age - head[4][1])).toBeLessThan(1);
+    }
+    // The first row starts right under it, and the loading rows keep its columns.
+    const first = (await cards(page))[0], line = await page.locator('#byte-list-head').boundingBox();
+    expect(Math.abs(first.y - (line.y + line.height))).toBeLessThanOrEqual(1);
+    const ghost = await page.locator('.byte-ghosts-list > div').first().locator('i').evaluateAll(els => els.map(e => { const b = e.getBoundingClientRect(); return [b.left, b.right]; }));
+    expect(Math.abs(ghost[1][0] - head[1][0])).toBeLessThan(1);
+    for (const i of [2, 3, 4]) expect(Math.abs(ghost[i][1] - head[i][1])).toBeLessThan(1);
+  });
+}
+
+test('views and age are short, and the header goes with the list', async ({ page }) => {
+  await feed(page, LIST);
+  const cells = id => card(page, id).locator('.ytContentMetadataViewModelMetadataText:not(:has(a))').evaluateAll(els => els.map(e => e.getAttribute('data-byte-cell') || e.textContent));
+  await expect.poll(() => cells('v0')).toEqual(['4.1M', '2d']);
+  expect(await cells('v7')).toEqual(['640K', '4mo']);
+  expect(await cells('v4')).toEqual(['1.2K']);
+  await change(page, { byte_list_view: false });
+  await expect(page.locator('#byte-list-head, [data-byte-cell]')).toHaveCount(0);
+  await expect(card(page, 'v0').getByText('2d ago')).toBeVisible();
+});
+
+test('a channel’s own page: no channel column', async ({ page }) => {
+  await feed(page, LIST);
+  await expect(page.locator('#byte-list-head')).toBeVisible();
+  await page.evaluate(() => document.querySelector('ytd-browse:has(ytd-rich-grid-renderer)').setAttribute('page-subtype', 'channels'));
+  await expect(page.locator('#byte-list-head').getByText('Channel')).toBeHidden();
+  const head = await page.locator('#byte-list-head > div > span').evaluateAll(els => els.map(e => e.getBoundingClientRect().right));
+  for (const r of await edges(page)) { expect(Math.abs(r.length - head[2])).toBeLessThan(1); expect(Math.abs(r.views - head[3])).toBeLessThan(1); }
+});
+
+test('YouTube’s own loading page: full rows in the same columns, no picture cards', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  const one = '<div class="rich-grid-media-skeleton"><div class="video-details"><div class="rich-thumbnail skeleton-bg-color"></div><div class="details"><div class="channel-avatar skeleton-bg-color"></div><div class="details-text-shell text-shell"><div class="rich-video-title text-shell skeleton-bg-color"></div><div class="rich-video-meta text-shell skeleton-bg-color"></div></div></div></div></div>';
+  // YouTube's own rules for it, 25 Dec 2026.
+  await page.setContent(`<style>body{margin:0} #home-container-skeleton{container-type:inline-size} #home-container-media{margin:18px auto 0;padding:0 16px;display:grid;grid-template-columns:repeat(3,1fr)}
+    #home-page-skeleton .rich-grid-media-skeleton{margin:0 8px;max-width:700px} #home-page-skeleton .rich-thumbnail:before{display:block;content:"";padding-top:56.25%} #home-page-skeleton .channel-avatar{height:36px;width:36px;border-radius:50%}
+    #home-page-skeleton .rich-video-title{width:90%;height:20px;margin:10px 0}</style><div id="home-page-skeleton"><div id="home-container-skeleton"><div id="home-container-media">${one.repeat(6)}</div></div></div><style>${Core.buildListCSS()}</style>`);
+  const rows = await page.locator('.rich-grid-media-skeleton').evaluateAll(els => els.map(r => {
+    const b = r.getBoundingClientRect(), at = s => r.querySelector(s).getBoundingClientRect();
+    const cells = ['.rich-video-title', '.rich-video-meta', '.rich-thumbnail', '.channel-avatar'].map(at);
+    return { h: b.height, left: b.left, right: innerWidth - b.right, heights: cells.map(c => c.height), inside: cells.every(c => c.top >= b.top && c.bottom <= b.bottom), ordered: cells.every((c, i) => !i || c.left > cells[i - 1].right) };
+  }));
+  expect(rows).toHaveLength(6);
+  for (const r of rows) expect(r).toEqual({ h: 48, left: 12, right: 12, heights: [12, 12, 12, 12], inside: true, ordered: true });
 });
 
 test('the length column says what is left; watched to the end says so', async ({ page }) => {

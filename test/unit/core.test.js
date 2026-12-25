@@ -992,8 +992,13 @@ test('the list and sort styles: every list rule is !important, and a sort alone 
   for (const body of list.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\{([^{}]*)\}/g)) {
     for (const d of body[1].split(';').map(x => x.trim()).filter(Boolean)) assert.match(d, /!important$/, d);
   }
-  assert.doesNotMatch(Core.buildSortCSS({ id: 'newest' }), /display: none/);
-  assert.match(Core.buildSortCSS({ id: 'newest', late: '3 new videos' }), /order: 8999/);
-  assert.match(Core.buildSortCSS({ id: 'views', list: true }), /" views"/);
-  assert.doesNotMatch(Core.buildSortCSS({ id: 'views' }), /" views"/);
+  assert.doesNotMatch(Core.buildSortCSS({}), /display: none/);
+  assert.match(Core.buildSortCSS({ late: '3 new videos' }), /order: 8999/);
+});
+
+test('listCell: views and age as short as they go; anything else stays YouTube\u2019s', () => {
+  const rows = { '2d ago': '2d', '13 days ago': '13d', 'Streamed 3 weeks ago': '3w', '11 months ago': '11mo', '5 minutes ago': '5m',
+    'Updated today': 'Today', 'Updated yesterday': 'Yesterday', '1.2M views': '1.2M', '803 views': '803', '1 view': '1', '1.2K watching': '1.2K' };
+  for (const [from, to] of Object.entries(rows)) assert.equal(Core.listCell(from), to, from);
+  for (const t of ['4.1M', 'Premieres 27 Dec', 'hace 2 días', 'No views', '', null]) assert.equal(Core.listCell(t), null, String(t));
 });

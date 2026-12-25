@@ -11,6 +11,7 @@ const still = page => page.waitForFunction(() => !document.getAnimations().some(
 
 async function pick(page, name) {
   await sortButton(page).click();
+  await still(page); // Playwright scrolls the page when it retries on a moving element
   await page.getByRole('menuitemradio', { name }).click();
   await still(page);
 }
@@ -37,15 +38,6 @@ for (const list of [false, true]) {
     expect(errors).toEqual([]);
   });
 }
-
-test('Most viewed in the list shows views where the age was', async ({ page }) => {
-  await feed(page, { byte_list_view: true });
-  await pick(page, 'Most viewed first');
-  await expect(page.locator('[data-id="v2"]').getByText('8.8M')).toBeVisible();
-  await expect(page.locator('[data-id="v2"]').getByText('5h ago')).toBeHidden();
-  await pick(page, 'Newest first');
-  await expect(page.locator('[data-id="v2"]').getByText('5h ago')).toBeVisible();
-});
 
 test('the button: a dot when sorted, never another size', async ({ page }) => {
   await feed(page);

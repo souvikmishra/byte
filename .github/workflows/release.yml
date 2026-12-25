@@ -62,7 +62,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Offline Playwright specs
-        run: npx playwright test popup-mirror popup-storage-order content-offline health-offline skeletons-offline
+        run: npx playwright test popup-mirror popup-storage-order content-offline health-offline promos-offline skeletons-offline
 
       - name: Build Chrome & Firefox zips, verify allowlist & checksums
         run: |

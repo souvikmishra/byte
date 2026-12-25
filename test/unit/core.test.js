@@ -145,18 +145,27 @@ for (const [name, list] of [['SHORTS_SELECTORS', Core.SHORTS_SELECTORS], ['PROMO
   });
 }
 
-test('generic shelf containers are only hidden when they hold Shorts', () => {
+test('generic shelf containers are only hidden when they hold Shorts or promos', () => {
   // These tags also wrap regular videos; a bare entry would hide them too.
   const generic = ['grid-shelf-view-model', 'ytd-rich-shelf-renderer', 'ytd-rich-section-renderer'];
-  for (const sel of Core.SHORTS_SELECTORS) {
-    const tag = sel.match(/^[a-z-]+/)?.[0];
-    if (generic.includes(tag)) assert.match(sel, /^[a-z-]+:has\(/, sel);
+  for (const list of [Core.SHORTS_SELECTORS, Core.PROMO_SELECTORS]) {
+    for (const sel of list) {
+      const tag = sel.match(/^[a-z-]+/)?.[0];
+      if (generic.includes(tag)) assert.match(sel, /^[a-z-]+:has\(/, sel);
+    }
   }
   assert.ok(Core.SHORTS_SELECTORS.some(s => s.startsWith('grid-shelf-view-model:has(')));
 });
 
 test('promo selectors stay out of the Shorts list (they are not counted as blocked)', () => {
   for (const sel of Core.PROMO_SELECTORS) assert.ok(!Core.SHORTS_SELECTORS.includes(sel), sel);
+});
+
+test('promo selectors cover Playables shelves', () => {
+  for (const token of ['ytd-mini-game-card-view-model', 'mini-game-card-view-model', 'a[href^="/playables"]']) {
+    assert.ok(Core.PROMO_SELECTORS.some(s => s.includes(token)), `PROMO_SELECTORS missing ${token}`);
+    assert.ok(Core.HIGHLIGHT_SELECTORS.promos.some(s => s.includes(token)), `HIGHLIGHT_SELECTORS.promos missing ${token}`);
+  }
 });
 
 test('statement banners are only hidden by title, never all of them', () => {

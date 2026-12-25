@@ -1,0 +1,74 @@
+<!-- A Home page (signed in) with a YouTube Playables shelf (Hide promos hides
+     it) and a regular video shelf (must stay visible). Shelf nesting from the
+     owner's live Home page and Playables card markup from live youtube.com/playables
+     (25 Dec 2026). Used by test/e2e/promos-offline.spec.js. -->
+<ytd-browse page-subtype="home" role="main">
+  <ytd-rich-grid-renderer>
+    <div id="contents">
+      <ytd-rich-item-renderer><a href="/watch?v=v1">Video 1</a><a href="/@c1">c1</a></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer><a href="/watch?v=v2">Video 2</a><a href="/@c2">c2</a></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer><a href="/watch?v=v3">Video 3</a><a href="/@c3">c3</a></ytd-rich-item-renderer>
+
+      <ytd-rich-section-renderer enable-youtab-grid-web page-subtype="home" data-test="playables">
+        <div id="content">
+          <ytd-rich-shelf-renderer elements-per-row="5" enable-youtab-grid-web show-bottom-divider restrict-contents-overflow has-expansion-button>
+            <div id="dismissible">
+              <div id="rich-shelf-header-container">
+                <div id="rich-shelf-header">
+                  <h2><a href="/playables" title="YouTube Playables">YouTube Playables</a></h2>
+                  <div>Instant games, no downloads</div>
+                </div>
+                <div id="cta-bottom-button-container" hidden></div>
+              </div>
+              <div id="contents-container">
+                <div id="contents">
+                  <ytd-rich-item-renderer class="ytdRichItemRendererIsMiniGameCardShelf">
+                    <ytd-mini-game-card-view-model is-rich-grid="">
+                      <mini-game-card-view-model>
+                        <a href="/playables/UgkxGtAyFziqJqI0mMsgaMDKSyBSKhKDdqUL">Playable Game 1</a>
+                      </mini-game-card-view-model>
+                    </ytd-mini-game-card-view-model>
+                  </ytd-rich-item-renderer>
+                  <ytd-rich-item-renderer class="ytdRichItemRendererIsMiniGameCardShelf">
+                    <ytd-mini-game-card-view-model is-rich-grid="">
+                      <mini-game-card-view-model>
+                        <a href="/playables/UgkxfsErJ7vzThPu3Kewcjm5j6iJAB_ifvAz">Playable Game 2</a>
+                      </mini-game-card-view-model>
+                    </ytd-mini-game-card-view-model>
+                  </ytd-rich-item-renderer>
+                </div>
+              </div>
+              <div class="button-container">
+                <ytd-button-renderer class="expand-collapse-button" button-renderer button-next></ytd-button-renderer>
+              </div>
+            </div>
+            <div id="dismissed"></div>
+          </ytd-rich-shelf-renderer>
+        </div>
+      </ytd-rich-section-renderer>
+
+      <ytd-rich-item-renderer><a href="/watch?v=v4">Video 4</a><a href="/@c4">c4</a></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer><a href="/watch?v=v5">Video 5</a><a href="/@c5">c5</a></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer><a href="/watch?v=v6">Video 6</a><a href="/@c6">c6</a></ytd-rich-item-renderer>
+
+      <ytd-rich-section-renderer enable-youtab-grid-web page-subtype="home" data-test="regular-shelf">
+        <div id="content">
+          <ytd-rich-shelf-renderer elements-per-row="4" show-bottom-divider>
+            <div id="dismissible">
+              <div id="rich-shelf-header-container">
+                <div id="rich-shelf-header">
+                  <h2><span id="title">Breaking news</span></h2>
+                </div>
+              </div>
+              <div id="contents-container">
+                <div id="contents">
+                  <ytd-rich-item-renderer><a href="/watch?v=news1">News 1</a><a href="/@news">news</a></ytd-rich-item-renderer>
+                </div>
+              </div>
+            </div>
+          </ytd-rich-shelf-renderer>
+        </div>
+      </ytd-rich-section-renderer>
+    </div>
+  </ytd-rich-grid-renderer>
+</ytd-browse>

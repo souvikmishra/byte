@@ -956,12 +956,18 @@
       }
       return { cssTicks: shortsCssTicks, visible };
     },
-    // Banners shown that Core.PROMO_SELECTORS should have hidden: some element
-    // in them reads as a listed title (wherever YouTube puts it).
+    // Promos shown that Core.PROMO_SELECTORS should have hidden: a statement
+    // banner with a listed title, or a Playables game card on Home.
     promos() {
+      const root = activePage();
       let visible = 0;
-      for (const b of activePage().querySelectorAll(HEALTH_SEL.promoBanner)) {
+      for (const b of root.querySelectorAll(HEALTH_SEL.promoBanner)) {
         if (isShown(b) && [...b.querySelectorAll('*')].some(el => Core.isPromoBannerTitle(el.textContent))) { visible++; break; }
+      }
+      if (!visible) {
+        for (const p of root.querySelectorAll(HEALTH_SEL.promoPlayable)) {
+          if (isShown(p)) { visible++; break; }
+        }
       }
       return { visible };
     },

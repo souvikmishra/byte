@@ -21,6 +21,7 @@ const away = page => page.mouse.move(3, 3);
 const still = page => page.waitForFunction(() => !document.getAnimations().some(a => a.id === 'byte-motion' && a.playState === 'running'));
 async function pick(page, ...cards) {
   await tools(page).click();
+  await still(page); // a scroll here would stick the bar, and Curate then leaves the channel list closed
   await tab(page).hover();
   await expect(page.locator('.byte-cta')).toBeVisible();
   await still(page);

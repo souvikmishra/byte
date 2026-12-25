@@ -1771,15 +1771,17 @@ body{font:13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 // The playground's browser window. It holds two frames, a made-up YouTube page and BYTE's real
 // popup, and stands in for the parts of `chrome` they use, so BYTE's own code runs unchanged.
 // Nothing is stored: a reload starts over.
-// Address options: ?theme=light, ?popup=closed. The embedding page can post { byteTheme: 'light' };
-// it is sent { byteHeight } whenever the window's height changes.
+// Address options: ?theme=light, ?popup=closed, ?start=on (BYTE is on from the start). The embedding
+// page can post { byteTheme: 'light' }; it is sent { byteHeight } whenever the window's height
+// changes, and { byteReady } once everything in the window has been drawn.
 const S = ByteCore.STORAGE;
 const el = id => document.getElementById(id);
 const opts = new URLSearchParams(location.search);
 let theme = opts.get('theme') === 'light' ? 'light' : 'dark';
 
 // BYTE starts paused, and switches itself on once the window is on screen (at the end).
-const data = { [S.PAUSED]: true, [S.GRID]: innerWidth < 560 ? 3 : 4 };
+const startOn = opts.get('start') === 'on';
+const data = { [S.PAUSED]: !startOn, [S.GRID]: innerWidth < 560 ? 3 : 4 };
 const contexts = {}; // 'page' | 'popup' -> its listeners
 
 const event = () => {
@@ -1817,6 +1819,14 @@ function connect(info) {
   return a;
 }
 let popupPort = null;
+
+// Told once, when the popup has filled in its numbers, so the embedding page can fade the window in whole.
+let told = false;
+function ready() {
+  if (told) return;
+  told = true;
+  setTimeout(() => parent.postMessage({ byteReady: true }, '*'), 300);
+}
 
 window.bytePlayground = {
   chromeFor(name) {
@@ -1878,6 +1888,7 @@ function openPopup() {
       if (f !== el('pop').lastElementChild) return; // a newer one is loading
       f.className = '';
       while (f.previousSibling) f.previousSibling.remove();
+      ready();
     }, 60);
   };
   f.srcdoc = dress(FRAMES.popup);
@@ -1913,7 +1924,7 @@ function setTheme(t) {
 addEventListener('message', e => { if (e.source === parent && e.data && e.data.byteTheme) setTheme(e.data.byteTheme); });
 
 // Plain YouTube first, then BYTE comes on with its own animation.
-new IntersectionObserver((entries, io) => {
+if (!startOn) new IntersectionObserver((entries, io) => {
   if (!entries.some(e => e.isIntersecting)) return;
   io.disconnect();
   setTimeout(() => write({ [S.PAUSED]: false }), 1400);
@@ -1923,7 +1934,7 @@ setTheme(theme);
 drawIcon();
 label(false);
 // The popup connects to the page as it opens, so the page comes first.
-el('page').onload = () => { if (el('page').contentWindow.fakeLocation && opts.get('popup') !== 'closed') openPopup(); layout(); };
+el('page').onload = () => { if (el('page').contentWindow.fakeLocation && opts.get('popup') !== 'closed') openPopup(); else ready(); layout(); };
 el('page').srcdoc = dress(FRAMES.page);
 layout();
 </script>

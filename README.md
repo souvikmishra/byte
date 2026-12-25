@@ -22,7 +22,7 @@ Free, open source, and nothing you do leaves your browser.</p>
 - **Calm titles**: no more SHOUTING!!! in titles.
 - **Hide promos**: Memberships, Premium and music banners go away.
 - **Keep playing**: search or browse, and the video keeps going in the corner.
-- **Channel bar**: see which channels fill your feed, right on the page, and sort it by newest, shortest or most viewed.
+- **Channel bar**: see which channels fill your feed, right on the page, and sort it by newest, shortest or most viewed. **Tools → Analyze feed** loads the whole feed without scrolling and shows it as a map. **Tools → Curate** clears out videos and channels you don't want, and asks YouTube for fewer of them.
 
 Hold **Compare** in the popup to see YouTube without BYTE for a moment. **Pause** turns everything off at once.
 

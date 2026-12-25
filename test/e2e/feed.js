@@ -28,7 +28,10 @@ const CSS = `
   .ytThumbnailViewModelImage { top: 50%; transform: translateY(-50%); height: 100%; }
   .ytLockupMetadataViewModelMenuButton { position: relative; top: -6px; }`;
 
-const text = (s, last) => `<span class="ytAttributedStringHost ytContentMetadataViewModelMetadataText${last ? ' ytContentMetadataViewModelMetadataTextLastPart' : ''}" dir="auto">${s}</span>`;
+// On screen YouTube shortens; the whole words are in aria-label.
+const UNITS = { h: 'hour', d: 'day', w: 'week', mo: 'month', y: 'year' }, SIZES = { K: 'thousand', M: 'million' };
+const whole = s => String(s).replace(/^(\d+)(h|d|w|mo|y) ago$/, (_, n, u) => `${n} ${UNITS[u]}${n === '1' ? '' : 's'} ago`).replace(/^([\d.]+)([KM])$/, (_, n, u) => `${n} ${SIZES[u]} views`);
+const text = (s, last) => `<span${whole(s) === s ? '' : ` aria-label="${whole(s)}"`} class="ytAttributedStringHost ytContentMetadataViewModelMetadataText${last ? ' ytContentMetadataViewModelMetadataTextLastPart' : ''}" dir="auto">${s}</span>`;
 const DOT = '<span aria-hidden="true" class="ytContentMetadataViewModelDelimiter"> • </span>';
 
 // { id, title, channel, views, age, length, watched, live }

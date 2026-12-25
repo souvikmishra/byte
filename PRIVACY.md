@@ -1,14 +1,20 @@
 # BYTE privacy policy
 
-_Last updated: 8 December 2026_
+_Last updated: 25 December 2026_
 
-**Short version: BYTE collects nothing. Everything it does stays in your browser.**
+**Short version: BYTE collects nothing. What it learns stays in your browser. The one thing it tells YouTube is what you ask it to, with Curate.**
 
-BYTE has no servers, no accounts, no analytics and no ads. It never sends anything about you, your browsing or your YouTube activity anywhere.
+BYTE has no servers, no accounts, no analytics and no ads. It never sends anything about you, your browsing or your YouTube activity to us or anyone else. Curate, below, presses YouTube's own buttons for you.
 
 ## What BYTE reads
 
 BYTE runs only on youtube.com. To do its job it reads the YouTube page you have open: which items are Shorts or promos, how the video grid is laid out, and which channel each video on your Home or Subscriptions feed comes from (for the channel bar and the popup's feed summary). For the channel bar's pictures it reads the channel-photo addresses that are already in the YouTube page you're on (in the page's own feed data and its card images). If the bar shows a photo YouTube hasn't loaded yet (for a card further down the feed), your browser loads it from the address in YouTube's page (YouTube's own image servers), just as it would when you scroll to that card. BYTE sends nothing anywhere. It keeps those addresses only in the open YouTube page's memory (they stay while you move between YouTube pages in that tab) and never saves them: closing or reloading the tab clears them.
+
+When you open Tools in the channel bar, BYTE also reads what the cards on the page say: titles, lengths, views, ages and how far you've watched. That draws the feed's map and Curate's groups. It isn't saved.
+
+## What Curate tells YouTube
+
+When you remove videos with Curate, BYTE waits 8 seconds in case you undo. Then it presses "Not interested" or "Don't recommend channel" in YouTube's own menu on those cards, as you would by hand. YouTube gets that as your feedback, under your YouTube account and Google's privacy policy. BYTE does this only for what you chose to remove, and never on its own.
 
 ## What BYTE stores, and where
 

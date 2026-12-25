@@ -236,7 +236,7 @@ test('channel bar: one tooltip, inside the bar, only while hovering', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('channel bar: keyboard focus on the toggle survives a re-render; a mouse click does not pull focus back', async ({ page }) => {
+test('channel bar: keyboard focus on the toggle survives a re-render; so does a mouse click’s, without a focus ring', async ({ page }) => {
   const errors = await openBar(page, FEED);
   const toggle = page.locator('#byte-insight .byte-ib-toggle');
   const addCard = ch => page.evaluate(html => document.querySelector('#contents').insertAdjacentHTML('beforeend', html), card(ch));
@@ -252,7 +252,8 @@ test('channel bar: keyboard focus on the toggle survives a re-render; a mouse cl
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await addCard('kappa');
   await expect(page.locator('#byte-insight .byte-ib-summary')).toContainText('10 channels');
-  await expect(toggle).not.toBeFocused();
+  await expect(toggle).toBeFocused(); // the bar is patched in place: nothing moved it
+  expect(await toggle.evaluate(t => t.matches(':focus-visible'))).toBe(false);
   expect(errors).toEqual([]);
 });
 

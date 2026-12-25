@@ -8,6 +8,11 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 - **List view:** Your feed as a clean list, one video per row under a header: title, channel, length, views and age. Point at a row for its picture. Videos you started show how much is left. It takes the place of Hide thumbnails, and is on if you had that on. Videos per row waits while the list is on and keeps your number.
 - **Calm titles:** Turns "THIS CHANGED EVERYTHING!!! 😱" into "This Changed Everything!". Works in the grid and the list, for English titles, and leaves a title alone when it isn't sure. Point at a title for YouTube's own.
 - **Sort:** A menu in the channel bar puts the videos on the page in the order you want: newest, oldest, shortest, longest, most viewed, or by channel. A dot shows when it isn't YouTube's order. Videos that load later wait below until you sort them in.
+- **Tools, with Analyze feed:** A Tools button in the channel bar. Analyze feed loads your whole feed without scrolling, one block for each video as it arrives, with Stop right there. You can close the menu: it keeps going, and the Tools icon shows it. Then the blocks become a map of your feed, with up to eight ways to light it: what's out of sight, half-watched, short, hidden, huge or old videos, channels that show up once, and your top three. Point at a block to see the video, click to go there. What YouTube's cards don't say (or don't say in English) is left out.
+- **Curate:** The second tool, on Home. Pick videos, whole channels or a group (half-watched, oldest, short, hidden), check them, and remove them. They leave your feed at once, with 8 seconds to undo; the clock waits while you point at it. Then BYTE asks YouTube through the menu on each card: "Not interested" to see less, or "Don't recommend channel". You choose which, per channel. Stop brings back everything YouTube hasn't been told yet, and so does leaving the page. If YouTube doesn't take one, it comes back and BYTE says so.
+
+### Changed
+- **Channel bar:** The open list no longer numbers the channels. They're still in order, most videos first. The row and the buttons in it react to the pointer at once.
 
 ## [1.0.2] - Unreleased
 

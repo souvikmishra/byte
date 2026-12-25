@@ -22,7 +22,7 @@ Channels:
 
 Not checked: whether a non-member's cast shows in a channel's main feed. If the app asks you to join, or your cast doesn't appear in the channel, follow the channel and post again. If it still doesn't appear, post it on your own profile.
 
-## Cast 1 · /dev, with the film (304 bytes)
+## Cast 1 · /dev, with the film (292 bytes)
 
 Attach `design/store/film/byte-launch-v4-1080p60.mp4` as the video. The link in the text becomes the second embed.
 
@@ -31,7 +31,7 @@ Two small things bugged me on YouTube: searching from a video stops the video, a
 
 So I built BYTE, a free, open-source browser extension. Your video keeps playing in the corner while you search, and Shorts are gone.
 
-Chrome and Firefox: souvikmishra.github.io/byte
+Chrome and Firefox: byte.avgweb.dev
 ```
 
 ### Reply to your own cast (263 bytes)

@@ -29,7 +29,18 @@ function grid(subtype, feed, head) {
   const cards = FEEDS[feed].videos.map((v, i) => card(v, i, feed));
   return `<ytd-browse page-subtype="${subtype}" hidden><ytd-rich-grid-renderer><div id="contents">${head}${cards.slice(0, 3).join('')}${SHELF}${cards.slice(3).join('')}</div></ytd-rich-grid-renderer></ytd-browse>`;
 }
-pages.innerHTML = grid('home', 'loop', PROMO) + grid('subscriptions', 'varied', '') + '<ytd-watch-flexy hidden></ytd-watch-flexy>';
+pages.innerHTML = grid('home', 'loop', PROMO) + grid('subscriptions', 'varied', '') + '<ytd-watch-flexy hidden></ytd-watch-flexy>'
+  + '<ytd-browse page-subtype="channels" hidden><h1 class="ch"></h1><ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer></ytd-browse>';
+
+// A channel's page: its name and the videos it has in either feed, each once.
+const CHANNEL = 'ytd-browse[page-subtype=channels]';
+function channelCards(path) {
+  const seen = new Map();
+  for (const feed in FEEDS) FEEDS[feed].videos.forEach((v, i) => {
+    if (handle(v.ch.name) === path && !seen.has(v.title)) seen.set(v.title, { name: v.ch.name, html: card(v, i, feed) });
+  });
+  return [...seen.values()];
+}
 
 const TABS = [['Home', '/', '<path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>'],
   ['Shorts', '/shorts/', '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10 18h4"/>'],
@@ -47,7 +58,9 @@ function closeMini() {
 }
 // YouTube's order: navigate-start with the old page still up, then the new page, then finish.
 function go(url) {
-  const u = new URL(url, fakeLocation.origin), sel = PAGES[u.pathname];
+  const u = new URL(url, fakeLocation.origin);
+  const cards = u.pathname.startsWith('/@') ? channelCards(u.pathname) : [];
+  const sel = cards.length ? CHANNEL : PAGES[u.pathname];
   if (!sel || u.pathname + u.search === fakeLocation.pathname + fakeLocation.search) return;
   const v = u.pathname === '/watch' ? byId.get(u.searchParams.get('v')) : null;
   if (u.pathname === '/watch' && !v) return;
@@ -60,6 +73,12 @@ function go(url) {
     closeMini();
     watch.innerHTML = `${player(v)}<h1 id="watch-title">${esc(v.title)}</h1><div class="ytContentMetadataViewModelMetadataRow">${esc(v.ch.name)}</div><p class="hint">Now press Home on the left.</p>`;
   } else watch.replaceChildren(); // the video stops, unless it is in the mini player
+  if (cards.length) {
+    $(`${CHANNEL} .ch`).textContent = cards[0].name;
+    $(`${CHANNEL} #contents`).innerHTML = cards.map(c => c.html).join('');
+    // As on YouTube, the videos here don't repeat the channel, so BYTE shows no channel bar.
+    for (const n of document.querySelectorAll(`${CHANNEL} .av, ${CHANNEL} .ytContentMetadataViewModelMetadataRow:has(a)`)) n.remove();
+  }
   for (const p of pages.children) p.hidden = !p.matches(sel);
   for (const a of document.querySelectorAll('#guide a')) a.toggleAttribute('aria-current', a.getAttribute('href') === u.pathname);
   scrollTo(0, 0);

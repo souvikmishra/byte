@@ -1011,3 +1011,12 @@ test('listCell: views and age as short as they go; anything else stays YouTube\u
   for (const [from, to] of Object.entries(rows)) assert.equal(Core.listCell(from), to, from);
   for (const t of ['4.1M', 'Premieres 27 Dec', 'hace 2 días', 'No views', '', null]) assert.equal(Core.listCell(t), null, String(t));
 });
+
+test('the stuck row is on one sheet of glass: YouTube\'s own, or one of the same make', () => {
+  const theirs = Core.buildGlassCSS({ high: 164 }), ours = Core.buildGlassCSS({ high: 108, colour: 'rgba(15, 15, 15, 0.8)', blur: 'blur(48px)' });
+  assert.match(theirs, /#frosted-glass\.ytd-app\.with-chipbar \{ height: 164px !important; \}/);
+  assert.doesNotMatch(theirs, /backdrop-filter|visibility/);
+  assert.match(ours, /#background\.ytd-masthead \{ visibility: hidden !important; \}/);
+  assert.match(ours, /height: 108px; background: rgba\(15, 15, 15, 0\.8\);.* backdrop-filter: blur\(48px\)/);
+  for (const css of [theirs, ours]) assert.match(css, /> \.byte-ib-row::before, .*> \.byte-ib-rest \{ background: none; box-shadow: none; \}/);
+});

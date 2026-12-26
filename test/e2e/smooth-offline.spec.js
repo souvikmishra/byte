@@ -165,6 +165,98 @@ for (const [name, stored] of [['grid', {}], ['list', { byte_list_view: true }]])
   });
 }
 
+// YouTube's header as on the live page, 27 Dec 2026: its layers, its glass, its rules.
+// topics: Home's row of topics, where one sheet of glass is behind both.
+async function openGlass(page, { topics, dark }) {
+  const errors = await open(page);
+  await page.evaluate(([withTopics, night]) => {
+    const app = document.querySelector('ytd-app'), ground = night ? 'rgba(15, 15, 15, .8)' : 'rgba(255, 255, 255, .9)', mode = withTopics ? 'with-chipbar' : 'without-chipbar';
+    document.documentElement.toggleAttribute('dark', night);
+    document.getElementById('masthead-container').remove();
+    app.insertAdjacentHTML('afterbegin', `<style>
+      html, body { background: ${night ? '#0f0f0f' : '#fff'}; --yt-sys-color-baseline--base-background: ${night ? '#0f0f0f' : '#fff'}; }
+      #frosted-glass.ytd-app { position: fixed; top: 0; width: 100%; z-index: 2018; height: 56px; }
+      #frosted-glass.with-chipbar.ytd-app { background: ${ground}; backdrop-filter: blur(48px); height: 112px; }
+      #frosted-glass.without-chipbar.ytd-app { display: none; }
+      #masthead-container { position: fixed; z-index: 2020; top: 0; left: 0; right: 0; height: 56px; }
+      ytd-masthead { display: block; position: relative; height: 56px; z-index: 0; }
+      ytd-masthead #background { position: absolute; inset: 0; z-index: -1; }
+      ytd-masthead[frosted-glass-mode="without-chipbar"] #background { background: ${ground}; backdrop-filter: blur(48px); }
+      #chips-wrapper { position: fixed; z-index: 2019; top: 56px; left: 0; right: 0; height: 56px; }
+      .ytThumbnailViewModelImage { background: none !important; }
+      ytd-rich-item-renderer:nth-child(3n) .ytThumbnailViewModelHost { background: #f33; } ytd-rich-item-renderer:nth-child(3n + 1) .ytThumbnailViewModelHost { background: #3c3; } ytd-rich-item-renderer:nth-child(3n + 2) .ytThumbnailViewModelHost { background: #36f; }
+    </style>
+    <div id="frosted-glass" class="${mode} style-scope ytd-app"></div>
+    <div id="masthead-container"><ytd-masthead frosted-glass-mode="${mode}"><div id="background" class="style-scope ytd-masthead"></div></ytd-masthead></div>`);
+    if (withTopics) document.querySelector('ytd-rich-grid-renderer').insertAdjacentHTML('beforebegin', '<ytd-feed-filter-chip-bar-renderer><div id="chips-wrapper"></div></ytd-feed-filter-chip-bar-renderer>');
+    document.querySelector('ytd-page-manager').style.paddingTop = withTopics ? '112px' : '56px';
+    document.querySelector('ytd-rich-item-renderer:last-child').remove(); // BYTE looks at the page again
+  }, [topics, dark]);
+  return errors;
+}
+
+// How much the picture changes from one line of pixels to the next around `y`: the
+// biggest step, from the left edge to `wide` (the bar's words start at 24).
+async function seam(page, y, wide = 1500) {
+  const png = (await page.screenshot({ clip: { x: 0, y: y - 6, width: wide, height: 12 } })).toString('base64');
+  return page.evaluate(async src => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${src}`;
+    await img.decode();
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = img.width; c.height = img.height;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let most = 0;
+    for (let row = 1; row < c.height; row++) for (let x = 0; x < c.width; x += 5) for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs(d[(row * c.width + x) * 4 + k] - d[((row - 1) * c.width + x) * 4 + k]));
+    return most;
+  }, png);
+}
+
+for (const [name, topics, dark] of [['topics, dark', true, true], ['topics, light', true, false], ['no topics, dark', false, true], ['no topics, light', false, false]]) {
+  test(`${name}: the stuck row and YouTube's header are one sheet of glass`, async ({ page }) => {
+    const errors = await openGlass(page, { topics, dark }), head = topics ? 112 : 56, bar = page.locator('#byte-insight'), glass = page.locator('#byte-glass-style');
+    await expect(glass).toHaveCount(0);
+    await scroll(page, 460);
+    await expect(bar).toHaveAttribute('data-stuck', '');
+    await expect(glass).toHaveCount(1);
+    await expect.poll(() => top(row(page))).toBe(head + 12);
+    await expect.poll(() => running(page)).toBe(0);
+    expect(await seam(page, head), 'no edge where the header ends').toBeLessThanOrEqual(4);
+    const colours = await page.evaluate(y => ['chips-wrapper', 'masthead-container'].map(id => document.getElementById(id)).filter(Boolean).every(n => { const r = n.getBoundingClientRect(); return n.contains(document.elementFromPoint(700, r.top + 20)); }) && !!document.elementFromPoint(1440, y + 24).closest('#byte-insight'), head);
+    expect(colours, 'the header stays on top, the row is in reach under it').toBe(true);
+
+    // The channel list hangs on the same sheet.
+    await page.locator('.byte-ib-toggle').click();
+    const list = page.locator('#byte-insight-rest');
+    await expect(list).toBeVisible();
+    await expect.poll(() => running(page)).toBe(0);
+    const [end, sheet] = await page.evaluate(() => {
+      const own = getComputedStyle(document.querySelector('#byte-insight'), '::before'), theirs = document.querySelector('#frosted-glass').offsetHeight;
+      return [document.querySelector('#byte-insight-rest').getBoundingClientRect().bottom, theirs || parseFloat(own.height)];
+    });
+    expect(Math.abs(end - sheet)).toBeLessThanOrEqual(1);
+    expect(await seam(page, head + 46, 20), 'nor where the list begins').toBeLessThanOrEqual(4);
+    await page.keyboard.press('Escape');
+
+    await scroll(page, 0);
+    await expect(bar).not.toHaveAttribute('data-stuck', '');
+    await expect(glass).toHaveCount(0);
+    if (topics) expect(await page.locator('#frosted-glass').evaluate(n => n.offsetHeight)).toBe(112);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('an open channel list, scrolled half away, stays under the header', async ({ page }) => {
+  await openGlass(page, { topics: true, dark: true });
+  await page.locator('.byte-ib-toggle').click();
+  await expect.poll(() => running(page)).toBe(0);
+  const list = page.locator('#byte-insight-rest'), box = await list.boundingBox();
+  await scroll(page, Math.round(box.y + box.height / 2 - 60));
+  await expect(page.locator('#byte-insight')).toHaveAttribute('data-stuck', '');
+  expect(await page.evaluate(() => { const n = document.elementFromPoint(300, 80); return !!n.closest('#byte-insight-rest'); })).toBe(false);
+});
+
 test('one-video channels: the mark is left of the name, and no name moves', async ({ page }) => {
   await open(page);
   await page.locator('.byte-ib-toggle').click();
@@ -182,6 +274,6 @@ test('no pick mark shows through the Tools menu', async ({ page }) => {
   await open(page);
   await curate(page);
   await page.locator('.byte-ib-load').click();
-  const [menu, mark] = await page.evaluate(() => [getComputedStyle(document.querySelector('#byte-insight')).zIndex, getComputedStyle(document.querySelector('ytd-rich-item-renderer'), '::before').zIndex].map(Number));
+  const [menu, mark] = await page.evaluate(() => [getComputedStyle(document.querySelector(document.querySelector('#byte-insight[data-stuck]') ? '#byte-insight > .byte-ib-row' : '#byte-insight')).zIndex, getComputedStyle(document.querySelector('ytd-rich-item-renderer'), '::before').zIndex].map(Number));
   expect(menu).toBeGreaterThan(mark);
 });

@@ -12,7 +12,7 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 - **Curate:** The second tool, on Home. Pick videos, whole channels or a group (half-watched, oldest, short, hidden), check them, and remove them. They leave your feed at once, with 8 seconds to undo; the clock waits while you point at it. Then BYTE asks YouTube through the menu on each card: "Not interested" to see less, or "Don't recommend channel". You choose which, per channel. Stop brings back everything YouTube hasn't been told yet, and so does leaving the page. If YouTube doesn't take one, it comes back and BYTE says so.
 
 ### Changed
-- **Channel bar:** Stays under YouTube's header while you scroll, so Sort, Tools and your channels are always in reach.
+- **Channel bar:** Stays under YouTube's header while you scroll, so Sort, Tools and your channels are always in reach. It sits on the header's own glass, as one piece.
 - **Channel bar:** The open list no longer numbers the channels. They're still in order, most videos first. The row and the buttons in it react to the pointer at once.
 
 ## [1.0.2] - Unreleased

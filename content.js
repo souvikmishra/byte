@@ -18,6 +18,7 @@
   const LIST_STYLE_ID   = 'byte-list-style';
   const TITLES_STYLE_ID = 'byte-titles-style';
   const SORT_STYLE_ID   = 'byte-sort-style';
+  const GLASS_STYLE_ID  = 'byte-glass-style';
   const GHOST_STYLE_ID  = 'byte-ghost-style';
   const GONE            = 'data-byte-gone'; // a card removed with Curate; its value is the video's id
   const STORAGE         = Core.STORAGE;
@@ -470,10 +471,15 @@
     /* Scrolled past: the row stays under YouTube's header, where it can be reached.
        The bar keeps its place and its height, so nothing in the feed moves. */
     #byte-insight .byte-ib-edge { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
-    #byte-insight[data-stuck][data-stuck] { z-index: 2016; padding-top: calc(12px + var(--byte-row)); } /* over the cards, under the header (2018) */
-    #byte-insight[data-stuck] > .byte-ib-row { position: fixed; z-index: 2; top: calc(var(--byte-top) + 12px); left: calc(var(--byte-left) + var(--byte-gut)); width: calc(var(--byte-wide) - 2 * var(--byte-gut)); }
+    /* Layers: YouTube's glass is 2018, its topics 2019, its header 2020. The row goes
+       between; the bar itself has no layer then, so its open list, scrolled half
+       away, stays under the glass. The solid ground is for when there is no glass
+       (Core.buildGlassCSS takes it away). */
+    #byte-insight[data-stuck][data-stuck] { z-index: auto; padding-top: calc(12px + var(--byte-row)); }
+    #byte-insight[data-stuck] > .byte-tip { z-index: 2019; }
+    #byte-insight[data-stuck] > .byte-ib-row { position: fixed; z-index: 2019; top: calc(var(--byte-top) + 12px); left: calc(var(--byte-left) + var(--byte-gut)); width: calc(var(--byte-wide) - 2 * var(--byte-gut)); }
     #byte-insight[data-stuck] > .byte-ib-row::before { content: ''; position: absolute; z-index: -1; inset: -12px calc(-1 * var(--byte-gut)); background: var(--byte-bg); box-shadow: 0 1px var(--byte-line); }
-    #byte-insight[data-stuck][data-peek] > .byte-ib-rest { display: block; position: fixed; z-index: 1; top: calc(var(--byte-top) + var(--byte-row) + 24px); left: var(--byte-left); box-sizing: border-box; width: var(--byte-wide); max-height: min(60vh, calc(100vh - var(--byte-top) - 160px)); margin: 0; padding: 14px var(--byte-gut) 16px; overflow-y: auto; overscroll-behavior: contain; background: var(--byte-bg); box-shadow: 0 1px var(--byte-line), 0 24px 32px -20px rgba(0, 0, 0, .5); }
+    #byte-insight[data-stuck][data-peek] > .byte-ib-rest { display: block; position: fixed; z-index: 2018; top: calc(var(--byte-top) + var(--byte-row) + 24px); left: var(--byte-left); box-sizing: border-box; width: var(--byte-wide); max-height: min(60vh, calc(100vh - var(--byte-top) - 160px)); margin: 0; padding: 14px var(--byte-gut) 16px; overflow-y: auto; overscroll-behavior: contain; background: var(--byte-bg); box-shadow: 0 1px var(--byte-line), 0 24px 32px -20px rgba(0, 0, 0, .5); }
     #byte-insight .byte-ib-row .byte-ib-toggle { flex: 1 1 0; width: auto; min-width: 0; margin-right: 0; }
     #byte-insight .byte-ib-row .byte-ib-toggle:last-of-type { margin-right: -8px; }
     #byte-insight .byte-ib-load {
@@ -875,18 +881,40 @@
 
   function dropStick() {
     if (!stick) return;
-    for (const o of [stick.watch, stick.seen, stick.size]) o.disconnect();
+    for (const o of [stick.watch, stick.seen, stick.size, stick.mode]) o.disconnect();
     if (barPeek) setPeek(stick.bar, false);
     stick.bar.removeAttribute('data-stuck');
     stick = null;
     barStuck = restSeen = false;
+    syncGlass();
+  }
+
+  // YouTube's header is a sheet of blurred glass. While the row is stuck, one sheet
+  // covers both: on a page with topics YouTube's own grows down to the row's end;
+  // elsewhere its glass is only as tall as the header and lies over the page's
+  // layers, so BYTE's, of the same make, stands in for it. No glass: solid ground.
+  let glassHigh = 0;
+  function syncGlass() {
+    let css = null, high = 0;
+    try {
+      if (barStuck && stick) {
+        const G = Core.GLASS, row = stick.bar.querySelector(':scope > .byte-ib-row'), look = sel => { const n = document.querySelector(sel); return n && { n, cs: getComputedStyle(n) }; };
+        const blurs = g => !!g && g.cs.display !== 'none' && (g.cs.backdropFilter || 'none') !== 'none';
+        high = Math.round(barPeek ? stick.rest.getBoundingClientRect().bottom : stick.top + row.offsetHeight + 24);
+        const topics = look(G.topics), plain = look(G.plain);
+        if (blurs(topics)) css = Core.buildGlassCSS({ high });
+        else if (blurs(plain)) css = Core.buildGlassCSS({ high, colour: plain.cs.backgroundColor, blur: plain.cs.backdropFilter });
+      }
+    } catch (_) { css = null; }
+    setStyle(GLASS_STYLE_ID, css);
+    glassHigh = css ? high : 0;
   }
 
   function syncStick(bar) {
     try {
       const top = headerBottom(), rest = bar.querySelector(':scope > .byte-ib-rest'), row = bar.querySelector(':scope > .byte-ib-row');
       if (!row || !rest) { dropStick(); return; }
-      if (stick && stick.bar === bar && stick.top === top && stick.edge.isConnected && stick.rest === rest) return;
+      if (stick && stick.bar === bar && stick.top === top && stick.edge.isConnected && stick.rest === rest) { if (barStuck) syncGlass(); return; }
       dropStick();
       let edge = bar.querySelector(':scope > .byte-ib-edge');
       if (!edge) bar.appendChild(edge = el('span', { class: 'byte-ib-edge', 'aria-hidden': 'true' }));
@@ -902,17 +930,21 @@
         if (on) { place(); setBarProperty(bar, '--byte-row', `${row.offsetHeight}px`); }
         barStuck = on;
         bar.toggleAttribute('data-stuck', on);
+        syncGlass();
         hideTip(bar);
         syncToggles(bar);
         // At a slow scroll it is already in place; only a fast one skips there.
         if (on && top - e.boundingClientRect.top > 24) move(row, [{ opacity: 0 }, { opacity: 1 }], { duration: 140 });
       }, { rootMargin: `${-top}px 0px 0px 0px` });
       const seen = new IntersectionObserver(all => { restSeen = all[all.length - 1].isIntersecting; if (barStuck && !barPeek) syncToggles(bar); }, { rootMargin: `${-top - 46}px 0px 0px 0px` });
-      const size = new ResizeObserver(() => { if (barStuck) place(); });
-      stick = { bar, top, edge, rest, watch, seen, size };
+      const size = new ResizeObserver(() => { if (barStuck) { place(); syncGlass(); } });
+      const mode = new MutationObserver(() => { if (barStuck) syncGlass(); }); // YouTube changes the glass's class with the page
+      stick = { bar, top, edge, rest, watch, seen, size, mode };
       watch.observe(edge);
       seen.observe(rest);
       size.observe(bar);
+      size.observe(rest);
+      for (const sel of [Core.GLASS.topicsAny, Core.GLASS.header]) { const n = document.querySelector(sel); if (n) mode.observe(n, { attributes: true, attributeFilter: ['class', 'frosted-glass-mode', 'dark'] }); }
     } catch (_) { dropStick(); /* fail safe: the bar scrolls away with the page */ }
   }
 
@@ -934,7 +966,13 @@
     }
     bar.toggleAttribute('data-peek', on);
     syncExpanded(bar);
-    if (on) move(bar.querySelector(':scope > .byte-ib-rest'), [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 180 });
+    const from = glassHigh;
+    syncGlass();
+    if (on) {
+      move(bar.querySelector(':scope > .byte-ib-rest'), [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 180 });
+      const topics = document.querySelector(Core.GLASS.topics), grow = [{ height: `${from}px` }, { height: `${glassHigh}px` }];
+      if (from && glassHigh) { if (topics) move(topics, grow, { duration: 180 }); else move(bar, grow, { duration: 180, pseudoElement: '::before' }); }
+    }
     else if (refocus) bar.querySelector('.byte-ib-toggle')?.focus({ preventScroll: true });
   }
 

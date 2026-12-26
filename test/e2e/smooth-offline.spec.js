@@ -30,8 +30,10 @@ async function open(page, stored = {}) {
   await expect(page.locator('.byte-ib-load')).toBeVisible();
   return errors;
 }
+const still = page => page.waitForFunction(() => !document.getAnimations().some(a => a.id === 'byte-motion' && a.playState === 'running' && a.effect.getTiming().iterations !== Infinity));
 async function curate(page) {
   await page.locator('.byte-ib-load').click();
+  await still(page); // a scroll while the menu opens would move the row from under the pointer
   await page.locator('#byte-tool-curate').hover();
   await page.locator('.byte-cta').click();
   await expect(dock(page)).toBeVisible();
@@ -43,6 +45,7 @@ test('looking at Tools leaves nothing running, and no picture draws while it is 
   await page.evaluate(() => { window.__drawn = 0; const real = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { window.__drawn++; return real.apply(this, a); }; });
   for (let i = 0; i < 3; i++) {
     await page.locator('.byte-ib-load').click();
+    await still(page); // a scroll while the menu opens would move the row from under the pointer
     await page.locator('#byte-tool-curate').hover();
     await expect(page.locator('.byte-cta')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.__drawn), 'the picture moves').toBeGreaterThan(5);

@@ -283,6 +283,7 @@ test('all of it works from the keyboard', async ({ page }) => {
 test('with more to load it offers Analyze first, and no groups yet', async ({ page }) => {
   await home(page, { more: true });
   await tools(page).click();
+  await still(page); // a scroll while the menu opens would move the row from under the pointer
   await tab(page).hover();
   await expect(page.locator('.byte-gs')).toHaveCount(0);
   await expect(tab(page)).toContainText('Best after Analyze feed.');
@@ -299,6 +300,7 @@ test('with more to load it offers Analyze first, and no groups yet', async ({ pa
 test('groups start it, from the card and from the map', async ({ page }) => {
   await home(page);
   await tools(page).click();
+  await still(page); // a scroll while the menu opens would move the row from under the pointer
   await tab(page).hover();
   await page.locator('.byte-gs').getByRole('button', { name: /Oldest$/ }).click();
   await expect(dock(page)).toContainText('3 videos');

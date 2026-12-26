@@ -407,6 +407,29 @@
       transition: transform 260ms cubic-bezier(.34, 1.4, .64, 1), opacity 120ms ease;
     }
     #byte-insight .byte-sort[data-sorted] .byte-sort-ic::after { transform: none; opacity: 1; }
+    /* New videos wait below the sorted ones: the dot turns red and a little bigger. */
+    #byte-insight .byte-sort[data-late] .byte-sort-ic::after { transform: scale(1.25); background: #ff453a; }
+    #byte-insight .byte-sort-note {
+      position: absolute;
+      z-index: 8;
+      top: calc(100% + 10px);
+      right: -8px;
+      box-sizing: border-box;
+      width: min(272px, 100% + 16px);
+      padding: 13px 14px 12px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--byte-ink) 6%, var(--byte-bg));
+      color: var(--byte-ink2);
+      box-shadow: 0 0 0 1px var(--byte-line), 0 18px 44px -14px rgba(0, 0, 0, .55);
+      white-space: normal;
+    }
+    html:not([dark]) #byte-insight .byte-sort-note { background: var(--byte-bg); }
+    #byte-insight .byte-sort-note::before { content: ""; position: absolute; top: -5px; right: calc(var(--byte-at, 90px) - 5px); width: 10px; height: 10px; background: inherit; box-shadow: -1px -1px 0 var(--byte-line); transform: rotate(45deg); }
+    #byte-insight .byte-sort-note b { display: block; font-size: 14px; font-weight: 600; color: var(--byte-ink); }
+    #byte-insight .byte-sort-note div { display: flex; gap: 6px; margin-top: 10px; }
+    #byte-insight .byte-sort-note button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--byte-tint2); color: var(--byte-ink); font: inherit; font-weight: 600; cursor: pointer; outline: none; }
+    #byte-insight .byte-sort-note button:first-child { background: var(--byte-ink); color: var(--byte-bg); }
+    #byte-insight .byte-sort-note button:focus-visible { box-shadow: 0 0 0 2px var(--byte-bg), 0 0 0 4px var(--byte-ink); }
     #byte-insight .byte-sort-menu {
       position: absolute;
       z-index: 9;
@@ -442,6 +465,9 @@
     #byte-insight .byte-sort-menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--byte-ink); }
     #byte-insight .byte-sort-menu button[aria-checked="true"] { font-weight: 500; }
     #byte-insight .byte-sort-menu button[aria-checked="true"]::after { content: "✓" / ""; }
+    #byte-insight .byte-sort-menu .byte-sort-in { justify-content: flex-start; gap: 10px; height: 50px; margin-bottom: 6px; background: var(--byte-tint); font-weight: 600; }
+    #byte-insight .byte-sort-in::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff453a; }
+    #byte-insight .byte-sort-in small { display: block; font-size: 12px; font-weight: 400; color: var(--byte-ink2); }
     #byte-insight .byte-sort-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (max-width: 820px) { #byte-insight .byte-sort-t { display: none; } }
 
@@ -466,8 +492,8 @@
       outline: none;
     }
     #byte-insight .byte-ib-row { position: relative; display: flex; align-items: center; gap: 4px; }
-    #byte-insight:is([data-tools], [data-sorting]) { z-index: 3; }
-    #byte-insight:is([data-tools], [data-sorting]) > .byte-ib-row { z-index: 2; } /* the menu, over the open list and its sliding rows */
+    #byte-insight:is([data-tools], [data-sorting], [data-noting]) { z-index: 3; }
+    #byte-insight:is([data-tools], [data-sorting], [data-noting]) > .byte-ib-row { z-index: 2; } /* the menu, over the open list and its sliding rows */
     /* Scrolled past: the row stays under YouTube's header, where it can be reached.
        The bar keeps its place and its height, so nothing in the feed moves. */
     #byte-insight .byte-ib-edge { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -1310,6 +1336,8 @@
 
   let sortId = '';
   let sortLate = 0;            // videos that came after the sort, waiting below it
+  let noteTold = false;        // the note about them comes once per sort
+  let noteTimer = 0;
   const sorted = new Map();    // card -> { place, video }
   const LATE_ID = 'byte-sort-late';
 
@@ -1372,6 +1400,7 @@
     sorted.clear();
     sortId = '';
     sortLate = 0;
+    noteTold = false;
   }
 
   function resetSort() {
@@ -1393,6 +1422,50 @@
     renderLate(on ? sortLate : 0);
     const bar = document.getElementById(INSIGHT_BAR_ID);
     if (bar) syncSortButton(bar);
+    syncNote();
+  }
+
+  function sortThemIn() {
+    sortFeed(sortId); // takes the line, the note and the red dot away: the focus goes to Sort
+    document.querySelector(`#${INSIGHT_BAR_ID} .byte-sort`)?.focus({ preventScroll: true });
+  }
+
+  // The note under Sort when new videos start waiting: once per sort, for NOTE_MS,
+  // longer while you point at it or are in another tab. The red dot, the menu's
+  // first line and the line above the videos stay. It waits for an open menu and
+  // for Analyze feed, which adds videos all the time.
+  const NOTE_MS = 8000;
+  const sortNote = () => document.querySelector(`#${INSIGHT_BAR_ID} .byte-sort-note`);
+
+  function syncNote() {
+    const note = sortNote(), n = sortId && state.channelBar ? sortLate : 0;
+    if (note) {
+      if (!n) dropNote();
+      else if (note.firstChild.textContent !== Core.sortWaiting(n)) note.firstChild.textContent = Core.sortWaiting(n);
+      return;
+    }
+    if (!n || noteTold || sortMenu() || tools || load.phase === 'busy') return;
+    const bar = document.getElementById(INSIGHT_BAR_ID), b = bar && bar.querySelector('.byte-sort');
+    if (!b || b.hidden) return;
+    noteTold = true;
+    hideTip(bar);
+    const button = (label, run) => { const x = el('button', { type: 'button' }, [label]); x.addEventListener('click', run); return x; };
+    const next = el('div', { class: 'byte-sort-note', role: 'group', 'aria-label': 'New videos' }, [el('b', null, [Core.sortWaiting(n)]), 'Your order stays as it is.', el('div', null, [button('Sort them in', sortThemIn), button('Leave them', () => { dropNote(); b.focus({ preventScroll: true }); })])]);
+    next.addEventListener('keydown', e => { if (e.key === 'Escape') { stopKey(e); dropNote(); b.focus({ preventScroll: true }); } });
+    b.after(next);
+    bar.setAttribute('data-noting', '');
+    const at = b.querySelector('.byte-sort-ic').getBoundingClientRect(), box = next.getBoundingClientRect();
+    next.style.setProperty('--byte-at', `${Math.round(box.right - (at.left + at.right) / 2)}px`);
+    bar.querySelector('.byte-sort-say').textContent = Core.sortWaiting(n);
+    move(next, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
+    const wait = () => { noteTimer = setTimeout(() => { if (document.hidden || next.matches(':hover, :focus-within')) wait(); else dropNote(); }, NOTE_MS); };
+    wait();
+  }
+
+  function dropNote() {
+    clearTimeout(noteTimer);
+    sortNote()?.remove();
+    document.getElementById(INSIGHT_BAR_ID)?.removeAttribute('data-noting');
   }
 
   // Next to #contents, never in it: placed over the gap the stylesheet leaves.
@@ -1402,10 +1475,7 @@
     if (!contents) { if (line) line.remove(); return; }
     if (!line) {
       const button = el('button', { type: 'button' }, ['Sort them in']);
-      button.addEventListener('click', () => {
-        sortFeed(sortId); // takes this line away: the focus goes to Sort
-        document.querySelector(`#${INSIGHT_BAR_ID} .byte-sort`)?.focus({ preventScroll: true });
-      });
+      button.addEventListener('click', sortThemIn);
       line = el('div', { id: LATE_ID }, [el('span', null, ['']), button]);
     }
     if (line.previousElementSibling !== contents) contents.after(line);
@@ -1419,7 +1489,7 @@
     for (const [card, { video }] of sorted) if (card.isConnected && (card.hasAttribute(GONE) || cardId(card) === video)) same++; // YouTube empties a card Curate told it about
     if (same < sorted.size / 2) { resetSort(); return; }
     const late = feedCards().filter(card => !sorted.has(card) && card.offsetHeight && countsAsVideo(card)).length;
-    if (late === sortLate) { renderLate(late); return; }
+    if (late === sortLate) { renderLate(late); syncNote(); return; }
     sortLate = late;
     applySort();
     syncGhostCards();
@@ -1444,9 +1514,11 @@
       if (tools) tools.before(b, say); else row.append(b, say);
     }
     const { label } = Core.sortById(sortId);
-    setAttr(b, 'aria-label', `Sort: ${label}`);
-    setAttr(b, 'title', sortId ? label : null);
+    const wait = sortId && sortLate ? Core.sortWaiting(sortLate) : '';
+    setAttr(b, 'aria-label', `Sort: ${label}${wait ? `. ${wait}` : ''}`);
+    setAttr(b, 'title', wait || (sortId ? label : null));
     setAttr(b, 'data-sorted', sortId ? '' : null);
+    setAttr(b, 'data-late', wait ? '' : null);
   }
 
   const sortMenu = () => document.querySelector(`#${INSIGHT_BAR_ID} .byte-sort-menu`);
@@ -1457,7 +1529,7 @@
     if (!open && !menu) return;
     const bar = document.getElementById(INSIGHT_BAR_ID), b = bar.querySelector('.byte-sort');
     if (menu) menu.remove();
-    if (open) closeTools();
+    if (open) { closeTools(); dropNote(); }
     b.setAttribute('aria-expanded', String(open));
     bar.toggleAttribute('data-sorting', open);
     if (!open) {
@@ -1470,6 +1542,11 @@
       item.addEventListener('click', () => { openSort(false, true); if (o.id || sortId) sortFeed(o.id); });
       return item;
     });
+    if (sortId && sortLate) {
+      const first = el('button', { type: 'button', class: 'byte-sort-in', role: 'menuitem', tabindex: '-1' }, [el('span', null, [`Sort in ${sortLate} new ${sortLate === 1 ? 'video' : 'videos'}`, el('small', null, [sortLate === 1 ? 'It\u2019s at the bottom now' : 'They\u2019re at the bottom now'])])]);
+      first.addEventListener('click', () => { openSort(false); sortThemIn(); });
+      items.unshift(first);
+    }
     const next = el('div', { class: 'byte-sort-menu', role: 'menu', 'aria-label': 'Sort videos' }, items);
     next.addEventListener('keydown', e => {
       const at = items.indexOf(document.activeElement), n = items.length;
@@ -1754,6 +1831,7 @@
     wearTools();
     hideTip(bar);
     openSort(false);
+    dropNote();
     warmTools();
     const ids = toolIds(), tabs = ids.map(id => el('button', { type: 'button', class: 'byte-tool', role: 'tab', id: `byte-tool-${id}`, 'aria-controls': 'byte-see' }, [toolIcon(TOOL_ICONS[id]), el('span', null, [el('b', null, ['']), el('small', null, [''])])]));
     const see = el('div', { class: 'byte-see', role: 'tabpanel', id: 'byte-see' }), width = Math.min(444, row.clientWidth + 16);

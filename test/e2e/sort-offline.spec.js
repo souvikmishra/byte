@@ -131,6 +131,97 @@ for (const list of [false, true]) {
   });
 }
 
+const more = (page, list = MORE) => page.evaluate(h => window.__more(h), list.map(lockup).join(''));
+const note = page => page.locator('.byte-sort-note');
+const dot = page => page.locator('.byte-sort-ic').evaluate(n => getComputedStyle(n, '::after').backgroundColor);
+
+test('new videos waiting: the dot turns red and a note says so, once per sort; nothing moves', async ({ page }) => {
+  const errors = await feed(page);
+  await pick(page, 'Newest first');
+  const plain = await dot(page), size = await sortButton(page).boundingBox(), before = await cards(page);
+  await more(page);
+  await expect(note(page)).toContainText('2 new videos are at the bottom');
+  await expect(page.locator('.byte-sort-say')).toHaveText('2 new videos are at the bottom');
+  await expect(sortButton(page)).toHaveAttribute('aria-label', 'Sort: Newest first. 2 new videos are at the bottom');
+  expect(await dot(page)).toBe('rgb(255, 69, 58)');
+  expect(await dot(page)).not.toBe(plain);
+  expect(await sortButton(page).boundingBox()).toEqual(size);
+  expect((await cards(page)).slice(0, 8)).toEqual(before);
+  await still(page);
+  const tip = await note(page).evaluate(n => { const r = n.getBoundingClientRect(), ic = document.querySelector('.byte-sort-ic').getBoundingClientRect(), a = getComputedStyle(n, '::before'); return Math.abs(r.right - parseFloat(a.right) - 5 - (ic.left + ic.right) / 2); });
+  expect(tip, 'it points at the icon').toBeLessThanOrEqual(1);
+
+  await note(page).getByRole('button', { name: 'Leave them' }).click();
+  await expect(note(page)).toHaveCount(0);
+  await expect(sortButton(page)).toBeFocused();
+  await more(page, [{ ...MORE[0], id: 'm2' }]);
+  await expect(sortButton(page)).toHaveAttribute('aria-label', /3 new videos/);
+  await expect(note(page), 'told once').toHaveCount(0);
+  expect(await dot(page)).toBe('rgb(255, 69, 58)');
+
+  // Later it is the menu's first line.
+  await sortButton(page).click();
+  await still(page);
+  await page.keyboard.press('Home');
+  await expect(page.locator('.byte-sort-in')).toBeFocused();
+  await expect(page.locator('.byte-sort-in')).toContainText('Sort in 3 new videos');
+  await page.keyboard.press('Enter');
+  await still(page);
+  await expect(page.locator('#byte-sort-late')).toHaveCount(0);
+  await expect(sortButton(page)).toBeFocused();
+  await expect(sortButton(page)).not.toHaveAttribute('data-late', '');
+  expect(await dot(page)).toBe(plain);
+  expect((await order(page)).split(' ')).toHaveLength(11);
+  expect(errors).toEqual([]);
+});
+
+test('the note: sorts them in, and YouTube’s own order never shows it', async ({ page }) => {
+  await feed(page);
+  await more(page, [MORE[0]]);
+  await expect(page.locator('#byte-insight .byte-ib-toggle')).toContainText('9');
+  await expect(note(page)).toHaveCount(0);
+  await pick(page, 'Newest first');
+  await more(page, [MORE[1]]);
+  await expect(note(page)).toContainText('1 new video is at the bottom');
+  await note(page).getByRole('button', { name: 'Sort them in' }).click();
+  await still(page);
+  await expect(note(page)).toHaveCount(0);
+  await expect(page.locator('#byte-insight')).not.toHaveAttribute('data-noting', '');
+  expect(await order(page)).toBe('v4 m1 v2 v0 m0 v5 v1 v6 v3 v7');
+});
+
+test('the note leaves by itself, but not while you point at it', async ({ page }) => {
+  await page.clock.install();
+  await feed(page);
+  await sortButton(page).click();
+  await page.getByRole('menuitemradio', { name: 'Newest first' }).click();
+  await page.clock.runFor(1500);
+  await more(page);
+  await page.clock.runFor(500);
+  await note(page).hover();
+  await page.clock.runFor(20000);
+  await expect(note(page)).toHaveCount(1);
+  await page.mouse.move(5, 700);
+  await page.clock.runFor(8100);
+  await expect(note(page)).toHaveCount(0);
+  await expect(sortButton(page)).toHaveAttribute('data-late', '');
+});
+
+test('the note waits for an open menu, and leaves when one opens', async ({ page }) => {
+  await feed(page);
+  await pick(page, 'Newest first');
+  await sortButton(page).click();
+  await more(page);
+  await expect(sortButton(page)).toHaveAttribute('data-late', '');
+  await expect(note(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await more(page, [{ ...MORE[0], id: 'm2' }]);
+  await expect(note(page)).toContainText('3 new videos');
+  await sortButton(page).click();
+  await expect(note(page)).toHaveCount(0);
+  await expect(page.locator('.byte-sort-menu')).toBeVisible();
+});
+
 test('another topic, another page or no channel bar: YouTube’s order, no dot', async ({ page }) => {
   await feed(page);
   await pick(page, 'Newest first');

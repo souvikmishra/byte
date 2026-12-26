@@ -1020,3 +1020,8 @@ test('the stuck row is on one sheet of glass: YouTube\'s own, or one of the same
   assert.match(ours, /height: 108px; background: rgba\(15, 15, 15, 0\.8\);.* backdrop-filter: blur\(48px\)/);
   for (const css of [theirs, ours]) assert.match(css, /> \.byte-ib-row::before, .*> \.byte-ib-rest \{ background: none; box-shadow: none; \}/);
 });
+
+test('videos waiting below a sort: one or more', () => {
+  assert.equal(Core.sortWaiting(1), '1 new video is at the bottom');
+  assert.equal(Core.sortWaiting(12), '12 new videos are at the bottom');
+});

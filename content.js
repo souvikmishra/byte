@@ -1727,15 +1727,22 @@
     bar.setAttribute('data-tools', '');
     b.setAttribute('aria-expanded', 'true');
     b.setAttribute('aria-controls', 'byte-tools');
-    showTool(ids[0], true);
-    // The row lights up at once. On the way to the screen on the left, crossing the
-    // other row doesn't switch it.
-    let x = 0, left = false, aim = 0;
-    menu.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x) >= 1) left = e.clientX < x; x = e.clientX; });
+    showTool(ids[0]);
+    // The row under the pointer lights up at once, always. The card follows when the
+    // pointer comes to rest there, so a flick past never moves it. A pointer that
+    // keeps wandering in the row gets it too, but not one heading left, for the card.
+    let x = 0, by = 0, wait = 0;
+    const later = (id, ms) => { clearTimeout(wait); wait = setTimeout(() => showTool(id), ms); };
+    off.signal.addEventListener('abort', () => clearTimeout(wait));
     tabs.forEach((tab, i) => {
-      const pick = now => { clearTimeout(aim); showTool(ids[i], now === true); }, pickNow = () => pick(true); // a key or a click may go on into the card at once
-      tab.addEventListener('pointerenter', e => { const away = left || e.clientX < x - 1; clearTimeout(aim); if (away && !menu.hasAttribute('data-narrow')) aim = setTimeout(pick, 140); else pick(); });
-      tab.addEventListener('pointerleave', () => clearTimeout(aim));
+      const pickNow = () => { clearTimeout(wait); showTool(ids[i]); };
+      tab.addEventListener('pointerenter', e => { x = e.clientX; by = performance.now() + TOOL_MOST; lightTool(ids[i]); later(ids[i], TOOL_REST); });
+      tab.addEventListener('pointermove', e => {
+        const left = e.clientX <= x - 1 && !menu.hasAttribute('data-narrow');
+        x = e.clientX;
+        if (tools && tools.tab !== ids[i]) later(ids[i], left ? TOOL_AIM : Math.max(0, Math.min(TOOL_REST, by - performance.now())));
+      });
+      tab.addEventListener('pointerleave', () => clearTimeout(wait));
       tab.addEventListener('click', pickNow);
       tab.addEventListener('focus', pickNow);
       tab.addEventListener('keydown', e => {
@@ -1746,6 +1753,7 @@
         tabs[(to + ids.length) % ids.length].focus({ preventScroll: true });
       });
     });
+    menu.firstChild.addEventListener('pointerleave', () => { if (tools) lightTool(tools.tab); }); // the card's own row again
     document.addEventListener('pointerdown', e => { if (!e.composedPath().includes(menu) && !e.composedPath().includes(b)) closeTools(); }, on);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTools(true); } }, on);
     menu.addEventListener('focusout', e => { if (e.relatedTarget && e.relatedTarget !== b && !menu.contains(e.relatedTarget)) closeTools(); });
@@ -1766,21 +1774,26 @@
     }), 260);
   }
 
-  function showTool(id, now) {
+  const TOOL_REST = 90;  // ms the pointer is still on a row before its card comes,
+  const TOOL_MOST = 260; // at the latest, while it moves about in it,
+  const TOOL_AIM = 140;  // and from its last step towards the card
+
+  const lightTool = id => tools.tabs.forEach((tab, i) => { const on = tools.ids[i] === id; if (tab.hasAttribute('data-on') !== on) tab.toggleAttribute('data-on', on); });
+
+  function showTool(id) {
     if (!tools) return;
-    if (tools.tab === id) { if (now && tools.turn) tools.turn(); return; }
+    lightTool(id);
+    if (tools.tab === id) return;
     tools.tab = id;
     tools.tabs.forEach((tab, i) => {
       const on = tools.ids[i] === id;
-      tab.toggleAttribute('data-on', on);
       tab.setAttribute('aria-selected', String(on));
       tab.setAttribute('tabindex', on ? '0' : '-1');
     });
     tools.see.setAttribute('aria-labelledby', `byte-tool-${id}`);
-    // The row lights up now; the card follows in the next frame, however much it holds.
-    const turn = () => { if (!tools || tools.turn !== turn) return; tools.turn = null; tools.face = null; setStart(null); syncCard(); };
-    tools.turn = turn;
-    if (now) turn(); else requestAnimationFrame(() => setTimeout(turn));
+    tools.face = null;
+    setStart(null);
+    syncCard();
   }
 
   // The list's words. Rows have one height, so they can change while you look.
@@ -1797,7 +1810,6 @@
   function syncCard() {
     if (!tools) return;
     nameTools();
-    if (tools.turn) return; // the other card is on its way
     if (tools.tab === 'curate') {
       const want = hasMore() || load.phase !== 'idle' ? 'curate' : 'curate-all';
       if (tools.face === want) return;
@@ -1820,10 +1832,16 @@
     }
   }
 
+  const CARD_MS = 280; // how long the card takes to change size
+
   // Swaps the screen's face: the box takes its size, the old face fades out, the new one in.
   function putFace(node, width) {
     const { see } = tools, was = see.querySelector(':scope > .byte-face:not([inert])'), w = see.offsetWidth, h = see.offsetHeight;
     if (was === node) return;
+    // Where things stand now: a switch in the middle of another goes on from there.
+    const seen = n => (n && n.isConnected && !n.hidden ? Number(getComputedStyle(n).opacity) : 0), wasAt = seen(was), nodeAt = seen(node);
+    const still = n => { for (const a of n.getAnimations()) if (a.id === M.ANIM_ID) a.cancel(); };
+    clearTimeout(node.byteAway);
     node.classList.add('byte-face');
     node.style.setProperty('width', `${width}px`);
     node.inert = false;
@@ -1832,17 +1850,17 @@
     const high = node.offsetHeight;
     see.style.setProperty('width', `${width}px`);
     see.style.setProperty('height', `${high}px`);
-    node.querySelector('.byte-clip')?.bytePlay();
+    node.querySelector('.byte-clip')?.bytePlay(was ? CARD_MS : 180); // once the card, or the menu, has arrived
     if (!was) return;
     // Kept faces are put away, not thrown away: coming back is only a fade.
     was.inert = true;
-    const away = () => { if (!was.inert) return; if (tools && [...tools.kept.values()].some(k => k.node === was)) was.hidden = true; else was.remove(); };
+    const away = () => { if (tools && [...tools.kept.values()].some(k => k.node === was)) was.hidden = true; else was.remove(); };
+    for (const n of [was, node, see]) still(n);
     if (!canAnimate()) { away(); return; }
-    move(was, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: 'both' });
-    setTimeout(() => { away(); for (const a of was.getAnimations()) if (a.id === M.ANIM_ID && was.inert) a.cancel(); }, 130);
-    for (const a of node.getAnimations()) a.cancel();
-    move(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 40 });
-    move(see, [{ width: `${w}px`, height: `${h}px` }, { width: `${width}px`, height: `${high}px` }], { duration: 320 });
+    move(was, [{ opacity: wasAt }, { opacity: 0 }], { duration: 130, fill: 'both' });
+    was.byteAway = setTimeout(() => { away(); still(was); }, 130);
+    move(node, [{ opacity: nodeAt }, { opacity: 1 }], { duration: 180 });
+    if (w !== width || h !== high) move(see, [{ width: `${w}px`, height: `${h}px` }, { width: `${width}px`, height: `${high}px` }], { duration: CARD_MS });
   }
 
   // A face built once per feed: built again only when the page's videos changed.
@@ -1855,11 +1873,21 @@
     return node;
   }
 
+  // The card's button, leaving with its face.
+  function dropStart() {
+    const b = tools.start;
+    tools.start = null;
+    if (!b) return;
+    const o = Number(getComputedStyle(b).opacity);
+    b.inert = true;
+    if (o && move(b, [{ opacity: o }, { opacity: 0 }], { duration: 130, fill: 'both' })) setTimeout(() => b.remove(), 130); else b.remove();
+  }
+
   // The card's button: under the picture (idle), in the corner after (busy, stopped,
   // done), or gone (null). One button all along, so focus and the pointer stay on it.
   function setStart(s) {
     let b = tools.start;
-    if (!s) { if (b) b.remove(); tools.start = null; return; }
+    if (!s) { dropStart(); return; }
     const fresh = !b;
     if (fresh) {
       const icon = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
@@ -1874,6 +1902,7 @@
     b.setAttribute('aria-label', s === 'idle' ? 'Analyze feed' : s === 'busy' ? 'Stop' : 'Keep going');
     if (s === 'done') b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
     if (s === 'idle') b.style.setProperty('--byte-go-y', `${tools.see.querySelector(':scope > .byte-face:not([inert])').offsetHeight - 52}px`);
+    if (fresh && s === 'idle' && tools.see.querySelector(':scope > .byte-face[inert]:not([hidden])')) move(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); // with its face
     if (!was || !idle) return;
     const to = b.getBoundingClientRect();
     move(b, [{ transform: `translate(${was.right - to.right}px, ${was.top - to.top}px)`, width: `${was.width}px`, height: `${was.height}px`, opacity: 1 }, { transform: 'none', width: `${to.width}px`, height: `${to.height}px`, opacity: 1 }], { duration: 420 });
@@ -1884,11 +1913,14 @@
   // screen: it stops by itself when its face is faded out, put away or removed.
   // (Endless Web Animations don't: on a removed element they run until the page
   // is reloaded. 267 of them per look at Curate once made the whole tab crawl.)
-  // draw(g, t, colour): t in seconds, 0 to `seconds`; `rest`: the still for less motion.
-  function clip(width, height, seconds, rest, draw) {
+  // Put away, it stands still; back again, it goes on from there. bytePlay(wait)
+  // shows that still at once and moves after `wait` ms, when its card has arrived.
+  // draw(g, t, colour): t in seconds, 0 to `seconds`; `rest`: the still for less
+  // motion; `from`: the first still, one with something on it.
+  function clip(width, height, seconds, rest, draw, from = 0) {
     const node = el('canvas', { class: 'byte-clip', 'aria-hidden': 'true' }), g = node.getContext('2d'), inks = {};
     node.style.setProperty('aspect-ratio', `${width} / ${height}`);
-    let began = 0, frame = 0, wide = 0;
+    let at = from, last = 0, frame = 0, wide = 0, timer = 0;
     const colour = name => inks[name] || (inks[name] = getComputedStyle(node).getPropertyValue(name).trim());
     const paint = t => {
       if (!wide) {
@@ -1905,11 +1937,18 @@
     const step = now => {
       frame = 0;
       if (!node.isConnected || node.closest('[inert]')) return;
-      began = began || now;
-      paint((now - began) / 1000 % seconds);
+      if (last) at = (at + (now - last) / 1000) % seconds;
+      last = now;
+      paint(at);
       frame = requestAnimationFrame(step);
     };
-    node.bytePlay = () => { if (!canAnimate()) paint(rest); else if (!frame) { began = 0; frame = requestAnimationFrame(step); } };
+    node.bytePlay = (wait = 0) => {
+      if (!canAnimate()) { paint(rest); return; }
+      if (frame) return;
+      paint(at);
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (!frame) { last = 0; frame = requestAnimationFrame(step); } }, wait);
+    };
     return node;
   }
   const smooth = x => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2), out3 = x => 1 - (1 - x) ** 3;
@@ -2385,7 +2424,7 @@
         line.style.setProperty('opacity', told[i] = o);
         line.style.setProperty('transform', `translateY(${((1 - a) * (t > CUTS[i + 1] - 0.05 ? -4 : 4)).toFixed(1)}px)`);
       });
-    });
+    }, 0.3);
     return el('div', { class: 'byte-pic', 'aria-hidden': 'true' }, [picture, el('div', { class: 'byte-pic-c' }, lines)]);
   }
 

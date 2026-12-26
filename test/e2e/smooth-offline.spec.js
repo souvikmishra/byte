@@ -61,18 +61,55 @@ test('looking at Tools leaves nothing running, and no picture draws while it is 
 test('a screen is built once: going back to it is the same one, until the feed changes', async ({ page }) => {
   await open(page);
   await page.locator('.byte-ib-load').click();
-  const map = page.locator('.byte-face:not([inert]) .byte-map-cells'), curateTab = page.locator('#byte-tool-curate'), analyze = page.locator('#byte-tool-analyze');
+  const map = page.locator('.byte-face:not([inert]) .byte-map-cells'), pick = page.locator('.byte-face:not([inert]) .byte-cta'), curateTab = page.locator('#byte-tool-curate'), analyze = page.locator('#byte-tool-analyze');
   await map.evaluate(n => { n.id = 'the-first'; });
   await curateTab.hover();
-  await expect(page.locator('.byte-cta')).toBeVisible();
+  await expect(pick).toBeVisible();
   await analyze.hover();
   await expect(map).toHaveId('the-first');
   await page.evaluate(() => document.querySelector('ytd-rich-item-renderer').remove());
   await curateTab.hover();
-  await expect(page.locator('.byte-cta')).toBeVisible();
+  await expect(pick).toBeVisible();
   await analyze.hover();
   await expect(map).not.toHaveId('the-first');
   await expect(map.locator('i')).toHaveCount(239);
+});
+
+// How the mouse goes: [x, y] steps, about 8 ms apart.
+async function glideOver(page, steps) { for (const [x, y] of steps) { await page.mouse.move(x, y); await page.waitForTimeout(8); } }
+
+test('Tools: the row under the mouse lights up at once; the card waits until the mouse rests', async ({ page }) => {
+  const errors = await open(page);
+  await page.locator('.byte-ib-load').click();
+  await expect(page.locator('.byte-map-ways')).toBeVisible();
+  await expect.poll(() => running(page)).toBe(0);
+  const [a, c] = [await page.locator('#byte-tool-analyze').boundingBox(), await page.locator('#byte-tool-curate').boundingBox()], x = a.x + 220, up = a.y + 55, down = c.y + 20;
+  await page.mouse.move(x, up);
+  await page.evaluate(() => { // which row is lit each time the mouse has moved, and every size the card takes
+    window.__lit = []; window.__sizes = new Set();
+    addEventListener('pointermove', e => { const on = e.target.closest?.('.byte-tool'); if (on) queueMicrotask(() => window.__lit.push(on.hasAttribute('data-on'))); });
+    const see = document.querySelector('.byte-see'), look = () => { window.__sizes.add(see.offsetWidth); if (see.isConnected) requestAnimationFrame(look); };
+    look();
+  });
+  // Up and down, drifting left all the way: once this held the light back 140 ms.
+  for (let i = 0; i < 6; i++) await glideOver(page, [[x - i * 12 - 4, up + 12], [x - i * 12 - 6, i % 2 ? up : down], [x - i * 12 - 8, i % 2 ? up - 4 : down + 4]]);
+  const seen = await page.evaluate(() => ({ lit: window.__lit, sizes: window.__sizes.size }));
+  expect(seen.lit.length).toBeGreaterThan(10);
+  expect(seen.lit.every(Boolean), 'always the row under the mouse').toBe(true);
+  expect(seen.sizes, 'a flick leaves the card alone').toBe(1);
+
+  // Resting brings the card; heading for it across the other row doesn't.
+  const curateTab = page.locator('#byte-tool-curate'), analyze = page.locator('#byte-tool-analyze');
+  await page.mouse.move(x, down + 8);
+  await expect(page.locator('.byte-face:not([inert]) .byte-cta')).toBeVisible();
+  await expect(curateTab).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => running(page)).toBe(0);
+  await glideOver(page, Array.from({ length: 16 }, (_, i) => [x - i * 14, down - i * 3]));
+  await page.mouse.move(a.x - 40, up);
+  await expect(curateTab, 'the light goes back to the card you see').toHaveAttribute('data-on', '');
+  await expect(analyze).not.toHaveAttribute('data-on', '');
+  await expect(curateTab).toHaveAttribute('aria-selected', 'true');
+  expect(errors).toEqual([]);
 });
 
 test('a group turns on and off by its own button only', async ({ page }) => {

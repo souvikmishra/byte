@@ -66,4 +66,23 @@ async function home(page, { n = 36, more = false, labels = LABELS, dark = true, 
   return errors;
 }
 
-module.exports = { home, id, LABELS, cardMenu, pictures };
+// Curate: puts the pointer on a card (YouTube's cards rest under BYTE's two
+// choices, so Playwright's own hover() waits forever), and picks one of the two.
+async function pointAt(page, card) {
+  await card.scrollIntoViewIfNeeded();
+  const spot = async () => { const b = await card.boundingBox(); return [b.x + Math.min(40, b.width / 4), b.y + b.height - 6]; };
+  let at = await spot();
+  // Under the dock: scrolled out from there, as you would.
+  if (await card.evaluate((c, [x, y]) => { const on = document.elementFromPoint(x, y); return !on || !!on.closest('.byte-dock'); }, at)) {
+    await card.evaluate(c => c.scrollIntoView({ block: 'center' }));
+    at = await spot();
+  }
+  await page.mouse.move(...at);
+}
+async function choose(page, card, act = 'less') {
+  await pointAt(page, card);
+  await expect(card).toHaveAttribute('data-byte-ask', ''); // after a scroll they come a moment later
+  await page.locator(`.byte-ask button[data-act="${act}"]`).click();
+}
+
+module.exports = { home, id, LABELS, cardMenu, pictures, pointAt, choose };

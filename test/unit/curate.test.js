@@ -25,11 +25,10 @@ test('a frozen page, a sleeping laptop or a clock set back cannot use it up', ()
 
 const videos = [['a1', '/@a'], ['b1', '/@b'], ['a2', '/@a'], ['c1', '/@c'], ['b2', '/@b'], ['x', '']].map(([id, channel]) => ({ id, channel }));
 test('one press stops a channel; everything else is one per video', () => {
-  const act = c => (c === '/@a' ? 'stop' : 'less');
-  assert.deepEqual(Core.curatePlan(videos, new Set(['a1', 'c1', 'x']), new Set(['/@a', '/@b']), act), [
+  assert.deepEqual(Core.curatePlan(videos, new Set(['a1', 'b1', 'b2', 'c1', 'x']), new Set(['/@a'])), [
     { act: 'stop', ids: ['a1', 'a2'] }, { act: 'less', ids: ['b1'] }, { act: 'less', ids: ['c1'] }, { act: 'less', ids: ['b2'] }, { act: 'less', ids: ['x'] },
   ]);
-  assert.deepEqual(Core.curatePlan(videos, new Set(), new Set(['']), act), [], 'a video without a channel belongs to none');
+  assert.deepEqual(Core.curatePlan(videos, new Set(), new Set([''])), [], 'a video without a channel belongs to none');
 });
 
 const menu = ['Add to queue', 'Save to Watch later', 'Not interested', 'Don\'t recommend channel', 'Report'].map(text => ({ text, path: '' }));
@@ -67,7 +66,7 @@ test('a click changes what was clicked and nothing else, however much groups sha
   assert.equal(on(), 'abcd', 'the others still hold them');
   press('half');
   assert.equal(on(), 'abc');
-  Core.pickVideo(p, feed[1], feed);
+  Core.pickVideo(p, feed[1]);
   assert.equal(on(), 'ac');
   assert.equal(pressed(), 'oldest hidden');
   press('half');
@@ -76,26 +75,50 @@ test('a click changes what was clicked and nothing else, however much groups sha
   press('hidden');
   press('oldest');
   assert.equal(on(), '');
-  Core.pickVideo(p, feed[4], feed);
-  Core.pickChannel(p, '/@y', feed);
-  assert.equal(on(), 'cde');
-  Core.pickChannel(p, '/@y', feed);
-  assert.equal(on(), 'e', 'the video picked by hand stays');
-  Core.pickChannel(p, '/@y', feed);
-  Core.pickVideo(p, feed[2], feed);
-  assert.equal(on(), 'de', 'all of the channel but one');
-  assert.equal(p.channels.size, 0);
   press('hidden');
-  Core.unpickVideos(p, feed.slice(0, 2), feed);
+  Core.unpickVideos(p, feed.slice(0, 2));
   assert.equal(pressed(), '', 'a group with nothing left is off');
 });
+test('each video is picked for one of the two choices, and the last thing said counts', () => {
+  const feed = ['a1', 'a2', 'a3', 'b1'].map(id => ({ id, channel: `/@${id[0]}` })), p = Core.curatePicks(), as = () => feed.map(v => Core.pickedAs(p, v) || '-').join(' ');
+  Core.pickVideo(p, feed[0]);
+  assert.equal(as(), 'less - - -');
+  Core.pickChannel(p, '/@a', feed);
+  assert.equal(as(), 'stop stop stop -');
+  Core.pickChannel(p, '/@a', feed);
+  assert.equal(as(), '- - - -', 'taken back is taken back');
+  Core.pickChannel(p, '/@a', feed);
+  Core.pickVideo(p, feed[1]);
+  assert.equal(as(), '- less - -', 'not interested in one: only that one, the channel stays');
+  Core.pickVideo(p, feed[1]);
+  assert.equal(as(), '- - - -');
+  Core.pickChannel(p, '/@a', feed);
+  Core.pickInstead(p, '/@a', feed);
+  assert.equal(as(), 'less less less -');
+  Core.pickGroup(p, 'old', ['a1', 'b1']);
+  Core.pickChannel(p, '/@a', feed);
+  assert.equal(as(), 'stop stop stop less', 'a group is about its videos; the channel wins');
+  Core.unpickVideos(p, feed.slice(0, 3));
+  assert.equal(as(), '- - - less', 'kept on Home, also out of the group');
+});
+test('any text becomes one CSS string', () => {
+  assert.equal(Core.cssString('Kein Interesse'), '"Kein Interesse"');
+  assert.equal(Core.cssString('Don\u2019t'), '"Don\u2019t"');
+  assert.equal(Core.cssString('"; } </style>\\\n'), '"\\22 \\3b  \\7d  \\3c \\2f style\\3e \\5c \\a "');
+});
 test('words', () => {
-  const say = (stage, o) => Core.curateSay(stage, o).join('');
-  assert.equal(say('pick'), 'Click a video, a channel or a group');
-  assert.equal(say('pick', { videos: 27, channels: 2 }), '27 videos \u00b7 2 channels');
-  assert.equal(say('hold', { videos: 1 }), '1 video gone');
-  assert.equal(say('work', { told: 3, jobs: 9 }), 'Telling YouTube \u00b7 3 of 9');
-  assert.equal(say('halt', { back: 5 }), 'Stopped. 5 videos came back');
-  assert.equal(say('done'), 'Done. Come back when it fills up again');
-  assert.equal(say('done', { back: 1 }), 'YouTube didn\u2019t take 1 video. It\u2019s back');
+  const say = (stage, o) => Core.curateSay(stage, o).join(' ');
+  assert.equal(Core.curateLine('less', 1), 'Only that video goes. Its channel stays.');
+  assert.equal(Core.curateLine('less', 2), 'Only these videos go. Their channels stay.');
+  assert.equal(Core.curateLine('stop', 0), 'The channel leaves Home. Subscriptions stay.');
+  assert.equal(Core.curateLine('stop', 3), 'The channels leave Home. Subscriptions stay.');
+  assert.equal(Core.curateCount({ less: 1, stop: 2 }), '1 video and 2 channels');
+  assert.equal(Core.curateCount({ stop: 1 }), '1 channel');
+  assert.equal(say('hold', { less: 1 }), '1 video gone from Home. YouTube isn\u2019t told yet. Pointing here stops the clock.');
+  assert.equal(say('hold', { less: 2, stop: 1, waiting: true }), '2 videos and 1 channel gone from Home. YouTube isn\u2019t told yet. The clock is waiting for you.');
+  assert.equal(say('work', { told: 3, jobs: 9 }), 'Telling YouTube 3 of 9');
+  assert.equal(say('halt', { less: 1, back: 5 }), 'Stopped. 5 videos came back. YouTube was told: not interested in 1 video.');
+  assert.equal(say('halt', { back: 1 }), 'Stopped. 1 video came back. YouTube was told nothing.');
+  assert.equal(say('done', { less: 2, stop: 1 }), 'YouTube was told: not interested in 2 videos, don\u2019t recommend 1 channel. To undo later, clear all your feedback in');
+  assert.equal(say('done', { stop: 1, back: 1 }), 'YouTube didn\u2019t take 1 video. It\u2019s back. YouTube was told: don\u2019t recommend 1 channel.');
 });

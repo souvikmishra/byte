@@ -3,7 +3,7 @@
 // the card menu of ./home-menu.js.
 const { test, expect } = require('@playwright/test');
 const { feed, cards, lockup } = require('./feed');
-const { cardMenu, pictures, LABELS } = require('./home-menu');
+const { cardMenu, pictures, LABELS, pointAt, choose } = require('./home-menu');
 
 const AGES = ['2d', '5h', '3w', '1w', '4mo', '6d'], CHANNELS = ['Desk Theory', 'Transit Notes', 'Volt Lab', 'Far North', 'Pixel Sprint'];
 const id = i => `feedvideo${String(i).padStart(2, '0')}`;
@@ -40,11 +40,11 @@ async function pick(page, ...list) {
   await page.locator('.byte-cta').click();
   await expect(face(page, 'pick')).toBeVisible();
   await still(page);
-  for (const i of list) await card(page, i).click({ position: { x: 200, y: 20 } });
+  for (const i of list) await choose(page, card(page, i));
 }
 async function remove(page) {
   await next(page).click();
-  await face(page, 'check').getByRole('button', { name: 'Remove', exact: true }).click();
+  await face(page, 'check').getByRole('button', { name: /^Remove .* from Home$/ }).click();
   await page.mouse.move(3, 3);
   await expect(face(page, 'hold')).toBeVisible();
 }
@@ -73,7 +73,7 @@ for (const [name, stored] of [['grid', {}], ['list', LIST]]) {
   });
 }
 
-test('list: the mark is left of the title, like in a mail app, and nothing moves', async ({ page }) => {
+test('list: the choices and the label sit at the row’s end, in place of its numbers, and nothing moves', async ({ page }) => {
   await open(page, LIST);
   await page.locator('#byte-insight .byte-ib-toggle').first().click(); // Curate opens the channel list: open it first
   await still(page);
@@ -81,19 +81,23 @@ test('list: the mark is left of the title, like in a mail app, and nothing moves
   const before = await spots();
   await pick(page, 2);
   expect(await spots()).toEqual(before);
-  const mark = await card(page, 2).evaluate(c => { const s = getComputedStyle(c, '::before'), b = c.getBoundingClientRect(); return { x: b.left + parseFloat(s.left), right: b.left + parseFloat(s.left) + parseFloat(s.width), title: c.querySelector('h3 a').getBoundingClientRect().left, top: parseFloat(s.top), size: s.width, menu: getComputedStyle(c.querySelector('.ytLockupMetadataViewModelMenuButton')).visibility }; });
-  expect(mark).toMatchObject({ top: 16, size: '16px', menu: 'hidden' });
-  expect(mark.x).toBeGreaterThanOrEqual(0); // on the page, at YouTube's narrowest margin
-  expect(mark.title - mark.right).toBeGreaterThanOrEqual(6);
-  await page.mouse.click(mark.x + 3, (await card(page, 2).boundingBox()).y + 24); // on the mark itself, outside the row
-  await expect(card(page, 2)).not.toHaveAttribute('data-byte-pick', '');
-  await page.mouse.click(mark.x + 3, (await card(page, 2).boundingBox()).y + 24);
-  await expect(card(page, 2)).toHaveAttribute('data-byte-pick', '');
-  // Picked: the row and its mark take the accent.
-  for (const pseudo of [null, '::before']) {
-    const [picked, free] = await Promise.all([2, 3].map(i => card(page, i).evaluate((c, p) => getComputedStyle(c, p).backgroundColor, pseudo)));
-    expect(picked).not.toBe(free);
+  const look = i => card(page, i).evaluate(c => { const s = getComputedStyle(c, '::before'), see = q => getComputedStyle(c.querySelector(q)).visibility; return { label: s.content, right: s.right, numbers: ['yt-thumbnail-bottom-overlay-view-model', '.ytContentMetadataViewModelMetadataTextLastPart', '.ytLockupMetadataViewModelMenuButton'].map(see), title: see('h3 a'), channel: see('.ytAttributedStringLink'), back: getComputedStyle(c).backgroundColor }; });
+  await page.mouse.move(3, 3);
+  const picked = await look(2), free = await look(3);
+  expect(picked).toMatchObject({ label: '"Not interested"', right: '12px', numbers: ['hidden', 'hidden', 'hidden'], title: 'visible', channel: 'visible' });
+  expect(free).toMatchObject({ label: 'none', numbers: ['visible', 'visible', 'hidden'] });
+  expect(picked.back).not.toBe(free.back);
+  // Both choices fit in the row, clear of the channel's name.
+  await pointAt(page, card(page, 3));
+  const row = await card(page, 3).boundingBox(), name = await card(page, 3).locator('.ytAttributedStringLink').boundingBox();
+  for (const act of ['less', 'stop']) {
+    const b = await page.locator(`.byte-ask button[data-act="${act}"]`).boundingBox();
+    expect(b.y).toBeGreaterThanOrEqual(row.y);
+    expect(b.y + b.height).toBeLessThanOrEqual(row.y + row.height);
+    expect(b.x).toBeGreaterThan(name.x + name.width);
+    expect(b.x + b.width).toBeLessThanOrEqual(row.x + row.width);
   }
+  expect(await spots()).toEqual(before);
 });
 
 test('list: a removed row falls to dust, it doesn’t just go blank', async ({ page }) => {
@@ -101,7 +105,7 @@ test('list: a removed row falls to dust, it doesn’t just go blank', async ({ p
   await pick(page, 0, 3);
   await next(page).click();
   await page.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); }; });
-  await face(page, 'check').getByRole('button', { name: 'Remove', exact: true }).click();
+  await face(page, 'check').getByRole('button', { name: /^Remove .* from Home$/ }).click();
   await expect(page.locator('#byte-dust')).toBeVisible();
   const drawn = await page.evaluate(() => window.__drawn);
   for (const words of ['This Changed Everything!', 'Desk Theory', '1K', '2d', '6:10', 'Video number 3']) expect(drawn).toContain(words);

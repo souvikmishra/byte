@@ -1741,10 +1741,12 @@
     .byte-go[data-s="done"] { pointer-events: none; }
 
     /* Curate's screen: a moving picture, its button, then groups to start with. */
-    .byte-pic { padding: 12px 6px 0; }
+    .byte-pic { width: 292px; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 14px 6px 0; }
     .byte-cu { --g3: color-mix(in srgb, var(--byte-ink2) 30%, var(--byte-pop)); }
-    .byte-pic-c { display: grid; padding: 8px 12px 0; text-align: center; font: 500 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; }
-    .byte-pic-c span { grid-area: 1 / 1; opacity: 0; }
+    .byte-rules { padding: 8px 8px 0; }
+    .byte-rule { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 12px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); transition: background-color 200ms; }
+    .byte-rule[data-on] { background: var(--byte-tint); }
+    .byte-rule b { display: block; font-weight: 600; font-size: 13.5px; line-height: 18px; color: var(--byte-ink); }
     .byte-tools .byte-cta { display: block; min-width: 146px; height: 36px; margin: 14px auto 16px; padding: 0 18px; border-radius: 18px; background: color-mix(in srgb, var(--byte-ring) 94%, #000); color: var(--byte-on, #000); font-weight: 600; }
     .byte-tools .byte-cta:active { transform: scale(.97); }
     .byte-tools .byte-cta:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 2px; box-shadow: none; }
@@ -1784,7 +1786,7 @@
     .byte-map-ways { display: flex; flex-wrap: wrap; gap: 2px; margin: 10px -8px 0; padding-top: 10px; border-top: 1px solid var(--byte-line); }
     .byte-map-ways button { height: 28px; padding: 0 10px; border-radius: 8px; color: var(--byte-ink2); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
     .byte-map-ways button[aria-pressed="true"] { background: var(--byte-tint2); color: var(--byte-ink); }
-    @media (prefers-reduced-motion: reduce) { .byte-map-cells i, .byte-go, .byte-go *, #byte-insight .byte-tile-loose { transition: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .byte-map-cells i, .byte-go, .byte-go *, #byte-insight .byte-tile-loose, .byte-rule { transition: none !important; } }
   `;
 
   let tools = null; // while open: { menu, see, off, tab, face: 'demo' | 'load' | 'map', cells }
@@ -2278,68 +2280,98 @@
   }
 
   // ── Curate (KIV-3) ────────────────────────────────────
-  // Pick (cards, channels, groups) → check → gone, with 8 seconds to undo →
-  // tell YouTube through its own card menu. Everything after the menu's card
-  // happens in a dock at the bottom of the screen. Nothing is added to a card
-  // or to #contents: picks and removals are attributes, the rest is CSS.
+  // Pick → review → gone, with 8 seconds to undo → tell YouTube through its own
+  // card menu. There are two choices, YouTube's own: "Not interested" (less: one
+  // video) and "Don't recommend channel" (stop). Each has one name, one icon and
+  // one colour wherever it shows (KIV-104). Both show, by name, on the card you
+  // point at (the ask, one element on the body laid over the card); the rest is in
+  // a dock at the bottom. Nothing is added to a card or to #contents: picks and
+  // removals are attributes, the rest is CSS.
   // Rules and words: Core.curate*, Core.undo*.
 
   const C = Core.CURATE;
   const CURATE_CSS_ID = 'byte-curate-css';
   const DOCK_ID = 'byte-curate';
-  const PICK = 'data-byte-pick';
+  const PICK = 'data-byte-pick'; // 'less' or 'stop': what the card is picked for
+  const NEAR = 'data-byte-near'; // the same, for what the choice you point at would take
+  const ASK = 'data-byte-ask';   // the card whose choices show
   const CARD = `ytd-rich-grid-renderer ${L.CARD}`;
   const BAR_CHANNELS = BAR_LINKS.map(sel => `#${INSIGHT_BAR_ID} ${sel}`).join(', ');
   const FONT = `-apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif`;
-  const TICK_SHAPE = 'polygon(21% 52%, 30% 43%, 43% 56%, 70% 28%, 79% 37%, 43% 74%)';
+  const SIGNS = Object.freeze({
+    less: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M5.8 5.8l12.4 12.4',
+    stop: 'M9.5 4.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2M2.8 19.5c.5-3.7 3.2-5.7 6.7-5.7 1.5 0 2.9.4 4 1.1M15.2 18.6h6.3',
+  });
+  const signCSS = (act, ink) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${ink}' stroke-width='2.4' stroke-linecap='round'><path d='${SIGNS[act]}'/></svg>`)}")`;
   const ROW = `html[data-byte-curate] ${LIST.card}`;
   const NO_PICK = 'data-byte-nopick'; // a card with no video in it
   // A card's inside, by name: after `html[data-byte-curate]`, `> *` or :has() would
   // make the browser style all of YouTube again at every stage.
   const INSIDE = ':is(yt-lockup-view-model, #content)';
   const curateCSS = (accent, list) => `
-    :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; }
+    :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-stop: #fff; --byte-stop-on: #111; --byte-stop-sign: ${signCSS('stop', '#111')}; }
+    html:not([dark]) { --byte-stop: #18181b; --byte-stop-on: #fff; --byte-stop-sign: ${signCSS('stop', '#fff')}; }
     ${Core.buildGoneCSS(GONE)}
     [data-byte-dust] { visibility: hidden; }
 
-    /* Picking: a card is one big button; what's inside it (links, hover previews) rests. */
-    html[data-byte-curate] ${CARD} { position: relative; cursor: pointer; }
+    /* Picking: what's inside a card (links, hover previews) rests. A picked card says what for. */
+    html[data-byte-curate] ${CARD} { position: relative; cursor: default; }
     html[data-byte-curate] ${CARD} > ${INSIDE} { pointer-events: none; transition: opacity 150ms; }
-    html[data-byte-curate] ${CARD}::before, html[data-byte-curate] ${CARD}::after { content: ''; position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; pointer-events: none; }
-    html[data-byte-curate] ${CARD}::before { border: 1.5px solid #fff; background: rgba(0, 0, 0, .45); }
-    html[data-byte-curate] ${CARD}[${PICK}]::before { border-color: transparent; background: var(--byte-pick); }
-    html[data-byte-curate] ${CARD}::after { opacity: 0; border-radius: 0; background: var(--byte-pick-on); clip-path: ${TICK_SHAPE}; }
-    html[data-byte-curate] ${CARD}[${PICK}]::after { opacity: 1; }
+    html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; font: 600 12.5px/16px ${FONT}; pointer-events: none; }
+    html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background: var(--byte-pick) ${signCSS('less', accent.onAccent)} 9px 50% / 16px no-repeat; color: var(--byte-pick-on); }
+    html[data-byte-curate] ${CARD}[${PICK}="stop"]::before { content: ${Core.cssString(actName('stop'))}; background: var(--byte-stop) var(--byte-stop-sign) 9px 50% / 16px no-repeat; color: var(--byte-stop-on); }
+    html[data-byte-curate] ${CARD}[${ASK}]::before { visibility: hidden; }
     ${CARD}[${PICK}] > * { opacity: .45; }
-    ${CARD}[${NO_PICK}] { opacity: .35; cursor: default; }
-    html[data-byte-curate] ${CARD}[${NO_PICK}]::before { display: none; }
+    ${CARD}[${NO_PICK}] { opacity: .35; }
     html[data-byte-curate] ${CARD}:focus-within { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
-    html[data-byte-curate="check"] ${CARD} { cursor: default; }
+    html[data-byte-curate] ${CARD}[${NEAR}] { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
+    html[data-byte-curate] ${CARD}[${NEAR}="stop"] { outline-color: var(--byte-stop); }
+
+    /* A choice's icon, in its colour. */
+    .byte-sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--byte-pick); color: var(--byte-pick-on); }
+    .byte-sign[data-act="stop"] { background: var(--byte-stop); color: var(--byte-stop-on); }
+    .byte-sign svg { display: block; width: 63%; height: 63%; margin: 0; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+    /* The two choices, over the card you point at. Under the header's glass (2018). */
+    .byte-ask { position: absolute; z-index: 2010; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 8px; container: byte-ask / inline-size; pointer-events: none; }
+    .byte-ask * { box-sizing: border-box; }
+    .byte-ask button { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px 12px 4px 10px; border: 0; border-radius: 12px; background: rgba(20, 20, 22, .94); color: #fff; font: 600 13px/17px ${FONT}; text-align: left; cursor: pointer; pointer-events: auto; outline: none; }
+    .byte-ask button[hidden] { display: none; }
+    .byte-ask button:hover { background: #38383d; }
+    .byte-ask button:focus-visible { box-shadow: 0 0 0 2px #111, 0 0 0 4px #fff; }
+    .byte-ask .byte-sign { width: 24px; height: 24px; }
+    .byte-ask .byte-sign[data-act="stop"] { background: #fff; color: #111; }
+    .byte-ask button > span:last-child { min-width: 0; }
+    .byte-ask small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; font-weight: 400; color: #c4c4ca; }
+    .byte-ask [aria-pressed="true"] { background: var(--byte-pick); color: var(--byte-pick-on); }
+    .byte-ask [data-act="stop"][aria-pressed="true"] { background: #fff; color: #111; }
+    .byte-ask [aria-pressed="true"] :is(small, .byte-sign, .byte-sign[data-act="stop"]) { background: none; color: inherit; }
+    @container byte-ask (max-width: 215px) { .byte-ask button { min-height: 36px; gap: 6px; padding: 3px 7px; font-size: 12px; line-height: 15px; } .byte-ask small { display: none; } .byte-ask .byte-sign { width: 20px; height: 20px; } }
+
+    /* The channel bar: a click on a channel is "Don't recommend channel". */
     #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av { position: relative; }
-    #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av::before, #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av::after { content: ''; position: absolute; inset: 0; box-sizing: border-box; border: 1.5px solid rgba(255, 255, 255, .9); border-radius: 50%; background: rgba(0, 0, 0, .5); }
-    #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av::after { opacity: 0; border: 0; border-radius: 0; background: var(--byte-pick-on); clip-path: ${TICK_SHAPE}; }
-    #${INSIGHT_BAR_ID} [aria-checked="true"] .byte-av::before { border-color: transparent; background: var(--byte-ring); }
-    #${INSIGHT_BAR_ID} [aria-checked="true"] .byte-av::after { opacity: 1; }
+    #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av::before { content: ''; position: absolute; inset: 0; box-sizing: border-box; border: 1.5px solid rgba(255, 255, 255, .9); border-radius: 50%; background: rgba(0, 0, 0, .5); }
+    #${INSIGHT_BAR_ID} [aria-checked="true"] .byte-av::before { inset: -1px; border: 0; background: var(--byte-stop) var(--byte-stop-sign) 50% / 17px no-repeat; }
     /* One-video names: the mark is on their left, in the space beside them, so no name moves. */
     #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"] { position: relative; box-sizing: border-box; max-width: calc(100% + 21px); margin-left: -21px; padding-left: 21px; }
-    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"]::before, #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"]::after { content: ''; position: absolute; left: 0; top: 5px; box-sizing: border-box; width: 15px; height: 15px; border: 1.5px solid var(--byte-ink2); border-radius: 50%; }
-    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"]::after { opacity: 0; border: 0; border-radius: 0; background: var(--byte-pick-on); clip-path: ${TICK_SHAPE}; }
+    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"]::before { content: ''; position: absolute; left: 0; top: 5px; box-sizing: border-box; width: 15px; height: 15px; border: 1.5px solid var(--byte-ink2); border-radius: 50%; }
     #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"] { color: var(--byte-ink); }
-    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"]::before { border-color: transparent; background: var(--byte-ring); }
-    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"]::after { opacity: 1; }
+    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"]::before { border: 0; background: var(--byte-stop) var(--byte-stop-sign) 50% / 12px no-repeat; }
 
     ${!list ? '' : `
-    /* In List view the mark is left of the title, in the page's margin (12px or
-       more), so nothing moves. The row's colour reaches out under it. */
-    ${ROW}::before, ${ROW}::after { left: -11px; top: calc(50% - 8px); width: 16px; height: 16px; }
-    ${ROW}::before { pointer-events: auto; }
-    ${ROW} { --byte-row: transparent; box-shadow: inset 0 -1px var(--yt-sys-color-baseline--outline, rgba(255, 255, 255, .1)), -12px 0 var(--byte-row) !important; }
-    ${ROW}:is(:hover, :focus-within) { --byte-row: color-mix(in srgb, var(--yt-sys-color-baseline--text-primary, #f1f1f1) 5%, transparent); }
-    ${ROW}:not([${PICK}])::before { border-color: color-mix(in srgb, var(--yt-sys-color-baseline--text-primary, #f1f1f1) 45%, transparent); background: none; }
-    ${ROW} .ytLockupMetadataViewModelMenuButton { visibility: hidden; }
-    ${ROW}[${PICK}][${PICK}] { --byte-row: color-mix(in srgb, var(--byte-pick) 16%, transparent); background: var(--byte-row) !important; }
+    /* In List view the names sit at the row's right end, in place of its numbers. */
+    ${ROW}[${PICK}]::before { left: auto; right: 12px; top: calc(50% - 14px); white-space: nowrap; }
+    ${ROW}:is([${PICK}], [${ASK}]) :is(yt-thumbnail-bottom-overlay-view-model, .ytContentMetadataViewModelMetadataRow > :not(:first-child), .ytContentMetadataViewModelMetadataRow + .ytContentMetadataViewModelMetadataRow > *), ${ROW} .ytLockupMetadataViewModelMenuButton { visibility: hidden; }
+    ${ROW}[${PICK}][${PICK}] { background: color-mix(in srgb, var(--byte-pick) 16%, transparent) !important; }
+    ${ROW}[${PICK}="stop"][${PICK}] { background: color-mix(in srgb, var(--byte-stop) 12%, transparent) !important; }
     ${LIST.card}[${PICK}][${PICK}] > * { opacity: .6; }
-    ${ROW}:focus-within { outline-offset: -3px; border-radius: 6px; }`}
+    ${ROW}[${NEAR}] { outline: none; border-radius: 0; background: color-mix(in srgb, var(--yt-sys-color-baseline--text-primary, #f1f1f1) 9%, transparent) !important; }
+    ${ROW}[${NEAR}][${PICK}][${PICK}] { background: color-mix(in srgb, var(--byte-pick) 24%, transparent) !important; }
+    ${ROW}[${NEAR}][${PICK}="stop"][${PICK}] { background: color-mix(in srgb, var(--byte-stop) 19%, transparent) !important; }
+    ${ROW}:focus-within { outline-offset: -3px; border-radius: 6px; }
+    .byte-ask { flex-direction: row; align-items: center; justify-content: flex-end; }
+    .byte-ask button { min-height: 34px; gap: 7px; padding: 0 11px 0 5px; border-radius: 17px; font-size: 12.5px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+    .byte-ask small { display: none; }`}
 
     /* YouTube's menu while BYTE uses it. */
     html[data-byte-quiet] ${C.POPUP} { opacity: 0 !important; pointer-events: none !important; }
@@ -2354,9 +2386,10 @@
     .byte-dock * { box-sizing: border-box; }
     .byte-sheet { position: relative; overflow: hidden; border-radius: 22px; background: var(--sh); color: var(--i1); box-shadow: 0 0 0 1px var(--ln), 0 18px 44px -12px rgba(0, 0, 0, .5); font: 400 13.5px/18px ${FONT}; }
     .byte-dk { position: absolute; left: 0; right: 0; bottom: 0; min-height: 52px; padding: 10px 10px 10px 18px; }
-    .byte-dk p { margin: 0; padding-right: 180px; line-height: 32px; color: var(--i2); font-variant-numeric: tabular-nums; }
-    .byte-dk:is(.byte-d-hold, .byte-d-work, .byte-d-halt, .byte-d-done) p { padding-right: 100px; }
-    .byte-dk p b { font-weight: 600; color: var(--i1); }
+    .byte-dk p { margin: 0; color: var(--i2); font-variant-numeric: tabular-nums; }
+    .byte-dk p b { display: block; font-weight: 600; color: var(--i1); }
+    .byte-dk a { color: var(--i1); text-underline-offset: 2px; border-radius: 3px; outline: none; }
+    .byte-dk a:focus-visible { box-shadow: 0 0 0 2px var(--i1); }
     .byte-dk small { display: block; font: 400 12.5px/17px ${FONT}; color: var(--i2); }
     .byte-dk button { height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--bt); color: inherit; font: 600 13px ${FONT}; cursor: pointer; outline: none; }
     .byte-dk button:active { transform: scale(.97); }
@@ -2364,13 +2397,23 @@
     .byte-dk button:focus-visible { box-shadow: 0 0 0 2px var(--sh), 0 0 0 4px var(--i1); }
     .byte-dk button.byte-next { min-width: 82px; background: var(--i1); color: var(--sh); }
     .byte-dk svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .byte-dk-bs { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+    .byte-dk-ln { display: flex; align-items: center; gap: 14px; padding: 3px 0; }
+    .byte-dk-ln p { flex: 1; }
     .byte-dk-s { display: inline-block; min-width: 1ch; margin-left: 7px; opacity: .7; font-variant-numeric: tabular-nums; }
     .byte-dk-line { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ln); }
     .byte-dk-line i { display: block; height: 100%; background: var(--ring); transform-origin: 0 50%; }
     .byte-d-work .byte-dk-line i { transition: transform 300ms ease-out; }
-    .byte-dk-gp { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px -8px; }
-    .byte-dk .byte-dk-gp button { height: 28px; padding: 0 10px; border-radius: 8px; background: none; color: var(--i2); font-weight: 500; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    /* Picking: the two choices, what each takes, and how many are picked for it. */
+    .byte-dk.byte-d-pick { padding: 10px 12px 12px; }
+    .byte-ch { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; transition: background-color 120ms; }
+    .byte-ch[data-lit] { background: var(--bt); }
+    .byte-ch > span:nth-child(2) { flex: 1; min-width: 0; }
+    .byte-ch b { display: block; font: 600 14.5px/20px ${FONT}; color: var(--i1); }
+    .byte-ch em, .byte-grp em { flex: none; font: 600 13.5px/20px ${FONT}; font-variant-numeric: tabular-nums; color: var(--i1); }
+    .byte-dk-ft { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .byte-dk .byte-dk-ft small { flex: 1; padding: 0 0 0 10px; }
+    .byte-dk-gp { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 4px 44px; }
+    .byte-dk .byte-dk-gp button { height: 28px; padding: 0 9px; border-radius: 8px; background: none; color: var(--i2); font-weight: 500; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     .byte-dk .byte-dk-gp button:hover { background: var(--bt); }
     .byte-dk .byte-dk-gp button[aria-pressed="true"] { background: var(--ring); color: var(--on); }
 
@@ -2378,60 +2421,56 @@
     .byte-dk header { position: relative; height: 32px; }
     .byte-dk h2 { margin: 0; font: 600 17px/32px ${FONT}; color: var(--i1); font-variant-numeric: tabular-nums; }
     .byte-dk .byte-back { position: absolute; left: 0; top: 0; width: 32px; padding: 0; }
-    .byte-film { position: relative; height: 158px; margin: 14px -14px 8px; overflow: clip; }
-    .byte-reel { display: flex; gap: 8px; height: 180px; padding: 5px 14px 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
-    .byte-reel::before, .byte-reel::after { content: ''; margin: auto; }
-    .byte-vd { flex: none; width: 176px; text-align: left; }
-    .byte-vd > div { position: relative; height: 99px; overflow: hidden; border-radius: 10px; background: var(--bt); }
-    .byte-vd[data-hi] > div { box-shadow: 0 0 0 2px var(--sh), 0 0 0 4px var(--ring); }
+    /* The review: one box per choice. */
+    .byte-mid { max-height: min(510px, calc(100vh - 250px)); min-height: 120px; margin: 0 -14px; padding: 0 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; text-align: left; }
+    .byte-grp { margin-top: 12px; padding: 13px 14px 6px; border-radius: 16px; background: color-mix(in srgb, var(--bt) 60%, transparent); }
+    .byte-grp h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 15px/20px ${FONT}; color: var(--i1); }
+    .byte-grp h3 > span:nth-child(2) { flex: 1; min-width: 0; }
+    .byte-grp em { color: var(--i2); }
+    .byte-dk .byte-grp > p { margin: 5px 0 9px; }
+    .byte-dk .byte-grp :is(.byte-keep, .byte-just) { flex: none; height: 28px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
+    .byte-film { position: relative; margin: 0 -14px; overflow: clip; }
+    .byte-reel { display: flex; gap: 8px; padding: 2px 14px 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    .byte-vd { flex: none; width: 138px; }
+    .byte-vd > div { position: relative; height: 78px; overflow: hidden; border-radius: 9px; background: var(--bt); }
     .byte-vd img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .byte-vd > div > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(0, 0, 0, .6); opacity: 0; transition: opacity 120ms; }
-    .byte-vd:hover > div > span, .byte-vd:focus-within > div > span { opacity: 1; }
-    .byte-dk .byte-vd button { height: 28px; padding: 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .2); color: #fff; font-size: 12px; }
-    .byte-dk .byte-vd button:hover { background: #fff; color: #111; }
-    .byte-dk .byte-vd button:focus-visible { box-shadow: 0 0 0 2px #fff; }
-    .byte-vd small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; margin-top: 7px; font-size: 12px; line-height: 16px; }
-    .byte-dk .byte-arrow { position: absolute; top: 38px; width: 32px; padding: 0; background: #fff; color: #111; box-shadow: 0 2px 10px rgba(0, 0, 0, .4); opacity: 0; }
+    .byte-dk .byte-vd .byte-keep { position: absolute; right: 5px; top: 5px; height: 24px; padding: 0 9px; background: rgba(0, 0, 0, .74); color: #fff; font-size: 12px; }
+    .byte-dk .byte-vd .byte-keep:hover { background: #fff; color: #111; }
+    .byte-dk .byte-vd .byte-keep:focus-visible { box-shadow: 0 0 0 2px #fff; }
+    .byte-vd small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 5px; font-size: 12px; line-height: 16px; }
+    .byte-dk .byte-arrow { position: absolute; top: 25px; width: 32px; padding: 0; background: #fff; color: #111; box-shadow: 0 2px 10px rgba(0, 0, 0, .4); opacity: 0; }
     .byte-film:hover .byte-arrow { opacity: 1; }
     .byte-dk .byte-arrow:disabled { opacity: 0; pointer-events: none; }
     .byte-arrow[data-go="-1"] { left: 8px; }
     .byte-arrow[data-go="1"] { right: 8px; }
-    .byte-efs { max-height: min(246px, calc(100vh - 420px)); min-height: 110px; margin: 0 -4px; overflow-y: auto; scrollbar-width: none; }
-    .byte-ef { position: relative; margin-top: 2px; border-radius: 14px; text-align: left; }
-    .byte-ef[data-on], .byte-ef[data-hi], .byte-ef:hover { background: var(--bt); }
-    .byte-dk .byte-ef-h { display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; padding: 0 48px 0 12px; border-radius: 14px; background: none; text-align: left; }
-    .byte-dk .byte-ef-h:active { transform: none; }
-    .byte-dk .byte-ef-h:focus-visible { box-shadow: inset 0 0 0 2px var(--i1); }
-    .byte-ef-n { flex: 1; min-width: 0; }
-    .byte-ef-n > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .byte-ef-n b { display: block; font: 600 14px/20px ${FONT}; }
-    .byte-ef em { font: 500 13px ${FONT}; font-variant-numeric: tabular-nums; color: var(--i2); }
-    .byte-ef-p { flex: none; display: flex; justify-content: center; width: 52px; }
-    .byte-ef-p > * { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--sh); }
-    .byte-ef-p > span { display: grid; place-items: center; background: hsl(var(--h) 26% 30%); color: #fff; font: 600 11px ${FONT}; }
-    .byte-ef-p > [data-v] { width: 36px; height: 22px; border-radius: 5px; }
-    .byte-ef-p > [data-v] + [data-v] { margin-left: -28px; }
-    .byte-dk .byte-keep { position: absolute; right: 10px; top: 12px; width: 28px; height: 28px; padding: 0; background: none; color: var(--i2); }
-    .byte-dk .byte-keep:hover { background: var(--bt); color: var(--i1); }
-    .byte-keep svg { width: 15px; height: 15px; }
-    .byte-op { height: 0; overflow: hidden; padding: 0 12px 0 76px; opacity: 0; transition: height 260ms var(--ease), opacity 160ms; }
-    .byte-ef[data-on] .byte-op { height: 62px; opacity: 1; }
-    .byte-op > small { margin-top: 6px; }
-    .byte-sg { display: flex; gap: 4px; padding: 1px 0 0 2px; margin-left: -5px; }
-    .byte-dk .byte-sg button { height: 27px; padding: 0 11px; border-radius: 8px; background: none; color: var(--i2); font-size: 12.5px; box-shadow: inset 0 0 0 1px var(--ln); }
-    .byte-dk .byte-sg button:hover { background: var(--bt); color: var(--i1); }
-    .byte-dk .byte-sg button[aria-pressed="true"] { background: var(--ring); color: var(--on); box-shadow: none; }
-    .byte-dk .byte-sg button:focus-visible { box-shadow: inset 0 0 0 2px var(--i1); }
+    .byte-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 11px; padding: 9px 0; border-top: 1px solid var(--ln); }
+    .byte-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/19px ${FONT}; color: var(--i1); }
+    .byte-row > :first-child { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+    .byte-row > span:first-child { background: hsl(var(--h) 26% 30%); color: #fff; font: 600 12px ${FONT}; }
+    .byte-now { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 7px; }
+    .byte-now > span { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+    .byte-now img { width: 48px; height: 28px; border-radius: 5px; object-fit: cover; background: var(--bt); }
+    .byte-dk .byte-grp .byte-just { display: flex; align-items: center; gap: 6px; padding: 0 11px 0 8px; border-radius: 9px; background: none; box-shadow: inset 0 0 0 1px var(--ln); color: var(--i2); }
+    .byte-dk .byte-just:hover { background: var(--bt); color: var(--i1); }
+    .byte-dk .byte-just:focus-visible { box-shadow: inset 0 0 0 2px var(--i1); }
+    .byte-dk .byte-just svg { width: 15px; height: 15px; margin: 0; stroke-width: 2.4; }
     .byte-dk button.byte-big { width: 100%; height: 42px; margin-top: 14px; border-radius: 21px; font-size: 14px; }
     .byte-d-check > small { margin-top: 10px; }
     @media (prefers-reduced-motion: reduce) { .byte-dock *, html[data-byte-curate] ${CARD} > ${INSIDE} { transition: none !important; } }
   `;
 
-  // While Curate is on: { stage, picks: Core.curatePicks,
-  // acts: chosen per channel, feed: readFeed's videos, off }, then { jobs, ids }.
+  // While Curate is on: { stage, picks: Core.curatePicks, feed: readFeed's videos,
+  // note: a word on the last click, off }, then { jobs, ids }.
   let curate = null;
   const gone = new Set(); // videos hidden from Home in this tab
-  let labels = null;      // YouTube's own words for the menu entries
+  let labels = null;      // YouTube's own words for the menu entries, { less, stop }
+  function readLabels() {
+    if (!labels) labels = Core.curateLabels([...document.scripts].map(x => x.text).find(t => t.includes('ytInitialData') && t.includes('listItemViewModel')));
+    return labels;
+  }
+  const actName = act => readLabels()[act].replace(/'/g, '\u2019');
+  const strokes = d => { const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); svg.append(svgEl('path', { d })); return svg; };
+  const actSign = act => el('span', { class: 'byte-sign', 'data-act': act, 'aria-hidden': 'true' }, [strokes(SIGNS[act])]);
 
   const curateFeed = () => readFeed(true).filter(v => v.id);
   const homeCards = () => [...activePage().querySelectorAll(L.CARD)];
@@ -2446,14 +2485,14 @@
 
   // Curate's screen in Tools. all: the whole feed is there, so groups can be offered.
   function curateFace(all) {
-    const face = el('div', { class: 'byte-cu' }, [curatePicture()]);
+    const face = el('div', { class: 'byte-cu' }, curatePicture());
     face.toggleAttribute('data-all', all);
     const start = (label, ids, attrs, group) => {
       const b = el('button', { type: 'button', ...attrs }, label);
       b.addEventListener('click', e => { closeTools(); startCurate(ids, !e.detail, group); });
       return b;
     };
-    face.append(start(['Pick videos'], [], { class: 'byte-cta' }));
+    face.append(start(['Start picking'], [], { class: 'byte-cta' }));
     if (!all) return face;
     const feed = curateFeed(), groups = Core.curateGroups(feed);
     if (groups.length) {
@@ -2468,80 +2507,66 @@
     return face;
   }
 
-  // How Curate works, as one moving picture on one 7 s clock: pick a channel, a
-  // video, a group; they turn to dust; the feed closes up.
+  // The two choices, and what each does, as one moving picture on one 8 s clock:
+  // one video is marked and goes, its channel stays; then a channel is marked,
+  // every video of it goes, and the feed closes up.
   function curatePicture() {
-    const CUTS = [0, 1.75, 2.9, 4.3, 6.6];
-    const lines = ['Pick a whole channel', 'or just one video', 'or a group, like the old ones', 'and your feed closes up'].map(text => el('span', null, [text])), told = [];
-    const bad = [0, 5, 10, 3, 6, 8], when = [0.85, 0.95, 1.05, 2, 3.15, 3.25], keep = Array.from({ length: 12 }, (_, i) => i).filter(i => !bad.includes(i));
-    const spot = i => [82 + (i % 4) * 49, 10 + Math.floor(i / 4) * 38];
-    const picture = clip(280, 128, 7, 3.9, (g, t, colour) => {
-      const shown = part(t, 0, 0.25) * (1 - part(t, 6.6, 6.9));
-      const tick = (x, y, from, to) => {
-        const a = part(t, from, from + 0.28, out3) * (1 - part(t, to, to + 0.25));
-        if (!a) return;
-        g.save();
-        g.globalAlpha = a;
-        g.translate(x, y);
-        g.scale(0.5 + a / 2, 0.5 + a / 2);
-        g.fillStyle = colour('--byte-ring');
-        g.beginPath();
-        g.arc(0, 0, 8, 0, 7);
-        g.fill();
-        Object.assign(g, { strokeStyle: colour('--byte-on'), lineWidth: 2, lineCap: 'round', lineJoin: 'round' });
-        g.stroke(new Path2D('m-3.6 .2 2.5 2.5 4.8-5'));
-        g.restore();
-      };
-      [30, 34, 24, 28].forEach((width, r) => {
-        const y = 20 + r * 29;
-        g.globalAlpha = shown;
-        g.fillStyle = colour(r === 1 ? '--byte-g1' : '--byte-g0');
-        g.beginPath();
-        g.arc(19, y, 7, 0, 7);
-        g.fill();
+    const rules = [['less', 'Takes one video away. Its channel stays.'], ['stop', 'The whole channel leaves Home. You stay subscribed.']]
+      .map(([act, line]) => el('div', { class: 'byte-rule' }, [actSign(act), el('span', null, [el('b', null, [actName(act)]), line])])), told = [];
+    const one = 5, all = [2, 4, 11], bad = [one, ...all], keep = Array.from({ length: 12 }, (_, i) => i).filter(i => !bad.includes(i));
+    const MARK = [0.9, 3.3, 3.55, 3.7], DUST = [1.9, 4.7, 4.8, 4.9], signs = { less: new Path2D(SIGNS.less), stop: new Path2D(SIGNS.stop) };
+    const spot = i => [20 + (i % 4) * 62, 6 + Math.floor(i / 4) * 41];
+    const picture = clip(280, 128, 8, 4.4, (g, t, colour) => {
+      const shown = part(t, 0, 0.25) * (1 - part(t, 7.6, 7.9));
+      const block = (x, y, i) => { // a video, and under it its channel
         g.fillStyle = colour('--byte-g0');
         g.beginPath();
-        g.roundRect(32, y - 2.5, width, 5, 2.5);
+        g.roundRect(x, y, 54, 24, 4);
         g.fill();
-      });
-      tick(19, 49, 0.55, 4.3);
-      g.fillStyle = colour('--byte-g0');
+        g.fillStyle = colour(all.includes(i) ? '--byte-ink2' : '--byte-g0');
+        g.beginPath();
+        g.arc(x + 4, y + 31, 3.5, 0, 7);
+        g.roundRect(x + 11, y + 29, 26, 4, 2);
+        g.fill();
+      };
       for (let i = 0; i < 12; i++) {
-        const pick = bad.indexOf(i), [x, y] = spot(i);
-        if (pick < 0) {
-          const [u, v] = spot(keep.indexOf(i)), go = part(t, 5 + i * 0.02, 5.6 + i * 0.02);
+        const k = bad.indexOf(i), [x, y] = spot(i);
+        if (k < 0) {
+          const [u, v] = spot(keep.indexOf(i)), go = part(t, 5.6 + i * 0.02, 6.2 + i * 0.02);
           g.globalAlpha = shown;
-          g.beginPath();
-          g.roundRect(x + (u - x) * go, y + (v - y) * go, 46, 28, 4);
-          g.fill();
+          block(x + (u - x) * go, y + (v - y) * go, i);
           continue;
         }
-        const d = 4.35 + pick * 0.05;
-        g.globalAlpha = shown;
-        if (t < d) {
-          g.beginPath();
-          g.roundRect(x, y, 46, 28, 4);
-          g.fill();
-        } else if (t < d + 1.4) {
-          for (let c = 0; c < 8; c++) for (let r = 0; r < 5; r++) { // the card in bits: it turns to dust
+        const d = DUST[k];
+        if (t < d) { g.globalAlpha = shown; block(x, y, i); } else if (t < d + 1.4) {
+          for (let c = 0; c < 9; c++) for (let r = 0; r < 6; r++) { // the card in bits: it turns to dust
             const h = Math.abs(Math.sin(i * 91 + c * 17.3 + r * 53.7)), go = d + c * 0.05 + h * 0.12, e = part(t, go, go + 0.75, z => z * z * (3 - 2 * z)), size = 1 - 0.7 * e;
             if (e === 1) continue;
             g.globalAlpha = 1 - e;
-            g.fillRect(x + c * 5.75 + (8 + h * 22) * e, y + r * 5.6 - (6 + ((h * 7919) % 1) * 20) * e, 6 * size, 5.85 * size);
+            g.fillStyle = colour('--byte-g0');
+            g.fillRect(x + c * 6 + (8 + h * 22) * e, y + r * 4.8 - (6 + ((h * 7919) % 1) * 20) * e, 6.2 * size, 5 * size);
           }
         }
-        tick(x + 23, y + 14, when[pick], d - 0.1);
-        g.fillStyle = colour('--byte-g0');
+        const a = part(t, MARK[k], MARK[k] + 0.28, out3) * (1 - part(t, d - 0.1, d + 0.15)), act = k ? 'stop' : 'less';
+        if (!a) continue;
+        g.save();
+        g.globalAlpha = a;
+        g.translate(x + 27, y + 12);
+        g.scale(0.5 + a / 2, 0.5 + a / 2);
+        g.fillStyle = colour(k ? '--byte-stop' : '--byte-pick');
+        g.beginPath();
+        g.arc(0, 0, 10, 0, 7);
+        g.fill();
+        g.scale(0.54, 0.54);
+        g.translate(-12, -12);
+        Object.assign(g, { strokeStyle: colour(k ? '--byte-stop-on' : '--byte-pick-on'), lineWidth: 2.6, lineCap: 'round' });
+        g.stroke(signs[act]);
+        g.restore();
       }
-      // The words, written only when they change.
-      lines.forEach((line, i) => {
-        const a = (CUTS[i] ? part(t, CUTS[i], CUTS[i] + 0.25) : part(t, 0, 0.25)) * (1 - part(t, CUTS[i + 1] - 0.05, CUTS[i + 1] + 0.15)), o = a.toFixed(2);
-        if (told[i] === o) return;
-        line.style.setProperty('opacity', told[i] = o);
-        line.style.setProperty('transform', `translateY(${((1 - a) * (t > CUTS[i + 1] - 0.05 ? -4 : 4)).toFixed(1)}px)`);
-      });
+      // The words light up with their half of the picture; written only when that changes.
+      [t > 0.7 && t < 3, t > 3.1 && t < 6.6].forEach((on, i) => { if (told[i] !== on) rules[i].toggleAttribute('data-on', told[i] = on); });
     }, 0.3);
-    return el('div', { class: 'byte-pic', 'aria-hidden': 'true' }, [picture, el('div', { class: 'byte-pic-c' }, lines)]);
+    return [el('div', { class: 'byte-pic', 'aria-hidden': 'true' }, [picture]), el('div', { class: 'byte-rules' }, rules)];
   }
 
   // ── Picking ──
@@ -2555,13 +2580,18 @@
     if (!curate || !curate.off) {
       endCurate();
       const off = new AbortController(), on = { signal: off.signal, capture: true };
-      curate = { stage: '', picks: Core.curatePicks(), acts: new Map(), feed: curateFeed(), cards: homeCards().length, all: !hasMore(), open: '', at: 0, off };
+      curate = { stage: '', picks: Core.curatePicks(), feed: curateFeed(), cards: homeCards().length, all: !hasMore(), note: '', at: [0, 0], off };
       window.addEventListener('click', onCurateClick, on);
       window.addEventListener('keydown', onCurateKey, on);
+      for (const type of ['pointerover', 'focusin']) window.addEventListener(type, onCuratePoint, on);
+      window.addEventListener('pointermove', placeAsk, { ...on, passive: true });
+      window.addEventListener('resize', dropAsk, on);
+      seenY = scrollY;
+      window.addEventListener('scroll', onCurateScroll, { ...on, passive: true });
       if (!insightExpanded && !barStuck) unfoldInsight(bar);
     }
     if (group) { if (!curate.picks.groups.has(group)) Core.pickGroup(curate.picks, group, ids); }
-    else for (const v of curate.feed) if (ids.includes(v.id) && !isPicked(v)) toggleVideo(v);
+    else for (const v of curate.feed) if (ids.includes(v.id) && !isPicked(v)) Core.pickVideo(curate.picks, v);
     setStage('pick');
     markPicks();
     if (keys) dockFace.querySelector('button').focus({ preventScroll: true });
@@ -2572,6 +2602,7 @@
     if (!curate || !curate.off) return;
     curate.off.abort();
     curate.off = null;
+    dropAsk();
     document.documentElement.removeAttribute('data-byte-curate');
     for (const card of document.querySelectorAll(`[${PICK}], [${NO_PICK}]`)) { card.removeAttribute(PICK); card.removeAttribute(NO_PICK); }
     const bar = loadBar();
@@ -2596,7 +2627,7 @@
   const isPicked = v => Core.isPicked(curate.picks, v);
   const chosen = () => curate.feed.filter(isPicked);
   const ofChannel = channel => curate.feed.filter(v => v.channel === channel);
-  const toggleVideo = v => Core.pickVideo(curate.picks, v, curate.feed);
+  const pickedChannels = () => [...curate.picks.channels].filter(channel => ofChannel(channel).length);
 
   // What a click or a key is on: a card, a channel in the bar, or neither.
   function pickTarget(e) {
@@ -2604,9 +2635,11 @@
     const link = e.target.closest(BAR_CHANNELS);
     if (link) return { channel: link.getAttribute('href') };
     const card = e.target.closest(CARD);
-    return card ? { video: curate.feed.find(v => v.card === card) || null } : null;
+    return card ? { card } : null;
   }
 
+  // A click on a channel in the bar picks the channel. A click on a card picks
+  // nothing: it could mean either choice, so it points to the two.
   function onCurateClick(e) {
     try {
       const on = pickTarget(e);
@@ -2614,9 +2647,145 @@
       e.preventDefault(); // no video or channel opens while picking
       e.stopImmediatePropagation();
       if (curate.stage !== 'pick') return;
-      if (on.channel) Core.pickChannel(curate.picks, on.channel, curate.feed); else if (on.video) toggleVideo(on.video); else return;
-      markPicks();
+      if (on.channel) {
+        curate.note = '';
+        Core.pickChannel(curate.picks, on.channel, curate.feed);
+        markPicks();
+        return;
+      }
+      showAsk(on.card);
+      if (!ask) return;
+      if (!e.detail) ask.node.firstChild.focus({ preventScroll: true }); // from the keyboard
+      else move(ask.node, [{ transform: 'none' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 200 });
     } catch (_) { endCurate(); /* fail safe: the page as it was */ }
+  }
+
+  // ── The two choices, over the card you are on ──
+  let ask = null; // { node, card, video, at: where it was put, moved: when }
+
+  function buildAsk() {
+    const node = el('div', { class: 'byte-ask', role: 'group' }, ['less', 'stop'].map(act => {
+      const b = el('button', { type: 'button', 'data-act': act }, [actSign(act), el('span', null, [actName(act), el('small', null, [''])])]);
+      b.addEventListener('click', () => choose(act));
+      return b;
+    }));
+    node.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') e.stopPropagation(); // YouTube's shortcuts
+      const [first, last] = [node.firstChild, node.lastChild.hidden ? node.firstChild : node.lastChild], on = document.activeElement;
+      if (/^Arrow/.test(e.key)) { e.preventDefault(); (on === first ? last : first).focus({ preventScroll: true }); } else if (e.key === 'Tab' && e.shiftKey && on === first) { e.preventDefault(); leaveAsk(); } else if (e.key === 'Tab' && !e.shiftKey && on === last) leaveAsk(); // and on from there
+    });
+    return node;
+  }
+
+  function choose(act) {
+    const { video } = ask, was = Core.pickedAs(curate.picks, video);
+    if (act === 'less') Core.pickVideo(curate.picks, video); else Core.pickChannel(curate.picks, video.channel, curate.feed);
+    curate.note = act === 'less' && was === 'stop' ? `${ofChannel(video.channel).filter(isPicked).length === 1 ? 'Only this video now. ' : ''}${video.name} stays.` : '';
+    markPicks();
+    pointAt(act, act === 'less' ? [video] : ofChannel(video.channel));
+  }
+
+  // The keyboard goes back to the card.
+  function leaveAsk() { const a = ask && ask.card.querySelector('h3 a, a'); if (a) a.focus({ preventScroll: true }); }
+
+  function showAsk(card) {
+    if (ask && ask.card === card && cardId(card) === ask.video.id) return;
+    const video = curate.feed.find(v => v.card === card), node = ask ? ask.node : null;
+    if (!video) { dropAsk(); return; }
+    if (ask) ask.card.removeAttribute(ASK);
+    ask = { node: node || buildAsk(), card, video, at: '' };
+    card.setAttribute(ASK, '');
+    tellAsk();
+    followAsk();
+    if (!node) document.body.appendChild(ask.node);
+  }
+
+  function dropAsk() {
+    pointAt('');
+    if (!ask) return;
+    ask.card.removeAttribute(ASK);
+    ask.node.remove();
+    ask = null;
+  }
+
+  // Laid over its card, on the page, so it scrolls with it. Written only when the card moved.
+  function placeAsk() {
+    if (!ask) return;
+    const r = ask.card.getBoundingClientRect(), box = { left: r.left + scrollX, top: r.top + scrollY, width: r.width, height: r.height }, at = Object.values(box).map(Math.round).join(' ');
+    if (ask.at === at) return;
+    ask.at = at;
+    ask.moved = performance.now();
+    for (const [k, v] of Object.entries(box)) ask.node.style.setProperty(k, `${v}px`);
+  }
+
+  // Cards slide (the channel list opens, a sort, YouTube adds something above):
+  // goes along with this one until it has stood still for a moment.
+  let following = 0;
+  function followAsk() {
+    placeAsk();
+    if (following) return;
+    const step = () => {
+      following = 0;
+      if (!ask) return;
+      placeAsk();
+      if (performance.now() - ask.moved < 400) following = requestAnimationFrame(step);
+    };
+    following = requestAnimationFrame(step);
+  }
+
+  function tellAsk() {
+    const { node, video } = ask, as = Core.pickedAs(curate.picks, video);
+    node.setAttribute('aria-label', video.title || video.name || 'This video');
+    node.lastChild.hidden = !video.channel; // a card that doesn't say whose it is
+    for (const b of node.children) {
+      const act = b.getAttribute('data-act'), small = b.querySelector('small'), line = as === act ? 'Click to take back' : act === 'less' ? 'Only this video' : `Everything from ${video.name}`;
+      b.setAttribute('aria-pressed', String(as === act));
+      if (small.textContent !== line) small.textContent = line;
+    }
+  }
+
+  // Shows what a choice would take: the cards, and its row in the dock.
+  let near = [];
+  function pointAt(act, videos = []) {
+    const cards = videos.map(v => v.card);
+    for (const c of near) if (!act || !cards.includes(c)) c.removeAttribute(NEAR);
+    for (const c of cards) if (c.getAttribute(NEAR) !== act) c.setAttribute(NEAR, act);
+    near = cards;
+    if (dockFace) for (const row of dockFace.querySelectorAll('.byte-ch')) row.toggleAttribute('data-lit', row.getAttribute('data-act') === act);
+  }
+
+  // Cards going by under a still pointer: the choices stay on theirs until the
+  // page has stood still for a moment, then go to the one you ended on.
+  const SETTLE = 120;
+  let scrolled = 0, seenY = 0, passing = null; // passing: { target, timer }
+  function onCurateScroll() { if (scrollY !== seenY) { seenY = scrollY; scrolled = performance.now(); } }
+  function afterScroll() {
+    const left = SETTLE - (performance.now() - scrolled);
+    if (left > 0) { passing.timer = setTimeout(afterScroll, left); return; }
+    const { target } = passing;
+    passing = null;
+    if (curate && target.isConnected) onCuratePoint({ type: 'pointerover', target });
+  }
+
+  function onCuratePoint(e) {
+    try {
+      if (curate.stage !== 'pick' || !(e.target instanceof Element)) return;
+      onCurateScroll(); // the browser tells of the card first, then of the scroll
+      if (e.type === 'pointerover' && performance.now() - scrolled < SETTLE) {
+        if (passing) passing.target = e.target; else passing = { target: e.target, timer: setTimeout(afterScroll, SETTLE) };
+        return;
+      }
+      if (passing) { clearTimeout(passing.timer); passing = null; }
+      if (ask && ask.node.contains(e.target)) {
+        const b = e.target.closest('button'), act = b ? b.getAttribute('data-act') : '';
+        pointAt(act, act === 'less' ? [ask.video] : act ? ofChannel(ask.video.channel) : []);
+        return;
+      }
+      // A page scrolling under a still pointer must not move the choices away from the keyboard.
+      if (e.type === 'pointerover' && ask && ask.node.querySelector(':focus-visible')) return;
+      const on = pickTarget(e);
+      if (on && on.card) { showAsk(on.card); pointAt(''); } else { dropAsk(); if (on) pointAt('stop', ofChannel(on.channel)); }
+    } catch (_) { dropAsk(); }
   }
 
   function onCurateKey(e) {
@@ -2624,7 +2793,7 @@
     if (e.key === 'Escape' && !(e.target instanceof Element && e.target.matches('input, textarea, [contenteditable]'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (curate.stage === 'check') setStage('pick'); else endCurate();
+      if (curate.stage === 'check') setStage('pick'); else if (ask && ask.node.contains(document.activeElement)) leaveAsk(); else endCurate();
     } else if (e.key === ' ' && pickTarget(e)) onCurateClick(e);
   }
 
@@ -2644,7 +2813,13 @@
       for (const c of homeCards()) if (c.hasAttribute(NO_PICK) === can.has(c)) c.toggleAttribute(NO_PICK, !can.has(c));
     }
     if (curate.all !== all && curate.stage === 'pick') { curate.all = all; setStage('pick', true); } // the groups can be offered
-    for (const v of curate.feed) if (v.card.hasAttribute(PICK) !== isPicked(v)) v.card.toggleAttribute(PICK, isPicked(v));
+    for (const v of curate.feed) {
+      const as = Core.pickedAs(curate.picks, v);
+      if ((v.card.getAttribute(PICK) || '') !== as) { if (as) v.card.setAttribute(PICK, as); else v.card.removeAttribute(PICK); }
+    }
+    if (ask) {
+      if (curate.stage !== 'pick' || !ask.card.isConnected || cardId(ask.card) !== ask.video.id) dropAsk(); else { tellAsk(); followAsk(); }
+    }
     const bar = loadBar();
     if (bar) markChannels(bar);
     if (curate.stage === 'pick') tellPicks();
@@ -2653,17 +2828,18 @@
   function markChannels(bar) {
     const picking = !!(curate && curate.off);
     for (const a of bar.querySelectorAll(BAR_LINKS.join(', '))) {
-      if (!picking) { a.removeAttribute('role'); a.removeAttribute('aria-checked'); continue; }
+      if (!picking) { for (const name of ['role', 'aria-checked', 'aria-description']) a.removeAttribute(name); continue; }
       a.setAttribute('role', 'checkbox');
+      a.setAttribute('aria-description', actName('stop'));
       a.setAttribute('aria-checked', String(curate.picks.channels.has(a.getAttribute('href'))));
     }
   }
 
   // ── The dock ──
   let dockFace = null;
-  const dockIcon = d => { const svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); svg.append(svgEl('path', { d })); return svg; };
-  const BACK_ICON = 'm14.5 6-6 6 6 6', ON_ICON = 'm9.5 6 6 6-6 6', KEEP_ICON = 'm7 7 10 10M17 7 7 17';
-  const boldly = ([before, point, after]) => [before, ...(point ? [el('b', null, [point])] : []), after];
+  const BACK_ICON = 'm14.5 6-6 6 6 6', ON_ICON = 'm9.5 6 6 6-6 6';
+  const boldly = ([point, line]) => [el('b', null, [point]), line];
+  const pressable = (label, run, attrs) => { const b = el('button', { type: 'button', ...attrs }, [].concat(label)); b.addEventListener('click', run); return b; };
 
   function getDock() {
     let dock = document.getElementById(DOCK_ID);
@@ -2679,49 +2855,60 @@
     if (dock) move(dock.firstChild, [{ transform: 'none' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 260 });
   }
 
-  // One line and one or two buttons: every stage but the check.
-  function lineFace(say, buttons, withLine) {
-    const face = el('div', null, [withLine ? el('div', { class: 'byte-dk-line' }, [el('i')]) : null, el('p', { 'aria-live': 'polite' }, boldly(say)), el('div', { class: 'byte-dk-bs' }, buttons.map(([label, run], i) => {
-      const b = el('button', { type: 'button', class: i === buttons.length - 1 ? 'byte-next' : null }, [label]);
-      b.addEventListener('click', run);
-      return b;
-    }))]);
-    return face;
-  }
+  // What happened, in two lines, and a button: every stage after Remove.
+  const lineFace = (say, label, run, withLine) => el('div', null, [
+    withLine ? el('div', { class: 'byte-dk-line' }, [el('i')]) : null,
+    el('div', { class: 'byte-dk-ln' }, [el('p', { 'aria-live': 'polite' }, boldly(say)), pressable(label, run, { class: 'byte-next' })]),
+  ]);
+  // How many videos and channels these jobs are for.
+  const tally = jobs => ({ less: jobs.filter(j => j.act === 'less').length, stop: jobs.filter(j => j.act === 'stop').length });
+  const heard = () => ({ ...tally(curate.jobs.filter(j => j.told)), back: curate.back });
 
   const DOCK_FACES = {
+    // The two choices, always both, with what is picked for each.
     pick() {
-      const face = lineFace(['', '', ''], [['Cancel', () => endCurate()], ['Next', () => {
-        if (chosen().length) { setStage('check'); return; }
-        endCurate(); // nothing picked and not all loaded: the button says Analyze first
-        openTools();
-        startLoad();
-      }]]);
-      if (!hasMore()) {
-        const groups = Core.curateGroups(curate.feed);
-        if (groups.length) face.prepend(el('div', { class: 'byte-dk-gp', role: 'group', 'aria-label': 'Groups' }, groups.map(g => {
-          const ids = g.ids.map(i => curate.feed[i].id), b = el('button', { type: 'button' }, [`${g.name} ${ids.length}`]);
+      const row = act => el('div', { class: 'byte-ch', 'data-act': act }, [actSign(act), el('span', null, [el('b', null, [actName(act)]), el('small', null, [''])]), el('em')]);
+      const groups = hasMore() ? [] : Core.curateGroups(curate.feed);
+      return el('div', null, [
+        row('less'),
+        groups.length ? el('div', { class: 'byte-dk-gp', role: 'group', 'aria-label': `${actName('less')}: groups` }, groups.map(g => {
+          const ids = g.ids.map(i => curate.feed[i].id), b = pressable(`${g.name} ${ids.length}`, () => { curate.note = ''; Core.pickGroup(curate.picks, g.id, ids); markPicks(); });
           b.byteOn = () => curate.picks.groups.has(g.id);
-          b.addEventListener('click', () => { Core.pickGroup(curate.picks, g.id, ids); markPicks(); });
           return b;
-        })));
-      }
-      return face;
+        })) : null,
+        row('stop'),
+        el('div', { class: 'byte-dk-ft' }, [el('small', { role: 'status' }, ['']), pressable('Cancel', () => endCurate()), pressable('Review', () => {
+          curate.note = '';
+          if (chosen().length) { setStage('check'); return; }
+          endCurate(); // nothing picked and not all loaded: the button says Analyze first
+          openTools();
+          startLoad();
+        }, { class: 'byte-next' })]),
+      ]);
     },
     check: checkFace,
-    hold: () => lineFace(Core.curateSay('hold', { videos: curate.ids.length }), [['Undo', undoCurate]], true),
-    work: () => lineFace(Core.curateSay('work', { told: 0, jobs: curate.jobs.length }), [['Stop', () => { if (curate) curate.stop = true; }]], true),
-    halt: () => lineFace(Core.curateSay('halt', { back: curate.back }), [['OK', () => endCurate()]]),
-    done: () => lineFace(Core.curateSay('done', { back: curate.back }), [['OK', () => endCurate()]]),
+    hold: () => lineFace(Core.curateSay('hold', tally(curate.jobs)), 'Undo', undoCurate, true),
+    work: () => lineFace(Core.curateSay('work', { jobs: curate.jobs.length }), 'Stop', () => { if (curate) curate.stop = true; }, true),
+    halt: () => lineFace(Core.curateSay('halt', heard()), 'OK', () => endCurate()),
+    done() {
+      const face = lineFace(Core.curateSay('done', heard()), 'OK', () => endCurate());
+      if (!curate.back) face.querySelector('p').append(' ', el('a', { href: C.FORGET, target: '_blank', rel: 'noopener' }, ['Google My Activity \u2197']));
+      return face;
+    },
   };
 
-  // The pick stage's line, button and groups, in place.
+  // The pick stage's words, button and groups, in place.
   function tellPicks() {
-    const picked = chosen(), say = Core.curateSay('pick', { videos: picked.length, channels: curate.picks.channels.size }), p = dockFace.querySelector('p'), next = dockFace.querySelector('.byte-next');
-    if (p.textContent !== say.join('')) p.replaceChildren(...boldly(say));
-    const label = !picked.length && hasMore() && load.phase !== 'busy' ? 'Analyze first' : 'Next';
-    if (next.textContent !== label) next.textContent = label;
-    next.disabled = !picked.length && label === 'Next';
+    const n = { less: chosen().filter(v => Core.pickedAs(curate.picks, v) === 'less').length, stop: pickedChannels().length }, none = !n.less && !n.stop, next = dockFace.querySelector('.byte-next');
+    const say = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+    for (const row of dockFace.querySelectorAll('.byte-ch')) {
+      const act = row.getAttribute('data-act');
+      say(row.querySelector('small'), Core.curateLine(act, n[act]));
+      say(row.querySelector('em'), Core.curateCount({ [act]: n[act] }));
+    }
+    say(dockFace.querySelector('[role="status"]'), curate.note || (none ? 'Point at a video to choose.' : ''));
+    say(next, none && hasMore() && load.phase !== 'busy' ? 'Analyze first' : 'Review');
+    next.disabled = none && next.textContent === 'Review';
     for (const b of dockFace.querySelectorAll('.byte-dk-gp button')) b.setAttribute('aria-pressed', String(b.byteOn()));
   }
 
@@ -2743,6 +2930,7 @@
       else old.remove();
       return;
     }
+    if (to !== 'pick') dropAsk();
     dressCurate();
     const dock = getDock(), sheet = dock.firstChild, was = dockFace, h = sheet.offsetHeight, held = !!was && was.contains(document.activeElement);
     const face = dockFace = DOCK_FACES[to]();
@@ -2761,127 +2949,69 @@
     move(face, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60 });
   }
 
-  // ── The check ──
+  // ── The review ──
   // The sidebar is the only place on Home that says who you follow, and it may
-  // not list everyone. A channel found there starts on the gentler choice.
+  // not list everyone: so BYTE says so for those it finds, and nothing for the rest.
   const followed = channel => { const h = Core.normalizeHandle(channel); return !!h && [...document.querySelectorAll('ytd-guide-section-renderer a[href^="/@"]')].some(a => Core.normalizeHandle(a.getAttribute('href')) === h); };
-  function actOf(channel) {
-    if (!curate.acts.has(channel)) curate.acts.set(channel, followed(channel) ? 'less' : 'stop');
-    return curate.acts.get(channel);
-  }
 
   function checkFace() {
-    const picked = chosen(), singles = picked.filter(v => !curate.picks.channels.has(v.channel));
-    const rows = [...curate.picks.channels].map(channel => ({ key: channel, channel, videos: ofChannel(channel) })).filter(r => r.videos.length);
-    for (const r of rows) {
-      r.name = r.videos[0].name;
-      const src = avatarMemory.get(Core.normalizeHandle(r.channel)), mono = Core.monogram(r.name);
-      r.pics = [src ? el('img', { src, alt: '' }) : el('span', null, [mono.letters])];
-      if (!src) r.pics[0].style.setProperty('--h', String(Math.round(mono.hue * 360 / Core.MONO_HUES)));
-    }
-    if (singles.length) rows.push({ key: 'singles', channel: null, videos: singles, name: singles.length === 1 ? '1 single video' : `${singles.length} single videos`, pics: singles.slice(0, 2).map(v => el('img', { 'data-v': '', src: thumb(v.id), alt: '' })) });
-    if (!rows.some(r => r.key === curate.open)) curate.open = rows[0].key;
-    const act = r => C.ACTS[r.channel === null ? 'less' : actOf(r.channel)];
-    const redo = focusId => {
-      curate.at = reel.scrollLeft;
+    const singles = chosen().filter(v => Core.pickedAs(curate.picks, v) === 'less'), channels = pickedChannels(), counts = { less: singles.length, stop: channels.length };
+    const reel = el('div', { class: 'byte-reel', role: 'group', 'aria-label': 'Videos. Arrow keys move along.' }), mid = el('div', { class: 'byte-mid' });
+    // Draws the review again after a change; the keyboard stays where it was.
+    const redo = (b, run) => {
+      const where = reel.contains(b) ? '.byte-reel .byte-keep' : '.byte-row .byte-keep', at = Math.max(0, [...mid.querySelectorAll(where)].indexOf(b)), held = dockFace.contains(document.activeElement);
+      curate.at = [reel.scrollLeft, mid.scrollTop];
+      run();
       markPicks();
       if (!chosen().length) { setStage('pick'); return; }
-      const held = dockFace.contains(document.activeElement);
       setStage('check', true);
-      if (held) dockFace.takeFocus(focusId);
+      if (!held) return;
+      const left = dockFace.querySelectorAll(where);
+      (left[Math.min(at, left.length - 1)] || dockFace.querySelector('.byte-big')).focus({ preventScroll: true });
     };
+    const keep = (name, videos) => pressable('Keep on Home', e => redo(e.currentTarget, () => Core.unpickVideos(curate.picks, videos)), { class: 'byte-keep', 'aria-label': `Keep on Home: ${name}` });
+    const group = (act, line, rest) => el('section', { class: 'byte-grp', 'data-act': act }, [el('h3', null, [actSign(act), el('span', null, [actName(act)]), el('em', null, [Core.curateCount({ [act]: counts[act] })])]), el('p', null, [line]), ...rest]);
+    const slide = by => reel.scrollBy({ left: by, behavior: canAnimate() ? 'smooth' : 'auto' });
+    let ends = () => {};
 
-    // The videos, in one row that slides.
-    const cards = [];
-    const reel = el('div', { class: 'byte-reel', role: 'group', 'aria-label': 'Videos to remove. Arrow keys move along.' }, rows.flatMap(r => r.videos.map(v => {
-      const over = el('span'), node = el('div', { class: 'byte-vd' }, [el('div', null, [el('img', { src: thumb(v.id), alt: '', loading: 'lazy' }), over]), el('small', null, [v.title || v.name])]);
-      cards.push({ node, over, row: r, video: v });
-      return node;
-    })));
-    const choices = c => {
-      const { row, video } = c, b = (label, run) => { const x = el('button', { type: 'button', 'aria-label': `${label}: ${video.title || video.name}` }, [label]); x.addEventListener('click', run); return x; };
-      const keep = b('Keep', () => { const next = cards[cards.indexOf(c) + 1] || cards[cards.indexOf(c) - 1]; toggleVideo(video); redo(next && next.video.id); });
-      if (row.channel !== null) {
-        return actOf(row.channel) === 'less' ? [keep] : [b('Only this one', () => { Core.unpickVideos(curate.picks, row.videos.filter(v => v !== video), curate.feed); curate.open = 'singles'; redo(video.id); dockFace.glide(video.id); })];
-      }
-      return [...(video.channel ? [b('Whole channel', () => { Core.pickChannel(curate.picks, video.channel, curate.feed); curate.open = video.channel; redo(video.id); dockFace.glide(video.id); })] : []), keep];
-    };
-    let here = 0; // one stop for Tab; the arrows go from video to video
-    const fill = c => { c.over.replaceChildren(...choices(c)); for (const b of c.over.children) b.tabIndex = cards[here] === c ? 0 : -1; };
-    const stand = i => {
-      if (!cards[i]) return;
-      for (const c of [cards[here], cards[i]]) for (const b of c.over.children) b.tabIndex = c === cards[i] ? 0 : -1;
-      here = i;
-      cards[i].over.firstChild.focus({ preventScroll: true });
-      slideTo(cards[i].node.offsetLeft - 22);
-      openRow(cards[i].row.key);
-    };
-    reel.addEventListener('keydown', e => {
-      const to = { ArrowRight: here + 1, ArrowLeft: here - 1, Home: 0, End: cards.length - 1 }[e.key];
-      if (to === undefined) return;
-      e.preventDefault();
-      stand(to);
-    });
-    let auto = 0, idle = 0; // until when a slide is BYTE's own
-    const slideTo = left => { auto = performance.now() + 800; reel.scrollTo({ left, behavior: canAnimate() ? 'smooth' : 'auto' }); };
-    const arrow = (go, label, d) => { const b = el('button', { type: 'button', class: 'byte-arrow', 'data-go': go, 'aria-label': label, tabindex: '-1' }, [dockIcon(d)]); b.addEventListener('click', () => { slideTo(reel.scrollLeft + go * 368); auto = 0; }); return b; };
-    const arrows = [arrow(-1, 'Earlier videos', BACK_ICON), arrow(1, 'More videos', ON_ICON)];
-    const ends = () => { arrows[0].disabled = reel.scrollLeft < 4; arrows[1].disabled = reel.scrollLeft > reel.scrollWidth - reel.clientWidth - 4; };
-    reel.addEventListener('scroll', () => {
-      ends();
-      clearTimeout(idle);
-      idle = setTimeout(() => {
-        if (performance.now() < auto) return;
-        const left = reel.getBoundingClientRect().left, first = cards.find(c => c.node.getBoundingClientRect().right > left + 60);
-        if (first) openRow(first.row.key);
-      }, 90);
-    }, { passive: true });
-
-    // What happens to them, per channel.
-    const sections = rows.map((r, i) => {
-      const line = el('small', null, [act(r).name]), more = el('small', null, [act(r).line]), op = el('div', { class: 'byte-op', id: `byte-op-${i}` });
-      if (r.channel !== null) {
-        const seg = el('div', { class: 'byte-sg', role: 'group', 'aria-label': `What to do with ${r.name}` }, Object.keys(C.ACTS).map(id => {
-          const b = el('button', { type: 'button', 'aria-pressed': String(actOf(r.channel) === id) }, [C.ACTS[id].name]);
-          b.addEventListener('click', () => {
-            curate.acts.set(r.channel, id);
-            for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b));
-            line.textContent = act(r).name;
-            more.textContent = act(r).line;
-            for (const c of cards) if (c.row === r) fill(c);
-          });
-          return b;
-        }));
-        op.append(seg);
-      } else more.append(el('br'), 'Point at a video to take its whole channel.');
-      op.append(more);
-      const head = el('button', { type: 'button', class: 'byte-ef-h', 'aria-controls': op.id }, [el('span', { class: 'byte-ef-p', 'aria-hidden': 'true' }, r.pics), el('span', { class: 'byte-ef-n' }, [el('b', null, [r.name]), line]), el('em', null, [String(r.videos.length)])]);
-      const keep = el('button', { type: 'button', class: 'byte-keep', 'aria-label': `Keep ${r.name}`, title: 'Keep' }, [dockIcon(KEEP_ICON)]);
-      const node = el('div', { class: 'byte-ef' }, [head, keep, op]);
-      head.addEventListener('click', () => { openRow(r.key); slideTo(cards.find(c => c.row === r).node.offsetLeft - 22); });
-      keep.addEventListener('click', () => { Core.unpickVideos(curate.picks, r.videos, curate.feed); redo(); });
-      node.addEventListener('pointerenter', () => { for (const c of cards) c.node.toggleAttribute('data-hi', c.row === r); });
-      node.addEventListener('pointerleave', () => { for (const c of cards) c.node.removeAttribute('data-hi'); });
-      return { node, head, op, key: r.key };
-    });
-    for (const c of cards) {
-      c.node.addEventListener('pointerenter', () => { for (const s of sections) s.node.toggleAttribute('data-hi', s.key === c.row.key); });
-      c.node.addEventListener('pointerleave', () => { for (const s of sections) s.node.removeAttribute('data-hi'); });
+    if (singles.length) {
+      const keeps = singles.map(v => keep(v.title || v.name, [v]));
+      reel.append(...singles.map((v, i) => el('div', { class: 'byte-vd' }, [el('div', null, [el('img', { src: thumb(v.id), alt: '', loading: 'lazy' }), keeps[i]]), el('small', null, [v.title && v.name ? `${v.name}: ${v.title}` : v.title || v.name])])));
+      // One stop for Tab; the arrows go from video to video.
+      keeps.forEach((b, i) => { b.tabIndex = i ? -1 : 0; b.addEventListener('focus', () => { for (const x of keeps) if (x.tabIndex !== (x === b ? 0 : -1)) x.tabIndex = x === b ? 0 : -1; }); });
+      reel.addEventListener('keydown', e => {
+        const i = keeps.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: keeps.length - 1 }[e.key];
+        if (to === undefined || i < 0) return;
+        e.preventDefault();
+        if (keeps[to]) keeps[to].focus({ preventScroll: true });
+        if (keeps[to]) slide(keeps[to].closest('.byte-vd').offsetLeft - 60 - reel.scrollLeft);
+      });
+      const arrows = [[-1, 'Earlier videos', BACK_ICON], [1, 'More videos', ON_ICON]].map(([go, label, d]) => pressable(strokes(d), () => slide(go * 292), { class: 'byte-arrow', 'data-go': go, 'aria-label': label, tabindex: '-1' }));
+      ends = () => { arrows[0].disabled = reel.scrollLeft < 4; arrows[1].disabled = reel.scrollLeft > reel.scrollWidth - reel.clientWidth - 4; };
+      reel.addEventListener('scroll', ends, { passive: true });
+      mid.append(group('less', Core.curateLine('less', singles.length), [el('div', { class: 'byte-film' }, [reel, ...arrows])]));
     }
-    const openRow = key => {
-      curate.open = key;
-      for (const s of sections) { const on = s.key === key; s.node.toggleAttribute('data-on', on); s.head.setAttribute('aria-expanded', String(on)); s.op.inert = !on; }
-    };
 
-    const back = el('button', { type: 'button', class: 'byte-back', 'aria-label': 'Back' }, [dockIcon(BACK_ICON)]), go = el('button', { type: 'button', class: 'byte-next byte-big' }, ['Remove']);
-    back.addEventListener('click', () => { curate.at = 0; setStage('pick'); });
-    go.addEventListener('click', removePicked);
-    const face = el('div', null, [el('header', null, [back, el('h2', { 'aria-live': 'polite' }, [`Remove ${picked.length === 1 ? '1 video' : `${picked.length.toLocaleString('en-US')} videos`}?`])]), el('div', { class: 'byte-film' }, [reel, ...arrows]), el('div', { class: 'byte-efs' }, sections.map(s => s.node)), go, el('small', null, ['You get 8 seconds to change your mind.'])]);
-    cards.forEach(fill);
-    openRow(curate.open);
-    face.ready = () => { reel.scrollLeft = curate.at; auto = performance.now() + 200; ends(); };
-    face.glide = id => { const c = cards.find(x => x.video.id === id); if (c) slideTo(c.node.offsetLeft - 22); };
-    face.takeFocus = id => { const i = cards.findIndex(c => c.video.id === id); if (i >= 0) stand(i); else go.focus({ preventScroll: true }); };
+    if (channels.length) {
+      mid.append(group('stop', `${Core.curateLine('stop', channels.length)} To unsubscribe, open the channel.`, channels.map(channel => {
+        const videos = ofChannel(channel), { name } = videos[0], src = avatarMemory.get(Core.normalizeHandle(channel)), mono = Core.monogram(name);
+        const face = src ? el('img', { src, alt: '' }) : el('span', { 'aria-hidden': 'true' }, [mono.letters]);
+        if (!src) face.style.setProperty('--h', String(Math.round(mono.hue * 360 / Core.MONO_HUES)));
+        const instead = pressable([strokes(SIGNS.less), `Not interested in ${videos.length > 1 ? `these ${videos.length}` : 'this one'}`], e => redo(e.currentTarget, () => Core.pickInstead(curate.picks, channel, curate.feed)), { class: 'byte-just' });
+        return el('div', { class: 'byte-row' }, [
+          face,
+          el('span', null, [el('b', null, [name]), followed(channel) ? 'You stay subscribed \u00b7 ' : null, el('a', { href: channel, target: '_blank', rel: 'noopener', 'aria-label': `Open channel: ${name}, in a new tab` }, ['Open channel \u2197'])]),
+          keep(name, videos),
+          el('div', { class: 'byte-now' }, [el('span', null, ['On Home now', ...videos.slice(0, 3).map(v => el('img', { src: thumb(v.id), alt: '', loading: 'lazy' })), videos.length > 3 ? `+${videos.length - 3}` : null]), instead]),
+        ]);
+      })));
+    }
+
+    const back = pressable(strokes(BACK_ICON), () => { curate.at = [0, 0]; setStage('pick'); }, { class: 'byte-back', 'aria-label': 'Back' });
+    const face = el('div', null, [el('header', null, [back, el('h2', null, ['Review your picks'])]), mid,
+      pressable(`Remove ${Core.curateCount(counts)} from Home`, removePicked, { class: 'byte-next byte-big' }),
+      el('small', null, ['You get 8 seconds to undo. Later you can only clear all your YouTube feedback at once.'])]);
+    face.ready = () => { [reel.scrollLeft, mid.scrollTop] = curate.at; ends(); };
     return face;
   }
 
@@ -2995,10 +3125,10 @@
   function removePicked() {
     feedAt++; // read afresh: this is what YouTube will be told
     curate.feed = curateFeed();
-    const jobs = Core.curatePlan(curate.feed, new Set(chosen().map(v => v.id)), curate.picks.channels, actOf), ids = jobs.flatMap(j => j.ids);
+    const jobs = Core.curatePlan(curate.feed, new Set(chosen().map(v => v.id)), curate.picks.channels), ids = jobs.flatMap(j => j.ids);
     if (!ids.length) { setStage('pick'); return; }
     const all = new Set(ids), seen = curate.feed.filter(v => all.has(v.id) && inScreen(v.card.getBoundingClientRect())).map(v => v.card);
-    if (!labels) labels = Core.curateLabels([...document.scripts].map(x => x.text).find(t => t.includes('ytInitialData') && t.includes('listItemViewModel')));
+    readLabels();
     unpick();
     const mine = curate = { stage: curate.stage, jobs, ids, back: 0, stop: false };
     dust(seen);
@@ -3025,7 +3155,7 @@
       line.style.setProperty('transform', `scaleX(${clock.left / C.UNDO.MS})`);
       const s = String(Math.ceil(clock.left / 1000));
       if (left.firstChild.data !== s) left.firstChild.data = s;
-      if (waiting !== waited) { waited = waiting; p.replaceChildren(...boldly(Core.curateSay('hold', { videos: mine.ids.length })), waiting ? ' \u00b7 waiting for you' : ''); }
+      if (waiting !== waited) { waited = waiting; p.replaceChildren(...boldly(Core.curateSay('hold', { ...tally(mine.jobs), waiting }))); }
       if (!clock.left) { clearInterval(mine.timer); tellYouTube(mine); }
     }, C.UNDO.TICK_MS);
   }
@@ -3065,7 +3195,13 @@
     mine.back = back.length;
     if (back.length) setGone(back, false);
     setStage(mine.stop && back.length ? 'halt' : 'done');
-    setTimeout(() => { if (curate === mine) endCurate(); }, back.length ? 6000 : 2600);
+    // Leaves by itself, but not from under your pointer or the keyboard.
+    const shut = () => {
+      if (curate !== mine) return;
+      const dock = document.getElementById(DOCK_ID);
+      if (dock && (dock.matches(':hover') || dock.querySelector(':focus-visible'))) setTimeout(shut, 1000); else endCurate();
+    };
+    setTimeout(shut, 8000);
   }
 
   async function pressJob(job, mine) {
@@ -3673,7 +3809,7 @@
 
   // BYTE's own menus and dock change all the time while they are used; none of it
   // is news about the page.
-  const OWN = `#${INSIGHT_BAR_ID}, .byte-dock`;
+  const OWN = `#${INSIGHT_BAR_ID}, .byte-dock, .byte-ask`;
   const ownRecord = r => { const at = r.target.nodeType === 1 ? r.target : r.target.parentElement; return !!at && !!at.closest(OWN); };
 
   function startObserver() {

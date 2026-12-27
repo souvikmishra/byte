@@ -4,7 +4,7 @@
 // frame times, which depend on the computer.
 const { test, expect } = require('@playwright/test');
 const { feed } = require('./feed');
-const { cardMenu, pictures, LABELS } = require('./home-menu');
+const { cardMenu, pictures, LABELS, choose } = require('./home-menu');
 
 const VIDEOS = Array.from({ length: 240 }, (_, i) => ({ id: `feedvideo${String(i).padStart(3, '0')}`, title: `Video number ${i}`, channel: i % 6 === 2 ? `One ${i}` : `Channel ${(i * i) % 17}`, views: `${i * 37 % 900 + 1}K`, age: `${['2d', '5h', '3w', '1w', '4mo', '6d', '2y'][i % 7]} ago`, length: `${(i * 7) % 24 + 1}:10`, watched: i % 9 === 0 ? 40 : 0 }));
 const HEADER = 112;
@@ -126,7 +126,7 @@ test('a group turns on and off by its own button only', async ({ page }) => {
   for (let i = 0; i < n; i++) {
     await groups.nth(i).click();
     expect(await pressed()).toEqual(Array.from({ length: n }, (_, k) => k > i));
-    await expect(dock(page)).toContainText(i === n - 1 ? 'Click a video' : `${await page.locator('[data-byte-pick]').count()} videos`);
+    await expect(dock(page)).toContainText(i === n - 1 ? 'Point at a video' : `${await page.locator('[data-byte-pick="less"]').count()} videos`);
   }
   await expect(page.locator('[data-byte-pick]')).toHaveCount(0);
 });
@@ -276,7 +276,9 @@ test('one-video channels: the mark is left of the name, and no name moves', asyn
 test('no pick mark shows through the Tools menu', async ({ page }) => {
   await open(page);
   await curate(page);
+  await choose(page, page.locator('ytd-rich-item-renderer').first());
   await page.locator('.byte-ib-load').click();
   const [menu, mark] = await page.evaluate(() => [getComputedStyle(document.querySelector(document.querySelector('#byte-insight[data-stuck]') ? '#byte-insight > .byte-ib-row' : '#byte-insight')).zIndex, getComputedStyle(document.querySelector('ytd-rich-item-renderer'), '::before').zIndex].map(Number));
   expect(menu).toBeGreaterThan(mark);
+  await expect(page.locator('.byte-ask')).toHaveCount(0);
 });

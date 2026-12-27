@@ -39,10 +39,12 @@ Round 25 A replaced the round Stop button, its flight and the bottom pill. The o
 ## Curate (KIV-3, 25 Dec 2026)
 Built from round 22. The owner: "the Round 22 check screen is the one to build", and Curate is something to come back to again and again. Anything can be picked: a video, a channel (one-video channels too), a group.
 
-**Flow.** Tools → Curate → pick on the page → check (what goes, and what YouTube is asked, per channel) → Remove → 8 seconds to undo → YouTube is told → done.
+**27 Dec 2026 (KIV-104):** the owner found it unclear what happens to a channel and what to a video. Round 36, version A: both of YouTube's choices, by name, on the card you point at. This replaces round 22's check screen and its "See less" / "Don't suggest".
+
+**Flow.** Tools → Curate → pick on the page → review (a box per choice) → Remove → 8 seconds to undo → YouTube is told → done.
 
 **Undo is real.** YouTube is told nothing for 8 seconds after Remove. One clock drives both the line on screen and the sending; pointing at the dock stops it, so what the user sees is what happens. After it, Undo is not offered. Leaving the page inside the 8 seconds sends nothing.
 
-**What YouTube is asked.** Home's card menu, signed in, has "Not interested" (See less, one press per video) and "Don't recommend channel" (Don't suggest, one press per channel). The words on screen say "asks", because YouTube decides. **No Unsubscribe**, which round 22 showed: the menu doesn't have it, and it would need a visit to each channel.
+**What YouTube is asked.** Home's card menu, signed in, has "Not interested" (one press per video) and "Don't recommend channel" (one press per channel). BYTE uses the same two names everywhere. **No Unsubscribe**, which round 22 showed: the menu doesn't have it, and it would need a visit to each channel.
 
 **Checked live, 25 Dec 2026**, signed in, with the press itself disabled: picking, the dust, the held time (8.04 s), both entries found by name, the menu never visible. **Not checked:** what YouTube does with the card after a real press, and Firefox.

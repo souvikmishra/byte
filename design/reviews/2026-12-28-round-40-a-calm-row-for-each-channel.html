@@ -220,10 +220,10 @@ body[data-theme="light"] .dock { --sh: #fff; --i1: #18181b; --i2: #62626b; --ln:
 
 main h2 small { font-weight: 400; font-size: 14px; color: var(--page-ink2); margin-left: 6px; }
 .frame { position: relative; }
-.frame > .yt { height: 690px; overflow: hidden; }
+.frame > .yt[data-kind] { height: 720px; min-height: 0; max-height: none; overflow: hidden; }
 .pair { position: absolute; inset: auto 0 20px; z-index: 40; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 24px 48px; padding: 0 12px; pointer-events: none; }
 .pair > * { pointer-events: auto; }
-@media (max-width: 1100px) { .frame > .yt { height: 1440px; } }
+@media (max-width: 1040px) { .frame > .yt[data-kind] { height: 1120px; } }
 /* The extension's own styles, copied from content.js. */
 body { --byte-pick: var(--accent); --byte-pick-on: var(--on-accent); }
     .byte-sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--byte-pick); color: var(--byte-pick-on); }

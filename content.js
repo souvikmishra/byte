@@ -2393,14 +2393,14 @@
   // make the browser style all of YouTube again at every stage.
   const INSIDE = ':is(yt-lockup-view-model, #content)';
   const curateCSS = (accent, list) => `
-    :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-stop-sign: ${signCSS('stop', accent.onAccent)}; }
+    :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-pick-ink: color-mix(in srgb, ${accent.accent} 94%, #000); /* under words: violet alone is too light for its white */ --byte-stop-sign: ${signCSS('stop', accent.onAccent)}; }
     ${Core.buildGoneCSS(GONE)}
     [data-byte-dust] { visibility: hidden; }
 
     /* Picking: what's inside a card (links, hover previews) rests. A picked card says what for. */
     html[data-byte-curate] ${CARD} { position: relative; cursor: default; }
     html[data-byte-curate] ${CARD} > ${INSIDE} { pointer-events: none; transition: opacity 150ms; }
-    html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; background: var(--byte-pick) 9px 50% / 16px no-repeat; color: var(--byte-pick-on); font: 600 12.5px/16px ${FONT}; pointer-events: none; }
+    html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; background: var(--byte-pick-ink) 9px 50% / 16px no-repeat; color: var(--byte-pick-on); font: 600 12.5px/16px ${FONT}; pointer-events: none; }
     html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background-image: ${signCSS('less', accent.onAccent)}; }
     html[data-byte-curate] ${CARD}[${PICK}="stop"]::before { content: ${Core.cssString(actName('stop'))}; background-image: var(--byte-stop-sign); }
     html[data-byte-curate] ${CARD}[${ASK}]::before { visibility: hidden; }
@@ -2437,7 +2437,7 @@
     .byte-chips :is(img, .byte-mono) { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
     .byte-chips .byte-mono { background: hsl(var(--h) 26% 30%); color: #fff; font-size: 10px; }
     .byte-chips button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .byte-ask button[aria-pressed="true"], .byte-ask .byte-chips button[aria-pressed="true"] { background: var(--byte-pick); color: var(--byte-pick-on); }
+    .byte-ask button[aria-pressed="true"], .byte-ask .byte-chips button[aria-pressed="true"] { background: var(--byte-pick-ink); color: var(--byte-pick-on); }
     .byte-ask [aria-pressed="true"] :is(small, .byte-sign) { background: none; color: inherit; }
     @container byte-ask (max-width: 215px) { .byte-ask button { min-height: 36px; gap: 6px; padding: 3px 7px; font-size: 12px; line-height: 15px; } .byte-ask small { display: none; } .byte-ask .byte-sign { width: 20px; height: 20px; } }
 
@@ -2467,7 +2467,8 @@
     .byte-many { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 3px 2px 5px; border-radius: 17px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); font-size: 12.5px; white-space: nowrap; }
     .byte-many > div:first-child { gap: 7px; }
     .byte-chips { min-width: 0; margin: 0; }
-    .byte-ask .byte-chips button { min-height: 28px; box-shadow: none; }`}
+    .byte-ask .byte-chips button { min-height: 28px; }
+    .byte-ask .byte-chips button:not(:focus-visible) { box-shadow: none; }`}
 
     /* YouTube's menu while BYTE uses it. */
     html[data-byte-quiet] ${C.POPUP} { opacity: 0 !important; pointer-events: none !important; }
@@ -2484,6 +2485,8 @@
     .byte-dk { position: absolute; left: 0; right: 0; bottom: 0; min-height: 52px; padding: 10px 10px 10px 18px; }
     .byte-dk:focus { outline: none; }
     .byte-dk p { margin: 0; color: var(--i2); font-variant-numeric: tabular-nums; }
+    .byte-dk p, .byte-dk > small { text-wrap: pretty; }
+    .byte-heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .byte-dk p b { display: block; font-weight: 600; color: var(--i1); }
     .byte-dk a { color: var(--i1); text-underline-offset: 2px; border-radius: 3px; outline: none; }
     .byte-dk a:focus-visible { box-shadow: 0 0 0 2px var(--i1); }
@@ -2565,7 +2568,7 @@
     .byte-big span { position: relative; }
     .byte-big i { position: absolute; inset: 0; background: color-mix(in srgb, var(--byte-pick) 45%, var(--i1)); transform: scaleX(0); transform-origin: 0 50%; }
     .byte-d-check > small { margin-top: 10px; }
-    @media (prefers-reduced-motion: reduce) { .byte-dock *, html[data-byte-curate] ${CARD} > ${INSIDE} { transition: none !important; } .byte-big[data-held] i { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .byte-dock, .byte-dock *, html[data-byte-curate] ${CARD} > ${INSIDE} { transition: none !important; } .byte-big[data-held] i { transform: none; } }
   `;
 
   // While Curate is on: { stage, picks: Core.curatePicks, feed: readFeed's videos,
@@ -2990,13 +2993,22 @@
   function getDock() {
     let dock = document.getElementById(DOCK_ID);
     if (dock) return dock;
-    dock = el('div', { id: DOCK_ID, class: 'byte-dock', role: 'region', 'aria-label': 'Curate' }, [el('div', { class: 'byte-sheet' })]);
+    dock = el('div', { id: DOCK_ID, class: 'byte-dock', role: 'region', 'aria-label': 'Curate' }, [el('div', { class: 'byte-sheet' }), el('p', { class: 'byte-heard', role: 'status' })]);
     dock.addEventListener('keydown', e => { if (/^(Tab|Enter| |Arrow.*|Home|End|Escape)$/.test(e.key)) byKeys = true; }, true);
     dock.addEventListener('pointerdown', () => { byKeys = false; }, true);
     dock.addEventListener('click', e => { if (!e.detail) byKeys = true; }, true);
-    dock.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); }); // YouTube's shortcuts
+    dock.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') { e.stopPropagation(); return; } // YouTube's shortcuts
+      const x = dockFace && dockFace.querySelector('.byte-x'); // after Remove, Escape is the cross
+      if (x) { e.preventDefault(); e.stopPropagation(); x.click(); }
+    });
     document.body.appendChild(dock);
     return dock;
+  }
+
+  // The dock goes from under the keyboard: on to Tools, where it was opened.
+  function handBack(dock) {
+    if (byKeys && dock.contains(document.activeElement)) loadBar()?.querySelector('.byte-ib-load')?.focus({ preventScroll: true });
   }
 
   function nudgeDock() {
@@ -3012,7 +3024,7 @@
     const ring = sign === 'none' ? null : sign ? el('span', { class: 'byte-clock byte-ok', 'aria-hidden': 'true' }, [strokes(TICK)])
       : el('span', { class: 'byte-clock', 'aria-hidden': 'true' }, [svgEl('svg', { viewBox: '0 0 36 36' }), el('span')]);
     if (ring && !sign) ring.firstChild.append(svgEl('circle', { cx: 18, cy: 18, r: 16 }), svgEl('circle', { cx: 18, cy: 18, r: 16, pathLength: 1, 'stroke-dasharray': 1 }));
-    return el('div', null, [el('div', { class: 'byte-dk-ln' }, [ring, el('p', { 'aria-live': 'polite' }, boldly(say)), ...buttons,
+    return el('div', null, [el('div', { class: 'byte-dk-ln' }, [ring, el('p', null, boldly(say)), ...buttons,
       pressable(strokes(CROSS), close, { class: 'byte-x', 'aria-label': closeName, title: closeName })])]);
   }
   // full: 0 to 1; text: what stands in the ring.
@@ -3027,6 +3039,7 @@
     const dock = document.getElementById(DOCK_ID);
     if (!curate || !dock) return;
     curate.quiet = on;
+    if (on) handBack(dock);
     dock.inert = on;
     dock.toggleAttribute('data-quiet', on);
   }
@@ -3087,6 +3100,7 @@
     if (!to) {
       if (!old) return;
       dockFace = null;
+      handBack(old);
       old.removeAttribute('id'); // a new one may come while this one leaves
       old.inert = true;
       if (move(old.firstChild, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], { duration: 160, fill: 'both' })) setTimeout(() => old.remove(), 160);
@@ -3101,6 +3115,8 @@
     sheet.append(face);
     if (to === 'pick') tellPicks();
     if (face.ready) face.ready();
+    // Each step is said once, by a region that was there before: a new one is often not read out.
+    dock.lastChild.textContent = face.querySelector('.byte-x') ? `${[...face.querySelector('p').childNodes].map(n => n.textContent).join('. ')}${to === 'hold' ? `. You have ${C.UNDO.MS / 1000} seconds to undo` : ''}` : '';
     sheet.style.setProperty('height', `${face.offsetHeight}px`);
     if (!was) { move(sheet, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 240 }); return; }
     // Someone on the keyboard goes on to the next button. After a click the face takes
@@ -3193,7 +3209,7 @@
     const back = pressable(strokes(BACK_ICON), () => { curate.at = [0, 0]; setStage('pick'); }, { class: 'byte-back', 'aria-label': 'Back' });
     const face = el('div', null, [el('header', null, [back, el('h2', null, ['Review your picks'])]), mid,
       holdable(`Hold to remove ${Core.curateCount(counts)} from Home`, removePicked, { class: 'byte-next byte-big' }),
-      el('small', null, ['You get 8 seconds to undo. Later you can only ', el('a', { href: C.FORGET, target: '_blank', rel: 'noopener' }, ['clear all your YouTube feedback \u2197']), ' at once.'])]);
+      el('small', null, ['You get 8 seconds to undo. Later you can only ', el('a', { href: C.FORGET, target: '_blank', rel: 'noopener', 'aria-label': 'clear all your YouTube feedback, in a new tab' }, ['clear all your YouTube feedback \u2197']), ' at once.'])]);
     face.ready = () => { [reel.scrollLeft, mid.scrollTop] = curate.at; ends(); };
     return face;
   }

@@ -540,7 +540,19 @@ test('the two choices are one set: alike until one is shown or chosen, and then 
   }
   expect(chosen.less).toEqual(chosen.stop);
   expect(chosen.less).not.toEqual(rest);
-  expect(chosen.less).toEqual(await page.evaluate(() => { const n = document.body.appendChild(document.createElement('i')); n.style.cssText = 'background: var(--byte-pick); color: var(--byte-pick-on)'; const s = getComputedStyle(n), got = [s.backgroundColor, s.color]; n.remove(); return got; }));
+  expect(chosen.less).toEqual(await page.evaluate(() => { const n = document.body.appendChild(document.createElement('i')); n.style.cssText = 'background: var(--byte-pick-ink); color: var(--byte-pick-on)'; const s = getComputedStyle(n), got = [s.backgroundColor, s.color]; n.remove(); return got; }));
+  // Readable in every colour.
+  for (const p of Core.PALETTES) {
+    const was = (await look(ask(page, 'stop')))[0];
+    await page.evaluate(byte_accent => window.__change({ byte_accent }), p.id);
+    if (p.id !== Core.DEFAULT_ACCENT && p !== Core.PALETTES[0]) await expect(ask(page, 'stop')).not.toHaveCSS('background-color', was);
+    const ratio = await ask(page, 'stop').evaluate(n => {
+      const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), s = getComputedStyle(n);
+      const [a, z] = [s.color, s.backgroundColor].map(css => { g.fillStyle = css; g.fillRect(0, 0, 1, 1); const [r, gr, b] = [...g.getImageData(0, 0, 1, 1).data].map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * gr + 0.0722 * b; }).sort((x, y) => y - x);
+      return (a + 0.05) / (z + 0.05);
+    });
+    expect(ratio, p.id).toBeGreaterThanOrEqual(4.5);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -795,4 +807,51 @@ test('Undo and Stop hold for a guest channel too: nothing is sent (KIV-118)', as
   open();
   await expect(card(page, 5)).toBeVisible();
   expect(await page.evaluate(() => window.__codes)).toEqual([]);
+});
+
+test('after Remove, the keyboard and a screen reader: each step is said, Escape is the cross, and focus goes back to Tools (KIV-120)', async ({ page }) => {
+  const errors = await home(page);
+  await pick(page, 0);
+  const said = dock(page).locator('.byte-heard');
+  await expect(said, 'there from the start, or its first words are not read out').toHaveText('');
+  await next(page).click();
+  await yes(page).focus();
+  await page.keyboard.down('Enter');
+  await expect(face(page, 'hold')).toBeVisible();
+  await page.keyboard.up('Enter');
+  await expect(said).toHaveText('1 video gone. YouTube isn\u2019t told yet. You have 8 seconds to undo');
+  await expect(undo(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dock(page)).toBeHidden();
+  await expect(tools(page)).toBeFocused();
+  await expect(page.locator('.byte-tools'), 'focus alone opens nothing').toHaveCount(0);
+  await expect.poll(() => pressed(page), { timeout: 15000 }).toEqual([[id(0), LABELS.less]]);
+  // To the end: the last card is said, and Escape leaves it.
+  await expect(dock(page)).toHaveCount(0);
+  await pick(page, 1);
+  await next(page).click();
+  await yes(page).focus();
+  await page.keyboard.down('Enter');
+  await expect(face(page, 'hold')).toBeVisible();
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // Tell now
+  await done(page);
+  await expect(said).toHaveText('YouTube knows. Not interested in 1 video');
+  await page.keyboard.press('Escape');
+  await expect(dock(page)).toHaveCount(0);
+  await expect(tools(page)).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('the channels\u2019 buttons show where the keyboard is, in the list too (KIV-118)', async ({ page }) => {
+  await home(page, { special: { 5: 'Harbor Lane and 2 more' }, stored: { byte_list_view: true } });
+  await several(page, CREW);
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await ask(page, 'less').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(chip(page, 'Harbor Lane')).toBeFocused();
+  await expect(chip(page, 'Harbor Lane')).not.toHaveCSS('box-shadow', 'none');
+  await expect(chip(page, 'Copper Studio')).toHaveCSS('box-shadow', 'none');
 });

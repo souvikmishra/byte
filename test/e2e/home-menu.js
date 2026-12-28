@@ -62,6 +62,36 @@ function cardMenu(labels) {
 const pictures = page => page.route('https://i.ytimg.com/**', r => { const hue = parseInt(r.request().url().replace(/\D/g, '').slice(-6), 10) * 47 % 360; return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 40% 38%)"/></svg>` }); });
 
 // opts: n cards; more: still feed to load; labels: the menu's words; script: ytInitialData.
+// The page data of cards made by several channels (KIV-118): people = { card number:
+// [[name, handle, channel id], ...] }. pages: { path: ytInitialData } answers what BYTE
+// loads to find a code. What YouTube's own code is asked to send is in window.__codes;
+// window.__takes = false is YouTube saying no.
+const UC = c => `UC${c.repeat(22)}`;
+async function several(page, people, pages = {}) {
+  await page.route(u => /^\/(channel\/|watch)/.test(u.pathname), r => {
+    const u = new URL(r.request().url()), path = u.pathname + u.search;
+    loads.push(path);
+    return r.fulfill({ contentType: 'text/html', body: `<html><script>var ytInitialData = ${JSON.stringify(pages[path] || {})};</script></html>` });
+  });
+  const loads = [];
+  await page.evaluate(all => {
+    for (const [n, them] of Object.entries(all)) {
+      const listItems = them.map(([name, handle, id]) => ({ listItemViewModel: { title: { content: name }, rendererContext: { commandContext: { onTap: { innertubeCommand: { commandMetadata: { webCommandMetadata: { url: `/@${handle}` } }, browseEndpoint: { browseId: id } } } } } } }));
+      const image = { avatarStackViewModel: { rendererContext: { commandContext: { onTap: { innertubeCommand: { showDialogCommand: { panelLoadingStrategy: { inlineContent: { dialogViewModel: { customContent: { listViewModel: { listItems } } } } } } } } } } } };
+      document.querySelector(`[data-n="${n}"]`).rawProps = { data: () => ({ content: { lockupViewModel: { metadata: { lockupMetadataViewModel: { image } } } } }) };
+    }
+    window.__codes = [];
+    window.__takes = true;
+    document.querySelector('ytd-app').addEventListener('yt-action', e => {
+      const [, command] = e.detail.args;
+      window.__codes.push(command.feedbackEndpoint.feedbackToken);
+      e.detail.returnValue.push({ ajaxPromise: Promise.resolve({ data: { feedbackResponses: [{ isProcessed: window.__takes }] } }) });
+    });
+  }, people);
+  return loads;
+}
+const lockup = (video, owner, code) => ({ lockupViewModel: { contentId: video, contentType: 'LOCKUP_CONTENT_TYPE_VIDEO', metadata: { lockupMetadataViewModel: { image: { browseId: owner }, menu: code ? [{ listItemViewModel: { leadingImage: { sources: [{ clientResource: { imageName: 'REMOVE' } }] }, rendererContext: { commandContext: { onTap: { innertubeCommand: { feedbackEndpoint: { feedbackToken: code } } } } } } }] : [] } } } });
+
 async function home(page, { n = 36, more = false, labels = LABELS, dark = true, stored = {}, script = '', special = {} } = {}) {
   await pictures(page);
   const errors = await open(page, 'https://www.youtube.com/', stored, { body: script && `<script>${script}</script>` });
@@ -99,4 +129,4 @@ async function agree(page) {
   await page.mouse.up();
 }
 
-module.exports = { agree, home, id, LABELS, cardMenu, pictures, pointAt, choose };
+module.exports = { several, lockup, UC, agree, home, id, LABELS, cardMenu, pictures, pointAt, choose };

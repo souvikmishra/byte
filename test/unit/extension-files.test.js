@@ -68,6 +68,13 @@ test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before co
   assert.equal(cs.run_at, 'document_start');
 });
 
+test('one small file runs in the page\u2019s own world, and nothing else does', () => {
+  const [, page, ...rest] = manifest.content_scripts;
+  assert.deepEqual(page, { matches: ['*://*.youtube.com/*'], js: ['lib/page.js'], run_at: 'document_start', all_frames: false, world: 'MAIN' });
+  assert.deepEqual(rest, []);
+  assert.doesNotMatch(read('lib/page.js'), /chrome\.|browser\.|cookie|localStorage|SAPISID/i, 'it reads no login and has no extension powers');
+});
+
 test('background runs in Chrome (service_worker) and Firefox (scripts)', () => {
   // Firefox MV3 has no background service workers and uses "scripts"; Chrome
   // 121+ uses "service_worker" and ignores "scripts" (with a "Warnings" note on
@@ -389,19 +396,23 @@ test('a page-load reset never lands after a failure the new page reported meanwh
   assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
 });
 
-// PRIVACY.md promises that BYTE sends nothing anywhere. Shipped code must not
-// gain a network call or a remote script; the only links out are ones the
-// user clicks (the GitHub report links, opened in a new tab). The one request
-// BYTE can cause is an image load PRIVACY.md describes: the channel bar's
-// <img> for a channel photo, at an address taken from YouTube's own page
-// (card images or ytInitialData), which may not have loaded yet.
-test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
+// PRIVACY.md promises that BYTE talks to nobody but YouTube, and says when it does:
+//   - Curate, for a channel you picked that YouTube's menu has no button for: BYTE
+//     loads that channel's page and a few of its videos' pages (loadPage), and
+//     YouTube's own code sends the choice (lib/page.js).
+//   - <img> for a picture at an address taken from YouTube's own page.
+// Shipped code must not gain another network call or a remote script; the only
+// links out are ones the user clicks (the GitHub report links, in a new tab).
+test('shipped code talks to nobody but YouTube, in one place (PRIVACY.md stays true)', () => {
   const shipped = [
-    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js', 'lib/titles.js',
+    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js', 'lib/page.js', 'lib/titles.js',
     ...fs.readdirSync(path.join(ROOT, 'popup')).map(f => `popup/${f}`),
   ];
   const banned = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|\bWebSocket\b|\bEventSource\b|importScripts\s*\(\s*['"]https?:|<script[^>]+src=["']https?:|<link[^>]+href=["']https?:|@import\s+(url\()?["']?https?:/;
-  for (const f of shipped) assert.doesNotMatch(read(f), banned, f);
+  const only = 'await fetch(location.origin + path, {', content = read('content.js');
+  assert.equal(content.split(only).length, 2, 'the one request, to the site you are on');
+  assert.deepEqual([...content.matchAll(/loadPage\((`[^`]*`)/g)].map(m => m[1]), ['`/channel/${id}/videos`', '`/watch?v=${video}`']);
+  for (const f of shipped) assert.doesNotMatch(f === 'content.js' ? content.replace(only, '') : read(f), banned, f);
 });
 
 test('targetManifest builds clean Chrome and Firefox manifests from the shared root manifest', () => {

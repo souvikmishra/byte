@@ -1,6 +1,6 @@
 // Offline harness: content.js against a fake YouTube page. https://www.youtube.com/
 // is answered by page.route with a minimal page, `chrome` is stubbed, and
-// lib/core.js + lib/mark.js + content.js are added as init scripts (document_start, like the
+// lib/page.js + lib/core.js + lib/mark.js + content.js are added as init scripts (document_start, like the
 // manifest). SPA navigations are simulated the way YouTube does them (checked
 // live): the URL change, yt-navigate-start, the old page hidden, yt-navigate-finish.
 const fs = require('node:fs');
@@ -100,7 +100,7 @@ async function open(page, url = 'https://www.youtube.com/', stored = {}, { body 
   await page.route('https://www.youtube.com/**', route => route.fulfill({ contentType: 'text/html', body: PAGE(body) }));
   await page.addInitScript(installChrome, stored);
   if (dev) await page.addInitScript(() => { const real = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return real.call(this, { mode: 'open' }); }; });
-  await page.addInitScript({ content: atDocumentStart(['lib/core.js', 'lib/titles.js', 'lib/mark.js', 'content.js', ...(dev ? ['dev/dev-core.js', 'dev/dev.js'] : [])].map(read).join('\n')) });
+  await page.addInitScript({ content: atDocumentStart(['lib/page.js', 'lib/core.js', 'lib/titles.js', 'lib/mark.js', 'content.js', ...(dev ? ['dev/dev-core.js', 'dev/dev.js'] : [])].map(read).join('\n')) });
   const errors = [];
   page.on('pageerror', e => errors.push(e));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

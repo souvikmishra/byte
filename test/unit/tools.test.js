@@ -101,5 +101,5 @@ test('whose video a card made by several channels is', () => {
 test('a channel is stopped from a video of its own, when there is one', () => {
   const v = (id, channel, several) => ({ id, channel, several });
   const plan = Core.curatePlan([v('a', '/@x', true), v('b', '/@x'), v('c', '/@x', true), v('d', '/@x')], new Set(), new Set(['/@x']));
-  assert.deepEqual(plan, [{ act: 'stop', ids: ['b', 'd', 'a', 'c'] }]);
+  assert.deepEqual(plan, [{ act: 'stop', channel: '/@x', ids: ['a', 'b', 'c', 'd'], press: ['b', 'd', 'a', 'c'] }]);
 });

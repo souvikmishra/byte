@@ -26,7 +26,7 @@ test('a frozen page, a sleeping laptop or a clock set back cannot use it up', ()
 const videos = [['a1', '/@a'], ['b1', '/@b'], ['a2', '/@a'], ['c1', '/@c'], ['b2', '/@b'], ['x', '']].map(([id, channel]) => ({ id, channel }));
 test('one press stops a channel; everything else is one per video', () => {
   assert.deepEqual(Core.curatePlan(videos, new Set(['a1', 'b1', 'b2', 'c1', 'x']), new Set(['/@a'])), [
-    { act: 'stop', ids: ['a1', 'a2'] }, { act: 'less', ids: ['b1'] }, { act: 'less', ids: ['c1'] }, { act: 'less', ids: ['b2'] }, { act: 'less', ids: ['x'] },
+    { act: 'stop', channel: '/@a', ids: ['a1', 'a2'], press: ['a1', 'a2'] }, ...['b1', 'c1', 'b2', 'x'].map(id => ({ act: 'less', ids: [id], press: [id] })),
   ]);
   assert.deepEqual(Core.curatePlan(videos, new Set(), new Set([''])), [], 'a video without a channel belongs to none');
 });
@@ -115,4 +115,67 @@ test('words', () => {
   assert.equal(say('halt', { back: 1 }), 'Stopped. 1 video came back. YouTube was told nothing.');
   assert.equal(say('done', { less: 2, stop: 1 }), 'YouTube knows Not interested in 2 videos, don\u2019t recommend 1 channel');
   assert.equal(say('done', { stop: 1, back: 1 }), 'YouTube didn\u2019t take 1 video. It\u2019s back. YouTube knows: don\u2019t recommend 1 channel.');
+});
+
+// ── Several channels on one video (KIV-118) ──
+const ID = c => `UC${c.repeat(22)}`, CODE = 'AB9zfp' + 'x'.repeat(60);
+const joint = [{ id: 'j1', channel: '/@a', owners: ['/@a', '/@b', '/@c'], several: true }, { id: 'a1', channel: '/@a' }, { id: 'b1', channel: '/@b' }, { id: 'j2', channel: '/@d', owners: ['/@d', '/@c'], several: true }];
+test('each channel of a video is picked by itself', () => {
+  const p = Core.curatePicks(), on = () => joint.filter(v => Core.isPicked(p, v)).map(v => v.id).join(' ');
+  Core.pickChannel(p, '/@c', joint);
+  assert.equal(on(), 'j1 j2', 'every video it is on');
+  Core.pickChannel(p, '/@b', joint);
+  assert.deepEqual([...p.channels], ['/@c', '/@b'], 'and the other one stays picked');
+  Core.pickChannel(p, '/@c', joint);
+  assert.equal(on(), 'j1 b1');
+  Core.pickVideo(p, joint[0]);
+  assert.deepEqual([[...p.channels], Core.pickedAs(p, joint[0]), on()], [[], 'less', 'j1'], '\u201cNot interested\u201d is about the video, so no channel goes');
+  Core.pickChannel(p, '/@b', joint);
+  assert.equal(Core.pickedAs(p, joint[0]), 'stop');
+  assert.equal(p.videos.size, 0);
+  Core.unpickVideos(p, [joint[0]]);
+  assert.equal(on(), '');
+});
+test('a guest is never pressed for on somebody else\u2019s menu', () => {
+  assert.deepEqual(Core.curatePlan(joint, new Set(['j1']), new Set(['/@b', '/@c'])), [
+    { act: 'stop', channel: '/@b', ids: ['j1', 'b1'], press: ['b1'] },
+    { act: 'stop', channel: '/@c', ids: ['j1', 'j2'], press: [] },
+  ]);
+  assert.deepEqual(Core.curatePlan(joint, new Set(), new Set(['/@a']))[0].press, ['a1', 'j1'], 'the first channel: its own video before the shared one');
+});
+test('a video comes back only when YouTube heard nothing about it', () => {
+  const jobs = Core.curatePlan(joint, new Set(), new Set(['/@b', '/@c']));
+  jobs[0].told = true;
+  assert.deepEqual(Core.curateBack(jobs), ['j2']);
+  jobs[1].told = true;
+  assert.deepEqual(Core.curateBack(jobs), []);
+});
+test('what YouTube says about a card\u2019s channels is checked before it is used', () => {
+  const one = (c, more) => ({ name: `Name ${c}`, url: `/@${c}`, id: ID(c), pic: 'https://yt3.ggpht.com/x', ...more });
+  assert.deepEqual(Core.curatePeople([one('a'), one('b', { url: undefined, pic: 'javascript:alert(1)' })]), [{ key: '/@a', name: 'Name a', id: ID('a'), pic: 'https://yt3.ggpht.com/x' }, { key: `/channel/${ID('b')}`, name: 'Name b', id: ID('b'), pic: '' }]);
+  for (const bad of [null, [], [one('a')], [one('a'), one('b', { id: 'nope' })], [one('a'), one('b', { name: '' })], [one('a'), one('a')], [one('a'), null]]) assert.deepEqual(Core.curatePeople(bad), []);
+  assert.equal(Core.curatePeople([one('a'), one('b', { url: 'https://elsewhere.example/' })])[1].key, `/channel/${ID('b')}`);
+});
+const entry = (icon, code) => ({ listItemViewModel: { leadingImage: { sources: [{ clientResource: { imageName: icon } }] }, rendererContext: { commandContext: { onTap: { innertubeCommand: { feedbackEndpoint: { feedbackToken: code } } } } } } });
+const lockup = (id, owners, code = CODE) => ({ lockupViewModel: { contentId: id, contentType: 'LOCKUP_CONTENT_TYPE_VIDEO', metadata: { lockupMetadataViewModel: { image: { who: owners.map(o => ({ browseId: o })) }, menuButton: { items: [entry('HIDE', 'h'.repeat(60)), entry('REMOVE', code)] } } } } });
+test('a channel\u2019s code comes only from a video that is its alone', () => {
+  const A = ID('a'), B = ID('b'), mine = ['aaaaaaaaaaa', 'bbbbbbbbbbb'], find = (...ls) => Core.channelCode({ x: ls }, A, mine);
+  assert.equal(find(lockup('ccccccccccc', [B], 'z'.repeat(60)), lockup('aaaaaaaaaaa', [A])), CODE);
+  assert.equal(find(lockup('aaaaaaaaaaa', [A, B])), '', 'made with someone else: whose code it is can\u2019t be told');
+  assert.equal(find(lockup('ccccccccccc', [A])), '', 'not on the channel\u2019s own page');
+  assert.equal(find(lockup('aaaaaaaaaaa', [B])), '', 'the list says another channel');
+  assert.equal(find(lockup('aaaaaaaaaaa', [A], '<script>')), '', 'not a code');
+  assert.equal(find(), '');
+  assert.equal(Core.channelCode(null, A, mine), '');
+  assert.deepEqual(Core.channelVideos({ x: [lockup('aaaaaaaaaaa', [A]), lockup('bbbbbbbbbbb', [A]), lockup('aaaaaaaaaaa', [A])] }), mine);
+  assert.deepEqual(Core.channelVideos(null), []);
+});
+test('the data in a YouTube page', () => {
+  assert.deepEqual(Core.pageData('<script>var ytInitialData = {"a":"<\\/script>"};</script>'), { a: '</script>' });
+  for (const bad of ['', null, 'var ytInitialData = {"a":1}', 'var ytInitialData = {broken;</script>']) assert.equal(Core.pageData(bad), null);
+});
+test('it says which channel YouTube couldn\u2019t be told about', () => {
+  const say = o => Core.curateSay('done', o).join(' ');
+  assert.equal(say({ stop: 1, missed: ['Copper Studio'] }), 'Couldn\u2019t tell YouTube about Copper Studio. It stays. YouTube knows: don\u2019t recommend 1 channel.');
+  assert.equal(say({ back: 2, missed: ['A', 'B'] }), 'Couldn\u2019t tell YouTube about 2 channels. They stay. YouTube was told nothing.');
 });

@@ -2206,6 +2206,17 @@
   // The small picture YouTube's own cards use, from YouTube's own host.
   const thumb = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
+  // The channels of a video made by several, from YouTube's own data (lib/page.js
+  // answers at once, in the same call): [{ key, name, id, pic }], or [] when it can't be told.
+  function cardPeople(card) {
+    let found = [];
+    const hear = e => { try { found = Core.curatePeople(JSON.parse(e.detail)); } catch (_) { /* by the names on the card */ } };
+    document.addEventListener('byte-people-are', hear, { once: true });
+    card.dispatchEvent(new CustomEvent('byte-people', { bubbles: true }));
+    document.removeEventListener('byte-people-are', hear);
+    return found;
+  }
+
   // The feed as the map needs it, in the order it is seen (sorted, that isn't
   // YouTube's), with the titles that are seen. What a card doesn't say is null.
   // `all`: also the videos whose channel can't be read (Curate can pick those).
@@ -2234,9 +2245,11 @@
       if (!from || (!all && !from.href)) return null;
       const meta = card.querySelectorAll(F.meta), length = first(card.querySelectorAll(F.length), Core.parseLength), views = first(meta, Core.parseViews), age = first(meta, Core.parseAge);
       const seen = parseFloat(card.querySelector(F.watched)?.style.width), h = card.querySelector(F.title);
+      const people = all && from.several ? cardPeople(card) : [];
       return {
         // A channel without a link here is known by its name.
-        card, channel: from.href || (from.name && `by:${from.name}`), name: from.name, several: !!from.several,
+        card, channel: people.length ? people[0].key : from.href || (from.name && `by:${from.name}`), name: people.length ? people[0].name : from.name, several: !!from.several,
+        ...(people.length ? { people, owners: people.map(p => p.key) } : {}),
         title: h?.querySelector(`[${Core.TITLE_ATTR}]`)?.getAttribute(Core.TITLE_ATTR) || (h && (h.getAttribute('title') || h.textContent).trim()) || '',
         id: cardId(card), length: length.text,
         rest: [from.name, length.text, views.text, age.text].filter(Boolean).join(' · '),
@@ -2412,7 +2425,19 @@
     .byte-ask .byte-sign { width: 24px; height: 24px; background: rgba(255, 255, 255, .16); color: inherit; }
     .byte-ask button > span:last-child { min-width: 0; }
     .byte-ask small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; font-weight: 400; color: #c4c4ca; }
-    .byte-ask button[aria-pressed="true"] { background: var(--byte-pick); color: var(--byte-pick-on); }
+    /* Several channels: one box, a button for each. */
+    .byte-many { position: relative; padding: 9px 10px 10px; border-radius: 12px; background: rgba(20, 20, 22, .94); color: #fff; font: 600 13px/17px ${FONT}; pointer-events: auto; }
+    .byte-many[hidden] { display: none; }
+    .byte-many::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 6px; }
+    .byte-many > div:first-child { display: flex; align-items: center; gap: 10px; }
+    .byte-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .byte-ask .byte-chips button { min-width: 0; max-width: 100%; min-height: 30px; gap: 6px; padding: 0 11px 0 4px; border-radius: 15px; background: rgba(255, 255, 255, .13); font-size: 12.5px; }
+    .byte-ask .byte-chips button + button::before { content: none; }
+    .byte-ask .byte-chips button:hover { background: rgba(255, 255, 255, .24); }
+    .byte-chips :is(img, .byte-mono) { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+    .byte-chips .byte-mono { background: hsl(var(--h) 26% 30%); color: #fff; font-size: 10px; }
+    .byte-chips button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .byte-ask button[aria-pressed="true"], .byte-ask .byte-chips button[aria-pressed="true"] { background: var(--byte-pick); color: var(--byte-pick-on); }
     .byte-ask [aria-pressed="true"] :is(small, .byte-sign) { background: none; color: inherit; }
     @container byte-ask (max-width: 215px) { .byte-ask button { min-height: 36px; gap: 6px; padding: 3px 7px; font-size: 12px; line-height: 15px; } .byte-ask small { display: none; } .byte-ask .byte-sign { width: 20px; height: 20px; } }
 
@@ -2437,8 +2462,12 @@
     ${ROW}:focus-within { outline-offset: -3px; border-radius: 6px; }
     .byte-ask { flex-direction: row; align-items: center; justify-content: flex-end; }
     .byte-ask button { min-height: 34px; gap: 7px; padding: 0 11px 0 5px; border-radius: 17px; font-size: 12.5px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
-    .byte-ask button + button::before { left: auto; right: 100%; top: 0; bottom: 0; width: 6px; height: auto; }
-    .byte-ask small { display: none; }`}
+    .byte-ask button + button::before, .byte-many::before { left: auto; right: 100%; top: 0; bottom: 0; width: 6px; height: auto; }
+    .byte-ask small { display: none; }
+    .byte-many { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 3px 2px 5px; border-radius: 17px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); font-size: 12.5px; white-space: nowrap; }
+    .byte-many > div:first-child { gap: 7px; }
+    .byte-chips { min-width: 0; margin: 0; }
+    .byte-ask .byte-chips button { min-height: 28px; box-shadow: none; }`}
 
     /* YouTube's menu while BYTE uses it. */
     html[data-byte-quiet] ${C.POPUP} { opacity: 0 !important; pointer-events: none !important; }
@@ -2522,6 +2551,7 @@
     .byte-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/19px ${FONT}; color: var(--i1); }
     .byte-row > :first-child { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
     .byte-row > span:first-child { background: hsl(var(--h) 26% 30%); color: #fff; font: 600 12px ${FONT}; }
+    .byte-dk .byte-row > p { grid-column: 2 / -1; margin-top: 5px; font-size: 12.5px; line-height: 17px; }
     .byte-now { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 7px; }
     .byte-now > span { display: flex; align-items: center; gap: 4px; font-size: 12px; }
     .byte-now img { width: 48px; height: 28px; border-radius: 5px; object-fit: cover; background: var(--bt); }
@@ -2688,14 +2718,16 @@
   // The page is going, or the bar: what YouTube hasn't been told stays in the feed.
   function dropCurate() {
     if (!curate) return;
-    if (curate.jobs) for (const job of curate.jobs) if (!job.told) for (const id of job.ids) gone.delete(id);
+    if (curate.jobs) for (const id of Core.curateBack(curate.jobs)) gone.delete(id);
     endCurate();
     syncGone();
   }
 
   const isPicked = v => Core.isPicked(curate.picks, v);
   const chosen = () => curate.feed.filter(isPicked);
-  const ofChannel = channel => curate.feed.filter(v => v.channel === channel);
+  const ofChannel = channel => curate.feed.filter(v => Core.ownersOf(v).includes(channel));
+  // { name, id, pic } of a channel; id and pic only when YouTube's data gave them.
+  const whoIs = channel => curate.feed.flatMap(v => v.people || []).find(p => p.key === channel) || { name: ofChannel(channel).find(v => v.channel === channel)?.name || '', id: '', pic: '' };
   const pickedChannels = () => [...curate.picks.channels].filter(channel => ofChannel(channel).length);
 
   // What a click or a key is on: a card, a channel in the bar, or neither.
@@ -2738,20 +2770,23 @@
       b.addEventListener('click', () => choose(act));
       return b;
     }));
+    // A video made by several channels: YouTube's words once, and a button for each (round 39, 1A).
+    const words = el('div', null, [actSign('stop'), el('span', null, [actName('stop')])]);
+    node.append(el('div', { class: 'byte-many', role: 'group', 'aria-label': actName('stop'), hidden: '' }, [words, el('div', { class: 'byte-chips' })]));
     node.addEventListener('keydown', e => {
       if (e.key !== 'Escape') e.stopPropagation(); // YouTube's shortcuts
-      const [first, last] = [node.firstChild, node.lastChild.hidden ? node.firstChild : node.lastChild], on = document.activeElement;
-      if (/^Arrow/.test(e.key)) { e.preventDefault(); (on === first ? last : first).focus({ preventScroll: true }); } else if (e.key === 'Tab' && e.shiftKey && on === first) { e.preventDefault(); leaveAsk(); } else if (e.key === 'Tab' && !e.shiftKey && on === last) leaveAsk(); // and on from there
+      const all = [...node.querySelectorAll('button')].filter(b => b.getClientRects().length), first = all[0], last = all[all.length - 1], on = document.activeElement;
+      if (/^Arrow/.test(e.key)) { e.preventDefault(); all[(all.indexOf(on) + (/Up|Left/.test(e.key) ? all.length - 1 : 1)) % all.length].focus({ preventScroll: true }); } else if (e.key === 'Tab' && e.shiftKey && on === first) { e.preventDefault(); leaveAsk(); } else if (e.key === 'Tab' && !e.shiftKey && on === last) leaveAsk(); // and on from there
     });
     return node;
   }
 
-  function choose(act) {
+  function choose(act, channel = ask.video.channel) {
     const { video } = ask, was = Core.pickedAs(curate.picks, video);
-    if (act === 'less') Core.pickVideo(curate.picks, video); else Core.pickChannel(curate.picks, video.channel, curate.feed);
-    curate.note = act === 'less' && was === 'stop' ? `${ofChannel(video.channel).filter(isPicked).length === 1 ? 'Only this video now. ' : ''}${video.name} stays.` : '';
+    if (act === 'less') Core.pickVideo(curate.picks, video); else Core.pickChannel(curate.picks, channel, curate.feed);
+    curate.note = act === 'less' && was === 'stop' ? `${ofChannel(video.channel).filter(isPicked).length === 1 ? 'Only this video now. ' : ''}${video.people ? 'Its channels stay' : `${video.name} stays`}.` : '';
     markPicks();
-    pointAt(act, act === 'less' ? [video] : ofChannel(video.channel));
+    pointAt(act, act === 'less' ? [video] : ofChannel(channel));
   }
 
   // The keyboard goes back to the card.
@@ -2764,6 +2799,7 @@
     if (ask) ask.card.removeAttribute(ASK);
     ask = { node: node || buildAsk(), card, video, at: '' };
     card.setAttribute(ASK, '');
+    layChips();
     tellAsk();
     followAsk();
     if (!node) document.body.appendChild(ask.node);
@@ -2802,11 +2838,19 @@
     following = requestAnimationFrame(step);
   }
 
+  // The channels' buttons, on a video made by several.
+  function layChips() {
+    const [, one, many] = ask.node.children, people = ask.video.people || [];
+    one.hidden = !ask.video.channel || people.length > 0; // a card that doesn't say whose it is
+    many.hidden = !people.length;
+    many.lastChild.replaceChildren(...people.map(p => pressable([channelFace(p.key), el('span', null, [p.name])], () => choose('stop', p.key), { 'data-act': 'stop', 'data-channel': p.key, title: p.name })));
+  }
+
   function tellAsk() {
     const { node, video } = ask, as = Core.pickedAs(curate.picks, video);
     node.setAttribute('aria-label', video.title || video.name || 'This video');
-    node.lastChild.hidden = !video.channel; // a card that doesn't say whose it is
-    for (const b of node.children) {
+    for (const b of node.querySelectorAll('[data-channel]')) b.setAttribute('aria-pressed', String(curate.picks.channels.has(b.getAttribute('data-channel'))));
+    for (const b of [...node.children].slice(0, 2)) {
       const act = b.getAttribute('data-act'), small = b.querySelector('small'), line = as === act ? 'Click to take back' : act === 'less' ? video.channel ? 'Only this video' : 'Only this one. It has no channel of its own.' : `Everything from ${video.name}`;
       b.setAttribute('aria-pressed', String(as === act));
       if (small.textContent !== line) small.textContent = line;
@@ -2847,7 +2891,7 @@
       if (passing) { clearTimeout(passing.timer); passing = null; }
       if (ask && ask.node.contains(e.target)) {
         const b = e.target.closest('button'), act = b ? b.getAttribute('data-act') : '';
-        pointAt(act, act === 'less' ? [ask.video] : act ? ofChannel(ask.video.channel) : []);
+        pointAt(act, act === 'less' ? [ask.video] : act ? ofChannel(b.getAttribute('data-channel') || ask.video.channel) : []);
         return;
       }
       // A page scrolling under a still pointer must not move the choices away from the keyboard.
@@ -2988,7 +3032,7 @@
   }
   // How many videos and channels these jobs are for.
   const tally = jobs => ({ less: jobs.filter(j => j.act === 'less').length, stop: jobs.filter(j => j.act === 'stop').length });
-  const heard = () => ({ ...tally(curate.jobs.filter(j => j.told)), back: curate.back });
+  const heard = () => ({ ...tally(curate.jobs.filter(j => j.told)), back: curate.back, missed: curate.missed });
 
   const DOCK_FACES = {
     // The two choices, always both, with what is picked for each.
@@ -3013,7 +3057,7 @@
     },
     work: () => clockFace(Core.curateSay('work', { jobs: curate.jobs.length }), '', [pressable('Stop', () => { if (curate) curate.stop = true; }, { 'data-first': '' })], ['Close. BYTE goes on without it', () => hush(true)]),
     halt: () => clockFace(Core.curateSay('halt', heard()), 'none', [], ['Close', () => endCurate()]),
-    done: () => clockFace(Core.curateSay('done', heard()), curate.back ? 'none' : 'ok', [], ['Close', () => endCurate()]),
+    done: () => clockFace(Core.curateSay('done', heard()), curate.back || curate.missed?.length ? 'none' : 'ok', [], ['Close', () => endCurate()]),
   };
 
   // The pick stage's words and button, in place.
@@ -3079,6 +3123,17 @@
   const channelKey = href => Core.normalizeHandle(href) || href;
   const followed = channel => [...document.querySelectorAll(Core.CARD_OWNER.LINK.split(', ').map(sel => `ytd-guide-section-renderer ${sel}`).join(', '))].some(a => channelKey(a.getAttribute('href')) === channelKey(channel));
 
+  // A channel's picture, or its letters.
+  function channelFace(channel) {
+    const { name, pic } = whoIs(channel), src = avatarMemory.get(channelKey(channel)) || pic;
+    const mono = Core.monogram(name), face = el('span', { class: 'byte-mono', 'aria-hidden': 'true' }, [mono.letters]);
+    face.style.setProperty('--h', String(Math.round(mono.hue * 360 / Core.MONO_HUES)));
+    if (!src) return face;
+    const img = el('img', { src, alt: '' });
+    img.addEventListener('error', () => img.replaceWith(face), { once: true });
+    return img;
+  }
+
   function checkFace() {
     const singles = chosen().filter(v => Core.pickedAs(curate.picks, v) === 'less'), channels = pickedChannels(), counts = { less: singles.length, stop: channels.length };
     const reel = el('div', { class: 'byte-reel', role: 'group', 'aria-label': 'Videos. Arrow keys move along.' }), mid = el('div', { class: 'byte-mid' });
@@ -3118,10 +3173,9 @@
     }
 
     if (channels.length) {
+      const { feed, picks } = curate, look = new Set(Core.curatePlan(feed, new Set(), picks.channels).filter(j => !j.press.length).map(j => j.channel));
       mid.append(group('stop', `${Core.curateLine('stop', channels.length)} To unsubscribe, open the channel.`, channels.map(channel => {
-        const videos = ofChannel(channel), { name } = videos[0], src = avatarMemory.get(channelKey(channel)), mono = Core.monogram(name);
-        const face = src ? el('img', { src, alt: '' }) : el('span', { 'aria-hidden': 'true' }, [mono.letters]);
-        if (!src) face.style.setProperty('--h', String(Math.round(mono.hue * 360 / Core.MONO_HUES)));
+        const videos = ofChannel(channel), { name } = whoIs(channel), face = channelFace(channel);
         // Known by its name only: the video is the way to its channel.
         const open = channel.startsWith('/') ? el('a', { href: channel, target: '_blank', rel: 'noopener', 'aria-label': `Open channel: ${name}, in a new tab` }, ['Open channel \u2197'])
           : el('a', { href: `/watch?v=${videos[0].id}`, target: '_blank', rel: 'noopener', 'aria-label': `Open a video from ${name}, in a new tab` }, ['Open its video \u2197']);
@@ -3130,6 +3184,7 @@
           face,
           el('span', null, [el('b', null, [name]), followed(channel) ? 'You stay subscribed \u00b7 ' : null, open]),
           keep(name, videos),
+          look.has(channel) ? el('p', null, ['YouTube has no button for it here, so BYTE looks on a few of its pages. If that fails, BYTE says so, and the channel stays.']) : null,
           el('div', { class: 'byte-now' }, [el('span', null, ['On Home now', ...videos.slice(0, 3).map(v => el('img', { src: thumb(v.id), alt: '', loading: 'lazy' })), videos.length > 3 ? `+${videos.length - 3}` : null]), instead]),
         ]);
       })));
@@ -3272,7 +3327,8 @@
   function removePicked() {
     feedAt++; // read afresh: this is what YouTube will be told
     curate.feed = curateFeed();
-    const jobs = Core.curatePlan(curate.feed, new Set(chosen().map(v => v.id)), curate.picks.channels), ids = jobs.flatMap(j => j.ids);
+    const jobs = Core.curatePlan(curate.feed, new Set(chosen().map(v => v.id)), curate.picks.channels), ids = [...new Set(jobs.flatMap(j => j.ids))];
+    for (const job of jobs) if (job.act === 'stop') Object.assign(job, { who: whoIs(job.channel) });
     if (!ids.length) { setStage('pick'); return; }
     const all = new Set(ids), seen = curate.feed.filter(v => all.has(v.id) && inScreen(v.card.getBoundingClientRect())).map(v => v.card);
     readLabels();
@@ -3327,10 +3383,10 @@
       while (curate === mine && !mine.away) await sleep(40); // told at once: the cards are still falling to dust
       for (const job of mine.jobs) {
         if (mine.stop || bad >= C.GIVE_UP) break;
-        await pressJob(job, mine);
+        if (job.press.length) await pressJob(job, mine); else await findJob(job, mine);
         if (curate !== mine) return; // the page went; dropCurate has put the rest back
         if (mine.stop && !job.told) break;
-        bad = job.told ? 0 : bad + 1;
+        bad = job.told ? 0 : bad + (job.press.length ? 1 : 0); // only the menu can be given up on
         if (job.told) told++;
         const p = dockFace.querySelector('p');
         p.replaceChildren(...boldly(Core.curateSay('work', { told, jobs: mine.jobs.length })));
@@ -3338,19 +3394,20 @@
       }
     } catch (_) { /* what wasn't told comes back */ } finally { off.abort(); }
     if (curate !== mine) return;
-    const back = mine.jobs.filter(j => !j.told).flatMap(j => j.ids);
+    const back = Core.curateBack(mine.jobs), untold = mine.jobs.filter(j => !j.told);
     mine.back = back.length;
+    if (!mine.stop && untold.every(j => !j.press.length)) mine.missed = untold.map(j => j.who.name);
     if (back.length) setGone(back, false);
-    if (mine.quiet && !back.length) { endCurate(); return; }
+    if (mine.quiet && !untold.length) { endCurate(); return; }
     if (mine.quiet) hush(false);
-    setStage(mine.stop && back.length ? 'halt' : 'done');
+    setStage(mine.stop && untold.length ? 'halt' : 'done');
     // Leaves by itself, but not from under your pointer or the keyboard.
     const shut = () => {
       if (curate !== mine) return;
       const dock = document.getElementById(DOCK_ID);
       if (dock && (dock.matches(':hover') || (byKeys && dock.contains(document.activeElement)))) setTimeout(shut, 1000); else endCurate();
     };
-    setTimeout(shut, back.length ? C.BYE.NEWS_MS : C.BYE.MS);
+    setTimeout(shut, untold.length ? C.BYE.NEWS_MS : C.BYE.MS);
   }
 
   async function pressJob(job, mine) {
@@ -3358,10 +3415,43 @@
     for (let i = 0; i < C.TRIES && going(); i++) {
       // Not while you click or type, not in a hidden tab, not over a menu you opened.
       while (going() && (document.hidden || performance.now() - touched < C.CALM_MS && touched || openEntries().length)) await sleep(100);
-      const there = new Map(homeCards().map(c => [c.getAttribute(GONE), c])), card = job.ids.map(x => there.get(x)).find((c, k) => c && cardId(c) === job.ids[k]);
+      const there = new Map(homeCards().map(c => [c.getAttribute(GONE), c])), card = job.press.map(x => there.get(x)).find((c, k) => c && cardId(c) === job.press[k]);
       if (!card || !going()) return;
       if (await pressOnce(card, job, going)) return;
     }
+  }
+
+  // A channel that is only a guest here (KIV-118): YouTube's menu has no button for
+  // it, so BYTE looks where YouTube does show one, in the list beside that channel's
+  // own videos, and hands the code to YouTube's own code to send (lib/page.js).
+  // These are the only pages BYTE ever loads: from YouTube, for a channel you
+  // picked, and only after the undo time. Reading a page plays nothing.
+  async function findJob(job, mine) {
+    const { id } = job.who, off = new AbortController(), going = () => curate === mine && !mine.stop;
+    if (!id) return;
+    const watch = setInterval(() => { if (!going()) off.abort(); }, 100);
+    try {
+      const videos = Core.channelVideos(await loadPage(`/channel/${id}/videos`, off.signal));
+      for (const video of videos.slice(0, C.FIND.PAGES)) {
+        const code = Core.channelCode(await loadPage(`/watch?v=${video}`, off.signal), id, videos);
+        if (!going()) return;
+        if (code) { job.told = await sendCode(code); return; }
+      }
+    } catch (_) { /* not told, and BYTE says so */ } finally { clearInterval(watch); }
+  }
+
+  async function loadPage(path, signal) {
+    const reply = await fetch(location.origin + path, { credentials: 'include', signal: AbortSignal.any([signal, AbortSignal.timeout(C.FIND.MS)]) });
+    return reply.ok ? Core.pageData(await reply.text()) : null;
+  }
+
+  let sent = 0;
+  function sendCode(code) {
+    return new Promise(done => {
+      const n = ++sent, off = new AbortController(), end = ok => { off.abort(); clearTimeout(late); done(ok); }, late = setTimeout(() => end(false), C.FIND.TELL_MS);
+      document.addEventListener('byte-told', e => { try { const said = JSON.parse(e.detail); if (said.n === n) end(said.ok === true); } catch (_) { /* not ours */ } }, { signal: off.signal });
+      document.dispatchEvent(new CustomEvent('byte-tell', { bubbles: true, detail: JSON.stringify({ n, code }) }));
+    });
   }
 
   function openEntries() {

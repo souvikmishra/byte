@@ -1,7 +1,7 @@
 // KIV-3, offline: Curate. Pick, check, remove, undo, tell YouTube. The page and
 // its card menu are in ./home-menu.js; harness: ./offline.js.
 const { test, expect } = require('@playwright/test');
-const { home, id, LABELS, pointAt, choose, agree } = require('./home-menu');
+const { home, several, lockup, UC, id, LABELS, pointAt, choose, agree } = require('./home-menu');
 const Core = require('../../lib/core.js');
 
 test.use({ viewport: { width: 1280, height: 860 } });
@@ -685,4 +685,114 @@ test('closed by mistake: Curate brings the card back, and Undo still works (KIV-
   await undo(page).click();
   await expect(card(page, 0)).toBeVisible();
   expect(await pressed(page)).toEqual([]);
+});
+
+// KIV-118: each channel of a video by itself. The first is YouTube's to press; the others are only
+// in YouTube's data, and the code to tell it is looked for on their own pages.
+const chip = (page, name) => page.locator('.byte-chips button', { hasText: name });
+const CREW = { 5: [['Harbor Lane', 'harbor', UC('h')], ['Copper Studio', 'copper', UC('c')], ['Channel ch4', 'ch4', UC('4')]] };
+const CODE = `AB9zfp${'k'.repeat(60)}`;
+const own = ['copper00001', 'copper00002', 'copper00003', 'copper00004', 'copper00005'];
+const PAGES = { [`/channel/${UC('c')}/videos`]: { x: own.map(v => lockup(v, UC('c'))) }, '/watch?v=copper00002': { x: [lockup('elsewhere01', UC('h'), 'n'.repeat(60)), lockup('copper00004', UC('c'), CODE)] } };
+
+test('a video made by several channels has a button for each, and each is chosen by itself (KIV-118)', async ({ page }) => {
+  const errors = await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
+  await several(page, CREW);
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await expect(page.locator('.byte-ask button:visible')).toHaveCount(4);
+  await expect(page.locator('.byte-many')).toContainText('Don\u2019t recommend channel');
+  await chip(page, 'Copper Studio').click();
+  await expect(chip(page, 'Copper Studio')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(page, 'Harbor Lane')).toHaveAttribute('aria-pressed', 'false');
+  await expect(card(page, 5)).toHaveAttribute('data-byte-pick', 'stop');
+  await chip(page, 'Channel ch4').click();
+  await expect(count(page, 'stop')).toHaveText('2 channels');
+  await expect(channel(page, 'ch4'), 'the same channel as in the bar').toHaveAttribute('aria-checked', 'true');
+  await expect(card(page, 2), 'and its other videos').toHaveAttribute('data-byte-pick', 'stop');
+  await ask(page, 'less').click();
+  await expect(count(page, 'less')).toHaveText('1 video');
+  await expect(count(page, 'stop')).toHaveText('');
+  await expect(page.locator('.byte-chips [aria-pressed="true"]')).toHaveCount(0);
+  await expect(face(page, 'pick').getByRole('status')).toHaveText('Only this video now. Its channels stay.');
+  // The arrows go along all of them.
+  await ask(page, 'less').focus();
+  for (const name of ['Harbor Lane', 'Copper Studio', 'Channel ch4']) { await page.keyboard.press('ArrowDown'); await expect(chip(page, name)).toBeFocused(); }
+  await page.keyboard.press('ArrowDown');
+  await expect(ask(page, 'less')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('a guest channel: BYTE finds YouTube\u2019s own code on its pages, after the undo time, and only then (KIV-118)', async ({ page }) => {
+  const errors = await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
+  const loads = await several(page, CREW, PAGES);
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await chip(page, 'Copper Studio').click();
+  await chip(page, 'Channel ch4').click();
+  await next(page).click();
+  await expect(dockRow(page, 'Copper Studio')).toContainText('YouTube has no button for it here');
+  await expect(dockRow(page, 'Channel ch4')).not.toContainText('YouTube has no button for it here');
+  await agree(page);
+  await away(page);
+  await expect(face(page, 'hold')).toBeVisible();
+  expect(loads, 'nothing is loaded while you can still undo').toEqual([]);
+  await dock(page).getByRole('button', { name: 'Tell now' }).click();
+  await done(page);
+  expect(loads).toEqual([`/channel/${UC('c')}/videos`, '/watch?v=copper00001', '/watch?v=copper00002']);
+  expect(await page.evaluate(() => window.__codes)).toEqual([CODE]);
+  expect(await pressed(page), 'ch4 has a video of its own here, so its menu says it').toEqual([[id(2), LABELS.stop]]);
+  await expect(face(page, 'done')).toContainText('YouTube knowsDon\u2019t recommend 2 channels');
+  await expect(card(page, 5)).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('no code, or YouTube says no: BYTE says so and the channel stays (KIV-118)', async ({ page }) => {
+  await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
+  const none = { ...PAGES, '/watch?v=copper00002': {} }, loads = await several(page, CREW, none);
+  const go = async () => {
+    await pick(page);
+    await pointAt(page, card(page, 5));
+    await chip(page, 'Copper Studio').click();
+    await remove(page);
+    await dock(page).getByRole('button', { name: 'Tell now' }).click();
+    await done(page);
+    await expect(face(page, 'done')).toContainText('Couldn\u2019t tell YouTube about Copper Studio.It stays. YouTube was told nothing.');
+    await expect(card(page, 5)).toBeVisible();
+    await face(page, 'done').getByRole('button', { name: 'Close' }).click();
+    await expect(dock(page)).toHaveCount(0);
+  };
+  await go();
+  expect(loads.length, 'its page and four of its videos, no more').toBe(5);
+  expect(await page.evaluate(() => window.__codes)).toEqual([]);
+  none['/watch?v=copper00002'] = PAGES['/watch?v=copper00002'];
+  await page.evaluate(() => { window.__takes = false; });
+  await go();
+  expect(await page.evaluate(() => window.__codes)).toEqual([CODE]);
+});
+
+test('Undo and Stop hold for a guest channel too: nothing is sent (KIV-118)', async ({ page }) => {
+  await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
+  const loads = await several(page, CREW, PAGES);
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await chip(page, 'Copper Studio').click();
+  await remove(page);
+  await undo(page).click();
+  await expect(card(page, 5)).toBeVisible();
+  expect(loads).toEqual([]);
+  // Stop while a page is loading.
+  let open; const held = new Promise(r => { open = r; });
+  await page.route('**/watch?v=copper00001', async r => { await held; await r.fulfill({ contentType: 'text/html', body: '' }).catch(() => {}); });
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await chip(page, 'Copper Studio').click();
+  await remove(page);
+  await dock(page).getByRole('button', { name: 'Tell now' }).click();
+  await expect.poll(() => loads.length).toBe(1);
+  await dock(page).getByRole('button', { name: 'Stop' }).click();
+  await expect(face(page, 'halt')).toContainText('Stopped. 1 video came back.YouTube was told nothing.');
+  open();
+  await expect(card(page, 5)).toBeVisible();
+  expect(await page.evaluate(() => window.__codes)).toEqual([]);
 });

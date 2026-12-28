@@ -3116,17 +3116,36 @@
 
   // ── Gone ──
   // Marks the cards of removed videos and unmarks the rest (YouTube reuses cards).
+  //
+  // YouTube puts a box ("Video removed", Undo) in a card it was told about, and
+  // remembers it by the video: when it draws Home again it can put the box in any
+  // card, with no link in it to tell which video it was (KIV-121, checked on
+  // YouTube's own code, 28 Dec 2026). Such a box is hidden too, except where you
+  // made it yourself with YouTube's menu: then one card turned into it in place.
+  const BOX = 'box';
+  const lastId = new WeakMap(); // card → the video it last showed
+  const yours = new WeakSet(); // cards whose box you made with YouTube's menu
   function syncGone() {
     if (navigating || (!gone.size && !document.querySelector(`[${GONE}]`)) || Core.pageKind(location.pathname) !== 'home') return;
-    for (const card of homeCards()) {
-      const had = card.getAttribute(GONE), id = cardId(card) || had; // YouTube empties a card it was told about
-      if (id && gone.has(id)) { if (had !== id) card.setAttribute(GONE, id); } else if (had !== null) card.removeAttribute(GONE);
+    const cards = homeCards().map(card => ({ card, now: cardId(card), last: lastId.get(card) }));
+    const redrawn = cards.some(c => c.now && c.last && c.now !== c.last);
+    for (const { card, now, last } of cards) {
+      if (now) { if (now !== last) lastId.set(card, now); yours.delete(card); }
+      const had = card.getAttribute(GONE);
+      let id = now || had;
+      if (!now && !gone.has(had) && gone.size && card.querySelector(Core.REMOVED_BOX)) {
+        if (last && !redrawn && had !== BOX) yours.add(card);
+        id = yours.has(card) ? '' : BOX;
+      }
+      if (id && (gone.has(id) || (id === BOX && !now && gone.size))) { if (had !== id) card.setAttribute(GONE, id); } else if (had !== null) card.removeAttribute(GONE);
     }
   }
 
   // Hides or brings back videos, and lets the feed close up or make room.
   // Everything that moves is measured once, changed once, and played by the browser.
   function setGone(ids, on) {
+    // Boxes from before the first removal are yours.
+    if (on && !gone.size) for (const c of homeCards()) if (c.querySelector(Core.REMOVED_BOX)) yours.add(c);
     for (const id of ids) { if (on) gone.add(id); else gone.delete(id); }
     feedAt++;
     const near = r => r.height > 0 && r.bottom > -300 && r.top < innerHeight + 500, cards = canAnimate() ? homeCards() : [], was = new Map();

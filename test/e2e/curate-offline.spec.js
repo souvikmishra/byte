@@ -603,3 +603,30 @@ test('between the two choices, and between two videos, nothing goes out (KIV-119
   await page.mouse.move(two.x + 20, two.y + two.height - 6);
   await expect(card(page, 2)).toHaveAttribute('data-byte-ask', '');
 });
+
+test('YouTube\u2019s \u201cVideo removed\u201d box stays hidden when it draws Home again; one you made with its own menu stays (KIV-121)', async ({ page }) => {
+  await home(page);
+  const boxes = () => page.locator('.ytDismissibleItemReplacedContent').evaluateAll(all => all.map(b => [b.closest('ytd-rich-item-renderer').dataset.n, b.checkVisibility()]));
+  // Yours, from before Curate, and later on.
+  const own = async n => { await card(page, n).locator('button-view-model button').click(); await page.getByRole('menuitem', { name: 'Not interested' }).click(); };
+  await own(7);
+  await pick(page, 0);
+  await remove(page);
+  await done(page);
+  await own(5);
+  await still(page);
+  await page.waitForTimeout(400);
+  expect(await boxes()).toEqual([['0', false], ['5', true], ['7', true]]);
+  // Home again: every card shows another video, and the box is in a card that had one.
+  await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('ytd-rich-item-renderer')].slice(8), html = cards.map(c => c.innerHTML);
+    cards.forEach((c, i) => { c.innerHTML = i === 4 ? window.__menu.box : html[(i + 3) % html.length]; });
+  });
+  await expect.poll(boxes).toEqual([['0', false], ['5', true], ['7', true], ['12', false]]);
+  // More feed, with a box in a card BYTE never saw.
+  await page.evaluate(() => { const c = document.createElement('ytd-rich-item-renderer'); c.dataset.n = 'new'; c.innerHTML = window.__menu.box; document.querySelector('ytd-rich-item-renderer').parentNode.append(c); });
+  await expect.poll(boxes).toEqual([['0', false], ['5', true], ['7', true], ['12', false], ['new', false]]);
+  // YouTube puts a video back in that card.
+  await page.evaluate(() => { document.querySelector('[data-n="12"]').innerHTML = document.querySelector('[data-n="13"]').innerHTML.replaceAll('vid', 'new'); });
+  await expect(card(page, 12)).toBeVisible();
+});

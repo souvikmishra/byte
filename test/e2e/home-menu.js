@@ -28,12 +28,14 @@ function cardMenu(labels) {
   document.querySelector('ytd-app').insertAdjacentHTML('beforeend', '<ytd-popup-container><tp-yt-iron-dropdown style="display:none;position:fixed;right:20px;top:80px;background:#333;color:#fff;z-index:2202"><yt-list-view-model></yt-list-view-model></tp-yt-iron-dropdown></ytd-popup-container>');
   const drop = document.querySelector('tp-yt-iron-dropdown'), list = drop.firstChild;
   window.__pressed = [];
-  window.__menu = { delay: 60, labels, opened: 0, seen: 0 };
+  // As YouTube draws it (seen on its own code, 28 Dec 2026): no link, no id.
+  const box = '<yt-lockup-view-model><div class="ytDismissibleItemReplacedContent"><notification-multi-action-renderer tabindex="-1"><span>Video removed</span><button>Undo</button><button>Tell us why</button></notification-multi-action-renderer></div></yt-lockup-view-model>';
+  window.__menu = { delay: 60, labels, opened: 0, seen: 0, box };
   const close = () => { drop.style.display = 'none'; };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   document.querySelector('#contents').addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || b.closest('.ytDismissibleItemReplacedContent')) return;
     const from = b.closest('ytd-rich-item-renderer');
     window.__menu.opened++;
     setTimeout(() => {
@@ -45,7 +47,7 @@ function cardMenu(labels) {
         button.addEventListener('click', () => {
           window.__pressed.push([/v=([\w-]+)/.exec(from.innerHTML)[1], text]);
           close();
-          from.innerHTML = '<div>Video removed</div>'; // a guess; BYTE keeps the card hidden either way
+          from.innerHTML = window.__menu.box;
         });
         return item;
       }));

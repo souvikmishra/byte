@@ -2114,33 +2114,53 @@
         const path = tick[0].appendChild(svgEl('path', { d: DONE_ICON, pathLength: 1 }));
         move(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 320, delay: 120 });
         move(say, [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
-        // One wave of colour through every block, from the top left corner.
-        const columns = Core.mapColumns(barTotals.videos), ring = { backgroundColor: 'var(--byte-ring)' };
-        [...tools.cells.children].forEach((c, k) => move(c, [{ transform: 'none' }, { ...ring, transform: 'scale(1.3)', offset: 0.35 }, { ...ring, transform: 'none' }], { duration: 420, delay: Math.min(1100, (k % columns) * 16 + Math.floor(k / columns) * 26), fill: 'both' }));
+        // One wave of colour through every block, from the top left corner, once the last has come.
+        const wait = hurryBlocks(), { columns } = tools.flow, ring = { backgroundColor: 'var(--byte-ring)' };
+        [...tools.cells.children].forEach((c, k) => move(c, [{}, ring], { duration: 300, delay: wait + Math.min(900, (k % columns) * 14 + Math.floor(k / columns) * 22), fill: 'forwards' }));
+        // The map's blocks may be larger: these fade, and come back as those.
+        if (Core.mapColumns(barTotals.videos) !== columns) move(tools.cells, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: L.DONE_MS - 170, fill: 'forwards' });
       }
     }
   }
 
-  // A batch of videos arrives at once; its blocks are spread over the time to
-  // the next look, so they flow. All keyframes: YouTube freezes the page for
-  // ~80 ms at a time while loading, and that can't make them stutter.
+  // Videos arrive in batches, about one a second; their blocks come as one even
+  // stream (KIV-114). Each block starts after the one before it, whatever batch
+  // it is from, at the pace this feed has had so far (Core.flowGap). All
+  // keyframes, and how a block comes in is for the compositor alone: YouTube
+  // freezes the page for ~80 ms at a time while loading, and that can't make
+  // it stutter. (A layer for the colour on every block cost long frames.)
   function layBlocks(to, still) {
-    const from = tools.cells.childElementCount;
+    const { cells } = tools, from = cells.childElementCount, now = performance.now();
+    if (!from) tools.flow = { since: now, last: now, had: to };
     if (to <= from) return;
-    const fresh = Array.from({ length: to - from }, () => el('i')), step = Math.min(26, L.TICK_MS * 1.2 / fresh.length);
-    tools.cells.append(...fresh);
-    setColumns(tools.cells, Core.mapColumns(to));
+    const { flow } = tools, fresh = Array.from({ length: to - from }, () => el('i')), columns = Core.loadColumns(to);
+    cells.append(...fresh);
+    if (columns !== flow.columns) {
+      setColumns(cells, columns);
+      if (flow.columns) move(cells, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); // a new size, not blocks flying about
+      flow.columns = columns;
+    }
     if (still) return;
-    const ring = { backgroundColor: 'var(--byte-ring)' };
-    fresh.forEach((c, i) => {
-      move(c, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.18)', offset: 0.55 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * step });
-      move(c, [ring, { ...ring, offset: 0.25 }, {}], { duration: 1100, delay: i * step, easing: 'ease-out' });
-    });
+    const ring = { backgroundColor: 'var(--byte-ring)' }, gap = Core.flowGap({ fresh: fresh.length, laid: from - flow.had, spent: now - flow.since, waiting: flow.last - now });
+    for (const c of fresh) {
+      flow.last = Math.max(now, flow.last + gap);
+      const delay = flow.last - now;
+      move(c, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay, fill: 'backwards' });
+      move(c, [ring, { ...ring, offset: 0.25 }, {}], { duration: 900, delay, easing: 'ease-out' });
+    }
+  }
+
+  // Loading ended: the blocks still to come hurry. Returns how long they take.
+  function hurryBlocks() {
+    const left = Math.max(0, tools.flow.last - performance.now()), rate = Math.max(1, left / 300);
+    if (rate > 1) for (const c of tools.cells.children) for (const a of c.getAnimations()) if (a.id === M.ANIM_ID) a.updatePlaybackRate(rate);
+    tools.flow.last = performance.now() + left / rate;
+    return left / rate;
   }
 
   // The same blocks become the map: they never leave, the rest arrives around them.
   function becomeMap() {
-    const { see } = tools, was = tools.cells.parentNode, h = see.offsetHeight, have = [...tools.cells.children], columns = Core.mapColumns(have.length);
+    const { see } = tools, was = tools.cells.parentNode, h = see.offsetHeight, have = [...tools.cells.children], columns = Core.mapColumns(have.length), resized = columns !== tools.flow.columns;
     const face = mapFace(have);
     tools.cells = null;
     face.classList.add('byte-face');
@@ -2152,6 +2172,7 @@
       for (const a of c.getAnimations()) a.cancel();
       if (c.style.getPropertyValue('--a') !== '1') move(c, [{ backgroundColor: 'var(--byte-ring)' }, {}], { duration: 420, delay: (k % columns) * 7, easing: 'ease-out' });
     }
+    if (resized) move(face.querySelector('.byte-map-cells'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     move(see, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 420 });
     [['say', 0], ['foot', 140]].forEach(([part, delay]) => move(face.querySelector(`.byte-map-${part}`), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }));
   }

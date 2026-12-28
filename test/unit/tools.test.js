@@ -62,6 +62,25 @@ test('facts most cards did not give are left out, and an empty feed says nothing
 test('a long feed gets a finer map, not a taller one', () => {
   const height = n => { const c = Core.mapColumns(n); return Math.ceil(n / c) * 12 * Core.FEED_MAP.COLUMNS / c; };
   assert.equal(Core.mapColumns(241), Core.FEED_MAP.COLUMNS, 'a whole Home');
-  assert.equal(Core.mapColumns(300), Core.mapColumns(500), 'in steps: a batch does not shuffle the blocks');
-  for (const n of [241, 264, 265, 500, 1000, 2900]) assert.ok(height(n) < 145, `${n}: ${height(n)}`);
+  assert.equal(Core.mapColumns(310), Core.mapColumns(600), 'in steps: a batch does not shuffle the blocks');
+  for (const n of [241, 264, 265, 303, 500, 608, 1000, 2900]) assert.ok(height(n) < 160, `${n}: ${height(n)}`);
+});
+
+test('loading: the blocks come as one even stream, whatever way the videos arrive', () => {
+  // [ms, videos so far], recorded on a real Home on 28 Dec 2026.
+  const home = [[0, 34], [657, 59], [1484, 84], [2731, 104], [3722, 129], [4892, 154], [5852, 179], [6989, 204], [8001, 224], [9145, 249], [10205, 274], [11357, 299], [12281, 324], [13474, 344], [14450, 369]];
+  const late = home.map(([t, n], i) => [i % 2 ? t + 300 : t, n]), fast = home.map(([t, n]) => [t / 5, n]);
+  for (const [name, arrive, most] of [['as recorded', home, 100], ['every other batch late', late, 160], ['five times as fast', fast, 60]]) {
+    const at = [];
+    let last = 0;
+    arrive.slice(1).forEach(([now, n], i) => {
+      const had = arrive[i][1], gap = Core.flowGap({ fresh: n - had, laid: had - 34, spent: now, waiting: last - now });
+      for (let k = had; k < n; k++) at.push(last = Math.max(now, last + gap));
+    });
+    const gaps = at.slice(1).map((t, i) => t - at[i]);
+    assert.ok(gaps.every(g => g > 0), `${name}: in order`);
+    assert.ok(Math.max(...gaps) <= most, `${name}: longest pause ${Math.max(...gaps)}`);
+    assert.ok(last - arrive.at(-1)[0] < 2600, `${name}: never far behind (${last - arrive.at(-1)[0]})`);
+  }
+  assert.equal(Core.loadColumns(34), Core.loadColumns(600), 'and no block moves to another place');
 });

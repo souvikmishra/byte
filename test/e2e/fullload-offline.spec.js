@@ -222,3 +222,33 @@ test('reduced motion: the same steps, nothing moves', async ({ page }) => {
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+// KIV-114: the blocks came in fits and starts, some before earlier ones.
+test('the blocks come in order, one after the other, and stay where they are', async ({ page }) => {
+  await feed(page, { total: 200, batch: 24 });
+  await page.evaluate(() => {
+    const seen = new Set();
+    window.__blocks = { at: [], columns: new Set() };
+    const look = () => {
+      const cells = document.querySelector('.byte-load .byte-map-cells');
+      if (cells) {
+        window.__blocks.columns.add(cells.style.gridTemplateColumns);
+        for (const c of cells.children) {
+          if (seen.has(c)) continue;
+          seen.add(c);
+          const a = c.getAnimations()[0];
+          if (a) window.__blocks.at.push((a.startTime ?? document.timeline.currentTime) + a.effect.getTiming().delay);
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await begin(page);
+  await expect(say(page)).toHaveText('That\u2019s all 200.', { timeout: 15000 });
+  const { at, columns } = await page.evaluate(() => ({ at: window.__blocks.at, columns: [...window.__blocks.columns] }));
+  expect(at.length, 'the ones that were not there before').toBe(200 - 24);
+  // A frame of slack: a batch's animations may start a frame after the clock was read.
+  expect(at.filter((t, i) => i && t < at[i - 1] - 17), 'none before an earlier one').toEqual([]);
+  expect(columns, 'no reshuffle').toHaveLength(1);
+});

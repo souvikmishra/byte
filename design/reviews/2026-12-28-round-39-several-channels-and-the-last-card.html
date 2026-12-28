@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 39, 28 Dec 2026: several channels, and the last card</title>
+<style>
+:root { color-scheme: dark; --page: #0b0b0c; --page-ink: #ececef; --page-ink2: #9c9ca4; --page-line: #26262b; --accent: #C6F135; --on-accent: #141414; --ring: #C6F135; --ease: cubic-bezier(.2,.8,.2,1); }
+body[data-theme="light"] { color-scheme: light; --page: #f4f4f5; --page-ink: #18181b; --page-ink2: #5c5c66; --page-line: #dcdce0; --ring: color-mix(in srgb, var(--accent) 82%, #000); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--page-ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; }
+main { max-width: 1656px; margin: 0 auto; padding: 40px 28px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 14px; text-wrap: balance; }
+main > h2 { font-size: 20px; margin: 48px 0 2px; }
+main > p { margin: 0 0 10px; max-width: 78ch; color: var(--page-ink2); text-wrap: pretty; }
+main > ul { padding-left: 20px; max-width: 84ch; margin: 0; } main > ul li { margin: 5px 0; }
+.switches { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 12px 0; margin-top: 18px; background: var(--page); border-bottom: 1px solid var(--page-line); }
+.sw { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--page-ink2); }
+.seg { display: inline-flex; border: 1px solid var(--page-line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--page-ink); font: inherit; padding: 5px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--page-ink); color: var(--page); }
+.dots { display: inline-flex; gap: 6px; }
+.dots button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; background-clip: padding-box; cursor: pointer; padding: 0; }
+.dots button[aria-pressed="true"] { border-color: var(--page-ink); }
+main :focus-visible { outline: 2px solid var(--page-ink); outline-offset: 2px; }
+.frame { margin: 14px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--page-line); height: 720px; max-width: 100%; }
+.frame .yt { height: 100%; overflow: auto; scrollbar-width: thin; }
+body[data-win="laptop"] .frame { width: 1180px; }
+body[data-win="narrow"] .frame { width: 700px; }
+
+/* ── YouTube copy: shell from round 15, cards in the markup YouTube serves today ── */
+.yt { --yt-bg: #0f0f0f; --yt-text: #f1f1f1; --yt-text2: #aaa; --yt-raised: rgba(255,255,255,.1); --yt-outline: rgba(255,255,255,.1); --yt-red: #ff4e45;
+  --yt-search-bg: #121212; --yt-search-bd: #303030; --yt-search-btn: #222; --yt-logo-ink: #fff; --yt-chip: rgba(255,255,255,.1); --yt-chip-on: #f1f1f1; --yt-chip-on-ink: #0f0f0f;
+  container-type: inline-size; background: var(--yt-bg); color: var(--yt-text); font: 14px/1.4 Roboto, Arial, sans-serif; }
+body[data-theme="light"] .yt { --yt-bg: #fff; --yt-text: #0f0f0f; --yt-text2: #606060; --yt-raised: rgba(0,0,0,.05); --yt-outline: rgba(0,0,0,.1); --yt-red: #c00;
+  --yt-search-bg: #fff; --yt-search-bd: #d3d3d3; --yt-search-btn: #f8f8f8; --yt-logo-ink: #0f0f0f; --yt-chip: rgba(0,0,0,.05); --yt-chip-on: #0f0f0f; --yt-chip-on-ink: #fff; }
+.yt a { color: inherit; text-decoration: none; }
+.yt svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.yt ytd-masthead, .yt ytd-browse, .yt ytd-rich-grid-renderer, .yt ytd-guide-renderer, .yt ytd-guide-section-renderer { display: block; }
+.yt ytd-masthead { position: sticky; top: 0; z-index: 5; background: var(--yt-bg); }
+.yt-mast { display: flex; align-items: center; height: 56px; padding: 0 16px; gap: 16px; }
+.yt-mast .l { display: flex; align-items: center; gap: 16px; flex: none; }
+.yt-ibtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.yt-search { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.yt-search .box { flex: 1; max-width: 560px; display: flex; height: 40px; min-width: 0; }
+.yt-search .in { flex: 1; min-width: 0; border: 1px solid var(--yt-search-bd); border-right: 0; border-radius: 40px 0 0 40px; background: var(--yt-search-bg); padding: 0 16px; display: flex; align-items: center; color: var(--yt-text2); }
+.yt-search .go { width: 64px; display: grid; place-items: center; border: 1px solid var(--yt-search-bd); border-radius: 0 40px 40px 0; background: var(--yt-search-btn); }
+.yt-mast .r { display: flex; align-items: center; gap: 8px; flex: none; }
+.yt-me { width: 32px; height: 32px; border-radius: 50%; margin: 0 6px; background: linear-gradient(135deg, #7a8b99, #4a5866); }
+.yt-body { display: flex; align-items: flex-start; }
+.yt ytd-guide-renderer { flex: none; width: 216px; padding: 8px 10px; position: sticky; top: 56px; }
+.yt ytd-guide-entry-renderer { display: flex; align-items: center; gap: 20px; height: 38px; padding: 0 12px; border-radius: 10px; white-space: nowrap; }
+.yt ytd-guide-entry-renderer[active] { background: var(--yt-raised); font-weight: 500; }
+.yt ytd-guide-section-renderer { border-bottom: 1px solid var(--yt-outline); padding: 8px 0; }
+.yt ytd-guide-section-renderer h4 { margin: 0; padding: 6px 12px; font-size: 15px; font-weight: 500; }
+@container (max-width: 1000px) { .yt ytd-guide-renderer { display: none; } }
+.yt ytd-browse { flex: 1; min-width: 0; padding: 4px 24px 60px; }
+.yt .chips { display: flex; gap: 10px; padding: 10px 0 12px; position: sticky; top: 56px; background: var(--yt-bg); z-index: 4; overflow: hidden; }
+.yt .chips span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--yt-chip); font-weight: 500; white-space: nowrap; }
+.yt .chips span:first-child { background: var(--yt-chip-on); color: var(--yt-chip-on-ink); }
+.yt .subs-head { font-size: 20px; font-weight: 700; margin: 14px 0 16px; }
+.yt .ch-head { display: flex; gap: 20px; align-items: center; padding: 16px 0; }
+.yt .ch-head i { width: 88px; height: 88px; border-radius: 50%; background: linear-gradient(135deg, #b45309, #7c2d12); }
+.yt .ch-head b { display: block; font-size: 26px; } .yt .ch-head span { color: var(--yt-text2); }
+.yt .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--yt-outline); margin-bottom: 16px; font-weight: 500; font-size: 16px; color: var(--yt-text2); }
+.yt .tabs span { padding: 10px 0; } .yt .tabs span:nth-child(2) { color: var(--yt-text); box-shadow: inset 0 -2px var(--yt-text); }
+/* BYTE's channel bar at rest, static */
+.yt .bar { display: flex; align-items: center; gap: 14px; height: 22px; margin: 0 0 18px; font: 400 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--yt-text2); white-space: nowrap; }
+.yt .bar > span b { color: var(--yt-text); font-weight: 600; }
+.yt .bar .st { flex: 1; min-width: 48px; display: flex; gap: 2px; height: 8px; } .yt .bar .st i { flex: 1 1 0; border-radius: 1.5px; background: color-mix(in srgb, var(--yt-text2) 50%, var(--yt-bg)); }
+.yt .bar .st i.l { background: var(--ring); }
+.yt .bar u { color: var(--yt-text); font-weight: 600; text-decoration: underline 2px var(--ring); text-underline-offset: 5px; }
+@container (max-width: 1000px) { .yt .bar .cl { display: none; } }
+
+/* Cards as YouTube lays them out in the grid */
+.yt #contents { display: flex; flex-wrap: wrap; margin: 0 -8px; }
+.yt ytd-rich-item-renderer { display: block; width: calc(100% / 3 - 16px); margin: 0 8px 36px; position: relative; }
+@container (max-width: 1000px) { .yt ytd-rich-item-renderer { width: calc(100% / 2 - 16px); } }
+.yt yt-lockup-view-model, .yt yt-content-metadata-view-model, .yt yt-lockup-metadata-view-model { display: block; }
+.yt .ytLockupViewModelHost { display: flex; flex-direction: column; position: relative; }
+.yt .ytLockupViewModelContentImage { display: block; margin-bottom: 12px; }
+.yt yt-thumbnail-view-model { display: block; position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--yt-raised); }
+.yt .ytThumbnailViewModelImage { position: absolute; inset: 0; }
+.yt .ytThumbnailViewModelImage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.yt yt-thumbnail-bottom-overlay-view-model { display: block; position: absolute; inset: auto 0 0; }
+.yt .ytThumbnailBottomOverlayViewModelBadgeContainer { display: flex; justify-content: flex-end; gap: 4px; padding: 0 8px 8px; }
+.yt badge-shape { display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.7); color: #fff; font: 500 12px/18px Roboto, Arial, sans-serif; }
+.yt badge-shape.ytBadgeShapeThumbnailLive { background: #c00; }
+.yt .ytThumbnailOverlayProgressBarHostWatchedProgressBar { position: absolute; inset: auto 0 0; height: 4px; background: rgba(255,255,255,.4); }
+.yt .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment { height: 100%; background: #f03; }
+.yt .ytLockupMetadataViewModelHost { display: flex; }
+.yt .ytLockupMetadataViewModelAvatar { flex: none; margin-right: 12px; }
+.yt .ytLockupMetadataViewModelAvatar span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; font-weight: 500; }
+.yt .ytLockupMetadataViewModelTextContainer { flex: 1; min-width: 0; }
+.yt h3 { margin: 0 0 4px; font: 500 16px/22px Roboto, Arial, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.yt .ytContentMetadataViewModelMetadataRow { display: flex; flex-wrap: wrap; align-items: center; color: var(--yt-text2); font: 400 14px/20px Roboto, Arial, sans-serif; }
+.yt .ytContentMetadataViewModelDelimiter::before { content: "•"; margin: 0 4px; font-size: 10px; }
+.yt .ytContentMetadataViewModelLeadingIcon { display: inline-flex; margin-right: 4px; } .yt .ytContentMetadataViewModelLeadingIcon svg { width: 12px; height: 12px; fill: currentColor; }
+.yt a.ytAttributedStringLink:hover { color: var(--yt-text); }
+.yt .ytLockupMetadataViewModelMenuButton { flex: none; width: 36px; margin-right: -8px; }
+.yt .ytLockupMetadataViewModelMenuButton button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--yt-text); cursor: pointer; }
+.yt .ytLockupMetadataViewModelMenuButton button:hover { background: var(--yt-raised); }
+.yt .ytLockupMetadataViewModelMenuButton svg { width: 20px; height: 20px; }
+.yt :focus-visible { outline-color: var(--yt-text); border-radius: 4px; }
+
+.byte-sk { display: grid; grid-template-columns: minmax(0, 1fr) 176px 72px 96px 36px; gap: 0 20px; align-items: center; height: 48px; margin: 0 -12px; padding: 0 12px; box-shadow: inset 0 -1px var(--yt-outline); max-width: 1224px; }
+.byte-sk i { height: 10px; border-radius: 5px; background: var(--yt-raised); } .byte-sk i:nth-child(3), .byte-sk i:nth-child(4) { justify-self: end; }
+@container (max-width: 820px) { .byte-sk { grid-template-columns: minmax(0, 1fr) 112px 64px 88px 36px; gap: 0 12px; } }
+.say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.end { margin-top: 24px !important; padding: 16px 18px; border: 1px dashed var(--page-line); border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; } }
+
+.frame { position: relative; }
+.frame.mid { height: 560px; }
+.over { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; }
+.over button { height: 30px; padding: 0 12px; border: 1px solid var(--page-line); border-radius: 8px; background: none; color: var(--page-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.yt .face { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 500; }
+
+/* ── Sort: new videos waiting ── */
+.yt .bar.bar { position: sticky; top: 110px; z-index: 5; height: 46px; margin: -12px -24px 6px; padding: 0 24px; background: var(--yt-bg); }
+.yt .bar.bar :is(.byte-menu, .byte-call, .tools) { right: 24px; top: calc(100% - 2px); }
+.yt[data-late][data-late] .byte-ic::after { opacity: 0; transform: scale(.4); }
+.yt[data-badge="dot"][data-late][data-late] .byte-ic::after { opacity: 1; transform: scale(1.25); background: #ff5a36; }
+.yt .byte-sort { position: relative; }
+.yt .byte-n { position: absolute; top: -8px; right: -9px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ring); color: var(--on-accent); box-shadow: 0 0 0 2px var(--yt-bg); font: 600 11px/18px -apple-system, BlinkMacSystemFont, Inter, sans-serif; font-variant-numeric: tabular-nums; text-align: center; pointer-events: none; }
+.yt .byte-call { position: absolute; z-index: 8; top: calc(100% + 10px); right: 0; width: 268px; padding: 13px 14px 12px; border-radius: 14px; background: var(--yt-pop, #1c1c1f); color: var(--yt-text2); box-shadow: 0 0 0 1px var(--yt-outline), 0 18px 44px -14px rgba(0,0,0,.55); font: 400 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; white-space: normal; }
+body[data-theme="light"] .byte-call { --yt-pop: #fff; }
+.yt .byte-call::before { content: ''; position: absolute; top: -5px; right: 112px; width: 11px; height: 11px; background: inherit; transform: rotate(45deg); box-shadow: -1px -1px 0 var(--yt-outline); }
+.yt .byte-call b { display: block; font-size: 14px; color: var(--yt-text); }
+.yt .byte-call div { display: flex; gap: 6px; margin-top: 10px; }
+.yt .byte-call button, .yt .byte-menu .in { font: 600 13px -apple-system, BlinkMacSystemFont, Inter, sans-serif; }
+.yt .byte-call button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--yt-raised); color: var(--yt-text); cursor: pointer; }
+.yt .byte-call button:first-child { background: var(--yt-text); color: var(--yt-bg); }
+.yt .byte-menu .in small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; color: var(--yt-text2); }
+.yt .byte-menu .in { height: 50px; margin-bottom: 6px; background: var(--yt-raised); }
+.yt .byte-menu .in::before { content: ''; flex: none; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--ring); }
+.yt[data-badge="dot"] .byte-menu .in::before { background: #ff5a36; }
+.yt .byte-menu .in span { flex: 1; }
+
+/* ── Curate: YouTube's two choices. Each has one name, one icon and one colour, everywhere ── */
+body { --dc: #fff; --on-dc: #111; } body[data-theme="light"] { --dc: #18181b; --on-dc: #fff; }
+.ic { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; } .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.ic.ni { background: var(--accent); color: var(--on-accent); } .ic.dc { background: var(--dc); color: var(--on-dc); }
+.yt[data-stage="pick"] #contents .ytLockupMetadataViewModelMenuButton { visibility: hidden; }
+.yt[data-stage="pick"][data-way="switch"] #contents > ytd-rich-item-renderer { cursor: pointer; }
+.yt .ytLockupMetadataViewModelAvatar { position: relative; width: 36px; height: 36px; }
+.yt [data-p] .ytThumbnailViewModelImage { opacity: .3; } .yt [data-p] h3 { opacity: .55; }
+.yt [data-p] .ytLockupMetadataViewModelAvatar { opacity: .55; } .yt [data-p="c"] .ytLockupMetadataViewModelAvatar { opacity: 1; box-shadow: 0 0 0 2px var(--yt-bg), 0 0 0 4.5px var(--dc); border-radius: 50%; }
+.yt .tag { position: absolute; z-index: 4; left: 10px; top: 10px; display: none; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 8px; border-radius: 14px; font: 600 12.5px -apple-system, BlinkMacSystemFont, Inter, sans-serif; white-space: nowrap; pointer-events: none; }
+.yt .tag svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.yt [data-p="v"] .tag.ni { display: flex; background: var(--accent); color: var(--on-accent); } .yt [data-p="c"] .tag.dc { display: flex; background: var(--dc); color: var(--on-dc); }
+.yt .ask { position: absolute; z-index: 6; inset: 8px 8px auto; display: flex; flex-direction: column; gap: 6px; }
+.yt .ask button { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 46px; padding: 4px 12px 4px 10px; border: 0; border-radius: 12px; background: rgba(20,20,22,.93); color: #fff; font: 600 13px/17px -apple-system, BlinkMacSystemFont, Inter, sans-serif; text-align: left; cursor: pointer; }
+.yt .ask small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 16px; color: #c4c4ca; }
+.yt .ask .ic.dc { background: #fff; color: #111; }
+.yt .ask button:hover { background: #38383d; }
+.yt .ask [data-ask="v"][aria-pressed="true"] { background: var(--accent); color: var(--on-accent); } .yt .ask [data-ask="c"][aria-pressed="true"] { background: #fff; color: #111; } .yt .ask [aria-pressed="true"] small { color: inherit; }
+.yt .ask [aria-pressed="true"] .ic { background: none; color: inherit; }
+.yt .hint { position: absolute; z-index: 6; left: 10px; top: 10px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); height: 34px; padding: 0 12px 0 6px; border-radius: 17px; background: rgba(20,20,22,.93); color: #fff; font: 600 13px -apple-system, BlinkMacSystemFont, Inter, sans-serif; white-space: nowrap; pointer-events: none; }
+.yt .hint .ic.dc { background: #fff; color: #111; }
+.yt [data-p] .hint { top: 46px; }
+/* pointing: the one video, or every video of the channel */
+.yt [data-h="v"] yt-thumbnail-view-model { box-shadow: 0 0 0 3px var(--ring); } .yt [data-h="c"] yt-thumbnail-view-model { box-shadow: 0 0 0 3px var(--dc); }
+.yt .gone { display: none !important; }
+body[data-win="narrow"] .yt[data-view="grid"] .tag { left: 6px; top: 6px; gap: 4px; padding: 0 8px 0 5px; font-size: 11.5px; letter-spacing: -.01em; } body[data-win="narrow"] .yt[data-view="grid"] .ask { inset: 6px 6px auto; gap: 4px; } body[data-win="narrow"] .yt[data-view="grid"] .ask button { grid-template-columns: 20px minmax(0, 1fr); gap: 0 6px; padding: 3px 6px; font-size: 12px; letter-spacing: -.01em; } body[data-win="narrow"] .yt[data-view="grid"] .ask .ic { width: 20px; height: 20px; } body[data-win="narrow"] .yt[data-view="grid"] .ask small { font-size: 11.5px; }
+.yt[data-view="list"][data-stage] :is([data-p], :has(> .ask), :has(> .hint)) :is(yt-thumbnail-bottom-overlay-view-model, .ytContentMetadataViewModelMetadataTextLastPart) { visibility: hidden; }
+/* the same in List view */
+.yt[data-view="list"][data-stage] ytd-rich-item-renderer { position: relative; }
+.yt[data-view="list"][data-stage] ytd-rich-item-renderer[data-p="v"] { background: color-mix(in srgb, var(--accent) 14%, transparent); } .yt[data-view="list"][data-stage] ytd-rich-item-renderer[data-p="c"] { background: color-mix(in srgb, var(--dc) 12%, transparent); }
+.yt[data-view="list"] .tag { left: auto; right: 12px; top: calc(50% - 14px); } .yt :has(> .ask) > .tag { visibility: hidden; }
+.yt[data-view="list"] .ask { inset: auto 8px auto auto; top: calc(50% - 17px); flex-direction: row; } .yt[data-view="list"] .ask small { display: none; } .yt[data-view="list"] .ask button { min-height: 34px; padding: 0 10px 0 5px; gap: 0 7px; font-size: 12.5px; letter-spacing: -.01em; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+.yt[data-view="list"] .hint { left: auto; right: 12px; top: calc(50% - 17px); } .yt[data-view="list"] :has(> .hint) > .tag { visibility: hidden; }
+.yt[data-view="list"][data-stage="pick"] [data-h] { background: color-mix(in srgb, var(--yt-text) 8%, transparent); }
+.dock .ch { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; width: 100%; padding: 9px 12px; border-radius: 14px; text-align: left; } .dock .ch + .ch { margin-top: 4px; }
+.dock .ch .ic, .dock .grp h4 .ic { width: 30px; height: 30px; } .dock .ch .ic svg, .dock .grp h4 .ic svg { width: 19px; height: 19px; padding: 0; stroke: currentColor; stroke-width: 2.4; }
+.dock .ch b { display: block; font-size: 14.5px; } .dock .ch em { font-style: normal; font-weight: 600; font-size: 13.5px; color: var(--i2); } .dock .ch[data-n] em { color: var(--i1); }
+.dock button.ch { height: auto; background: none; color: var(--i2); font-weight: 400; white-space: normal; } .dock button.ch[aria-pressed="true"] { background: var(--bt); box-shadow: inset 0 0 0 2px var(--i1); }
+.dock .grp h4 .ic.ni { background: var(--accent); color: var(--on-accent); } .dock .grp h4 .ic.dc { background: var(--dc); color: var(--on-dc); border-radius: 50%; } .dock .grp h4 em { margin-left: auto; font-style: normal; color: var(--i2); font-size: 13.5px; }
+.yt .tools .rule .ic { width: 30px; height: 30px; } .yt .tools .rule .ic svg { width: 19px; height: 19px; padding: 0; opacity: 1; stroke: currentColor; stroke-width: 2.4; }
+
+/* Curate's card in Tools */
+.yt .tools { position: absolute; z-index: 9; top: calc(100% + 8px); right: 0; display: flex; width: 520px; max-width: calc(100cqi - 32px); border-radius: 18px; background: var(--yt-pop, #1c1c1f); color: var(--yt-text2); box-shadow: 0 0 0 1px var(--yt-outline), 0 18px 44px -14px rgba(0,0,0,.55); white-space: normal; }
+body[data-theme="light"] .tools { --yt-pop: #fff; }
+.yt .tools ul { flex: 0 0 150px; margin: 0; padding: 10px; list-style: none; } .yt .tools li { height: 34px; padding: 0 10px; border-radius: 9px; line-height: 34px; } .yt .tools li:last-child { background: var(--yt-raised); color: var(--yt-text); font-weight: 600; }
+.yt .tools > div { flex: 1; padding: 18px 18px 16px; border-left: 1px solid var(--yt-outline); }
+.rule { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 0 12px; } .rule + .rule { margin-top: 12px; }
+.rule b { display: block; font-weight: 600; } .rule .sq, .rule .ro { justify-self: center; width: 22px; height: 22px; border: 1.5px solid currentColor; } .rule svg { display: block; width: 100%; height: 100%; padding: 2px; fill: none; stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.rule .sq { border-radius: 6.5px; } .rule .ro { border-radius: 50%; }
+.yt .tools .rule b { color: var(--yt-text); }
+.yt .tools button { width: 100%; height: 38px; margin-top: 16px; border: 0; border-radius: 19px; background: var(--yt-text); color: var(--yt-bg); font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+
+/* ── The dock ── */
+.dock { --sh: #1c1c1f; --i1: #f4f4f5; --i2: #a9a9b0; --ln: rgba(255,255,255,.12); --bt: rgba(255,255,255,.1); position: absolute; z-index: 20; left: 50%; bottom: 18px; translate: -50% 0; width: min(480px, calc(100% - 24px)); border-radius: 22px; background: var(--sh); color: var(--i2); box-shadow: 0 0 0 1px var(--ln), 0 18px 44px -12px rgba(0,0,0,.6); font: 400 13.5px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
+body[data-theme="light"] .dock { --sh: #fff; --i1: #18181b; --i2: #62626b; --ln: rgba(0,0,0,.1); --bt: rgba(0,0,0,.07); }
+.dock:empty { display: none; }
+.dock b, .dock h3, .dock h4 { color: var(--i1); font-weight: 600; }
+.dock button { height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--bt); color: var(--i1); font: 600 13px -apple-system, BlinkMacSystemFont, Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.dock button:disabled { opacity: .4; cursor: default; }
+.dock button.go { background: var(--i1); color: var(--sh); }
+.dock .line { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 10px 10px 10px 18px; } .dock .line p { flex: 1; margin: 0; }
+.dock .pickd { padding: 14px 12px 12px 14px; } .dock .pickd .rule[data-n] :is(.ro, .sq) { border-color: transparent; background: var(--accent); } .dock .pickd .rule[data-n] svg { opacity: 1; }
+.yt .tools h5 { margin: 0 0 12px; font: 600 15px/20px -apple-system, BlinkMacSystemFont, Inter, sans-serif; color: var(--yt-text); }
+.dock .pickd .bs { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 12px; } .dock .pickd .bs small { flex: 1; padding-left: 4px; font-size: 12.5px; }
+.dock .seg2 { display: flex; gap: 4px; padding: 4px; margin-bottom: 11px; border-radius: 14px; background: var(--bt); } .dock .seg2 button { flex: 1; border-radius: 10px; background: none; color: var(--i2); } .dock .seg2 button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.dock .pickd > p { margin: 0 4px; min-height: 36px; }
+.dock .bar8 { height: 3px; background: var(--ln); } .dock .bar8 i { display: block; height: 100%; background: var(--ring); transform-origin: 0 50%; }
+.dock .chk { padding: 14px; } .dock .mid { max-height: 510px; margin: 0 -14px; padding: 0 14px; overflow: auto; scrollbar-width: thin; }
+.dock .chk header { position: relative; height: 32px; text-align: center; } .dock .chk header h3 { margin: 0; font-size: 17px; line-height: 32px; } .dock .chk header button { position: absolute; left: 0; width: 32px; padding: 0; }
+.dock .grp { margin-top: 12px; padding: 13px 14px 6px; border-radius: 16px; background: color-mix(in srgb, var(--bt) 60%, transparent); }
+.dock .grp h4 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; line-height: 20px; } .dock .grp h4 span { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); } .dock .grp h4 .sq { border-radius: 6px; } .dock .grp h4 svg { display: block; padding: 3px; fill: none; stroke: var(--on-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.dock .grp > p { margin: 3px 0 8px; }
+.dock .rw { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 11px; padding: 9px 0; border-top: 1px solid var(--ln); } .dock .rw .face { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 600; }
+.dock .rw b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dock .rw a { color: var(--i1); text-underline-offset: 2px; } .dock .x { height: 28px; padding: 0 12px; font-size: 12.5px; }
+.dock .pv { display: flex; gap: 4px; margin-left: 3px; } .dock .pv img { width: 48px; height: 28px; border-radius: 5px; object-fit: cover; } .dock .pv em { align-self: center; font-style: normal; font-size: 12px; }
+.dock .two2 { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; } .dock .two2 button { height: 28px; padding: 0 11px; border-radius: 9px; background: none; box-shadow: inset 0 0 0 1px var(--ln); color: var(--i2); font-size: 12.5px; } .dock .two2 button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.dock .vids { display: flex; gap: 8px; margin: 0 -14px; padding: 2px 14px 8px; overflow-x: auto; scrollbar-width: thin; } .dock .vids > div { flex: none; width: 138px; } .dock .vids .im { position: relative; height: 78px; border-radius: 9px; overflow: hidden; } .dock .vids img { width: 100%; height: 100%; object-fit: cover; } .dock .vids small { display: -webkit-box; margin-top: 5px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 16px; }
+.dock .vids .x { position: absolute; right: 5px; top: 5px; height: 24px; padding: 0 9px; background: rgba(0,0,0,.72); color: #fff; font-size: 12px; }
+.dock .big { width: 100%; height: 42px; margin-top: 12px; border-radius: 21px; font-size: 14px; } .dock .chk > small { display: block; margin-top: 9px; text-align: center; font-size: 12.5px; }
+.dock :focus-visible, .yt button:focus-visible { outline: 2px solid var(--i1, var(--yt-text)) !important; outline-offset: 2px; }
+
+main h2 small { font-weight: 400; font-size: 14px; color: var(--page-ink2); margin-left: 6px; }
+.stage { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 400px)); justify-content: center; gap: 28px; padding: 28px; border-radius: 16px; background: var(--yt-bg); color: var(--yt-text); box-shadow: 0 0 0 1px var(--yt-outline); }
+.stage, .frame { --b: var(--ring); --o: var(--on-accent); --f: -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; }
+.told { min-height: 40px; margin-top: 10px; color: var(--page-ink2); font-size: 14px; }
+
+/* A video, and the choices on it */
+.v { position: relative; min-width: 0; }
+.v > img { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; object-fit: cover; }
+.v h4 { margin: 10px 0 2px; font: 500 15px/21px Roboto, var(--f); } .v > p { margin: 0; font: 400 13px/18px Roboto, var(--f); color: var(--yt-text2); }
+.ask { position: absolute; left: 8px; right: 8px; top: 8px; font: 600 13px/17px var(--f); color: #fff; }
+.ask button { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; outline: none; }
+.ask button:focus-visible { box-shadow: 0 0 0 2px #111, 0 0 0 4px #fff; }
+.ask small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: #c4c4ca; }
+.ask .row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 10px; border-radius: 12px; background: rgba(20, 20, 22, .94); }
+.ask .row + .row::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 6px; }
+.ask .row:hover, .chips button:hover { background: #38383d; }
+.sg, .av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+.sg svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.av { font: 600 10px/1 var(--f); color: #fff; }
+.ask [aria-pressed="true"], .ask [aria-pressed="true"]:hover { background: var(--b); color: var(--o); }
+.ask [aria-pressed="true"] :is(small, .sg) { background: none; color: inherit; }
+.stack { display: grid; gap: 6px; }
+.many { padding: 9px 10px 10px; border-radius: 12px; background: rgba(20, 20, 22, .94); }
+.many > div:first-child { display: flex; align-items: center; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.chips button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px 0 4px; border-radius: 15px; background: rgba(255, 255, 255, .13); font-size: 12.5px; }
+.chips .av { width: 22px; height: 22px; }
+.stack[data-n="4"] .row { min-height: 34px; padding: 2px 10px; } .stack[data-n="4"] .row small { display: none; } .stack[data-n="4"] { gap: 4px; }
+
+/* What happens after you remove */
+.frame { height: 470px; position: relative; }
+.edock { position: absolute; z-index: 50; left: 50%; bottom: 20px; translate: -50% 0; font: 400 13.5px/18px var(--f); --sh: #1c1c1f; --i1: #f4f4f5; --i2: #a9a9b0; --ln: rgba(255,255,255,.12); --bt: rgba(255,255,255,.1); color: var(--i1); }
+body[data-theme="light"] .edock { --sh: #fff; --i1: #18181b; --i2: #62626b; --ln: rgba(0,0,0,.1); --bt: rgba(0,0,0,.07); }
+.esheet { position: relative; overflow: hidden; border-radius: 22px; background: var(--sh); box-shadow: 0 0 0 1px var(--ln), 0 18px 44px -12px rgba(0,0,0,.5); }
+.edock button { border: 0; font: 600 13px/1 var(--f); color: inherit; cursor: pointer; outline: none; white-space: nowrap; }
+.edock button:focus-visible { box-shadow: 0 0 0 2px var(--sh), 0 0 0 4px var(--i1); }
+.bn { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--bt); font-variant-numeric: tabular-nums; } .bn:active { transform: scale(.97); }
+.x { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; background: none; color: var(--i2) !important; } .x:hover { background: var(--bt); }
+.x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.edock p { margin: 0; color: var(--i2); } .edock p b { display: block; font-weight: 600; color: var(--i1); } .edock a { color: inherit; text-underline-offset: 2px; }
+.ebig { position: relative; overflow: hidden; display: block; width: 100%; height: 44px; border-radius: 22px; background: var(--i1); color: var(--sh) !important; font-size: 14px !important; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.ebig i { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, var(--i1)); transform: scaleX(0); transform-origin: 0 50%; } .ebig span { position: relative; }
+.first { width: 400px; padding: 14px; } .first div { display: flex; gap: 8px; margin-bottom: 12px; } .first img { width: 118px; height: 66px; border-radius: 9px; object-fit: cover; }
+.clock { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; font: 600 13px/1 var(--f); font-variant-numeric: tabular-nums; }
+.clock svg { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke-width: 3; stroke-linecap: round; } .clock circle:first-child { stroke: var(--ln); } .clock circle:last-child { stroke: var(--b); }
+.ok { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--b); color: var(--o); } .ok svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ln { display: flex; align-items: center; gap: 8px; }
+.epill { padding: 7px 7px 7px 16px; } .epill b { font-weight: 600; margin-right: 10px; white-space: nowrap; } .epill .ok { width: 22px; height: 22px; margin-left: -6px; }
+.epill .eline, .epics .eline { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--b); transform-origin: 0 50%; }
+.ringed { width: 440px; padding: 12px 10px 12px 14px; } .ringed p, .epics p { flex: 1; min-width: 0; } .ringed .ok { width: 36px; height: 36px; } .ringed .ln { gap: 6px; } .ringed p { padding-left: 7px; }
+.epics { width: 470px; padding: 12px 10px 13px 14px; } .epics .fan { position: relative; flex: none; width: 82px; height: 46px; margin-right: 6px; } .epics .fan img { position: absolute; left: 0; top: 0; width: 66px; height: 38px; border-radius: 7px; object-fit: cover; box-shadow: 0 0 0 2px var(--sh); }
+.epics .fan img:nth-child(2) { left: 7px; top: 4px; } .epics .fan img:nth-child(3) { left: 14px; top: 8px; } .epics .fan .ok { position: absolute; right: -4px; bottom: -5px; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--sh); }
+.again { position: absolute; z-index: 49; left: 50%; bottom: 26px; translate: -50% 0; height: 34px; padding: 0 16px; border: 0; border-radius: 17px; background: var(--page-ink); color: var(--page); font: 600 13px var(--f); cursor: pointer; }
+</style>
+<style id="byte-list-style"></style>
+</head>
+<body data-theme="dark" data-win="laptop">
+<main>
+<h1>Round 39: several channels, and the last card</h1>
+<ul>
+  <li>Can you pick one person and leave the others?</li>
+  <li>Does holding the button feel right, not slow?</li>
+  <li>Can you get out of the last card quickly?</li>
+</ul>
+<div class="switches" role="group" aria-label="Page switches">
+  <span class="sw">Theme <span class="seg" id="sw-theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span></span>
+  <span class="sw">Colour <span class="dots" id="sw-accent"></span></span>
+</div>
+
+
+<h2>1A. One box, a button per channel <small>my pick</small></h2>
+<p>YouTube’s words stay once, and each channel is a small button with its picture. Fits four channels easily.</p>
+<div class="stage" data-ask="chips"></div>
+<div class="told" role="status"></div>
+
+<h2>1B. One line per channel</h2>
+<p>Every choice looks the same. With four channels it covers most of the picture.</p>
+<div class="stage" data-ask="rows"></div>
+<div class="told" role="status"></div>
+
+<h2>What happens with each person</h2>
+<ul>
+  <li>YouTube has one “Don’t recommend channel” per video, for one channel. That is most likely the first one.</li>
+  <li>For the others there is no way to tell YouTube from Home. So BYTE hides them on Home itself, in this browser: their own videos, and the ones they share.</li>
+  <li>Curate would show who BYTE hides, with a button to bring each one back.</li>
+</ul>
+
+<h2>2A. A small bar</h2>
+<p>One line. It says what is gone, then a tick, then it leaves.</p>
+<div class="frame"><div class="yt" data-kind="end" data-way="epill"></div></div>
+
+<h2>2B. With a round clock <small>my pick</small></h2>
+<p>The seconds run in a ring. The ring becomes the tick when YouTube knows.</p>
+<div class="frame"><div class="yt" data-kind="end" data-way="ringed"></div></div>
+
+<h2>2C. With the pictures</h2>
+<p>You see what you removed until the end.</p>
+<div class="frame"><div class="yt" data-kind="end" data-way="epics"></div></div>
+
+<h2>The same in 2A, 2B and 2C</h2>
+<ul>
+  <li>Hold the button for under a second to remove. Let go early and nothing happens.</li>
+  <li><b>Tell now</b> skips the 8 seconds. <b>×</b> closes the card, and BYTE goes on without it.</li>
+  <li>The last card leaves by itself after 3 seconds.</li>
+</ul>
+<p class="end">Tell Claude: 1A or 1B, and 2A, 2B or 2C. And is it fine that BYTE hides the other channels itself?</p>
+</main>
+<script>
+/* ── Ledger. The same CSS would run on YouTube. ── */
+const LIST_CSS = (() => {
+  const L = '.yt[data-view="list"]', card = `${L} ytd-rich-grid-renderer #contents > ytd-rich-item-renderer`;
+  const row = `${card} .ytContentMetadataViewModelMetadataRow`, img = `${card} a.ytLockupViewModelContentImage`;
+  const pic = '.ytThumbnailViewModelImage', on = ':is(:hover, .is-on, :has(a:focus-visible, button:focus-visible))';
+  const P = (v, s = '') => card.replace(L, `${L}[data-pic="${v}"]`) + s, W = (v, s = '') => card.replace(L, `${L}[data-watch="${v}"]`) + s;
+  return `
+${L} ytd-rich-grid-renderer #contents { display: block; width: auto; max-width: 1224px; margin: 0 -12px; }
+${card} { width: auto; margin: 0; position: relative; box-shadow: inset 0 -1px var(--yt-outline); }
+${card}${on} { background: color-mix(in srgb, var(--yt-text) 5%, transparent); }
+${card} .ytLockupViewModelHost { --menu: 36px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 176px 72px 96px var(--menu); grid-template-rows: minmax(48px, auto); align-items: center; gap: 0 20px; padding: 0 12px; }
+${card} .ytLockupViewModelMetadata, ${card} yt-lockup-metadata-view-model, ${img}, ${card} yt-thumbnail-view-model, ${card} .ytLockupMetadataViewModelTextContainer, ${card} .ytLockupMetadataViewModelMetadata, ${card} yt-content-metadata-view-model, ${row} { display: contents; }
+${card} .ytLockupMetadataViewModelAvatar, ${card} ${pic}, ${card} yt-thumbnail-overlay-progress-bar-view-model, ${row} > .ytContentMetadataViewModelDelimiter, ${row} > .ytIconWrapperHost, ${row} > .ytContentMetadataViewModelLeadingIcon + .ytContentMetadataViewModelMetadataText:not(.ytContentMetadataViewModelMetadataTextLastPart) { display: none; }
+${card} h3, ${row} > span, ${card} badge-shape { font-size: 14px; line-height: 20px; }
+${card} h3 { grid-area: 1 / 1; z-index: 1; display: block; margin: 0; padding: 13px 0; font-weight: 500; text-wrap: pretty; color: var(--yt-text); }
+${card} h3 a::after { content: ""; position: absolute; inset: 0; }
+${row} > span { grid-area: 1 / 2; color: var(--yt-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${row} > .ytContentMetadataViewModelMetadataTextLastPart { grid-area: 1 / 4; text-align: right; white-space: normal; }
+${row} a, ${card} .ytLockupMetadataViewModelMenuButton { position: relative; z-index: 2; }
+${card} yt-thumbnail-bottom-overlay-view-model { grid-area: 1 / 3; display: block; position: static; }
+${card} .ytThumbnailBottomOverlayViewModelBadgeContainer { padding: 0; }
+${card} badge-shape { height: auto; padding: 0; background: none; color: var(--yt-text2); font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${card} badge-shape.ytBadgeShapeThumbnailLive { color: var(--yt-red); font-weight: 500; font-size: 12px; }
+${card} badge-shape.ytBadgeShapeThumbnailLive::before { content: ""; width: 6px; height: 6px; margin-right: 2px; border-radius: 50%; background: currentColor; }
+${card} .ytLockupMetadataViewModelMenuButton { grid-area: 1 / 5; display: flex; width: auto; margin: 0; opacity: 0; }
+${card}${on} .ytLockupMetadataViewModelMenuButton, ${card}[data-open] .ytLockupMetadataViewModelMenuButton { opacity: 1; transition: opacity 150ms; }
+@media (hover: none) { ${card} .ytLockupMetadataViewModelMenuButton { opacity: 1; } }
+@container (max-width: 820px) { ${card} .ytLockupViewModelHost { grid-template-columns: minmax(0, 1fr) 112px 64px 88px var(--menu); gap: 0 12px; } }
+
+/* The picture, in the row */
+${P('row', ' h3')} { padding-right: 88px; }
+${P('row', ` ${pic}`)} { display: block; position: static; grid-area: 1 / 1; justify-self: end; width: 72px; height: 40px; border-radius: 5px; overflow: hidden; visibility: hidden; pointer-events: none; }
+${P('row', `${on} ${pic}`)} { visibility: visible; }
+
+/* 2. How far you've watched */
+${W('left', '[data-left] .ytBadgeShapeText')} { display: flex; font-size: 0; }
+${W('left', '[data-left] .ytBadgeShapeText::after')} { content: attr(data-left); font-size: 14px; line-height: 20px; color: var(--yt-text); }
+${W('left', '[data-done] .ytBadgeShapeText::after')} { color: var(--yt-text2); }
+${W('left', '[data-done] h3')}, ${W('dim', '[data-done] h3')} { color: var(--yt-text2); font-weight: 400; }
+
+/* Sorting. Rows keep their place in YouTube's page; only the order you see changes. */
+${L} ytd-rich-grid-renderer #contents { display: flex; flex-direction: column; }
+${card} { flex: none; }
+.yt ytd-rich-grid-renderer #contents { reading-flow: flex-visual; }
+.yt ytd-rich-grid-renderer #contents > * { order: 9000; }
+.yt[data-sorted] ytd-rich-grid-renderer #contents > ytd-rich-section-renderer { order: 8998; }
+.yt ytd-rich-grid-renderer #contents > .byte-late { order: 8999; }
+.yt ytd-rich-grid-renderer #contents > .byte-loading { order: 9999; }
+.yt .byte-late { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; box-shadow: inset 0 -1px var(--yt-outline); color: var(--yt-text2); font-size: 14px; }
+.yt .byte-late button { border: 0; padding: 0 10px; height: 28px; border-radius: 8px; background: var(--yt-raised); color: var(--yt-text); font: 500 13px Roboto, Arial, sans-serif; cursor: pointer; }
+.yt[data-view="grid"] .byte-late { flex: 0 0 calc(100% - 16px); margin: 0 8px 24px; padding: 0; min-height: 40px; }
+.yt[data-view="grid"] .byte-loading { flex: 0 0 100%; display: flex; }
+.yt[data-view="grid"] .byte-loading i { flex: none; width: calc(100% / var(--n) - 16px); margin: 0 8px; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--yt-raised); }
+.yt[data-view="grid"] #contents > ytd-rich-item-renderer.ytdRichItemRendererHost { width: calc(100% / var(--n) - 16px); }
+.yt ytd-rich-section-renderer { display: none; }
+.yt[data-shorts="on"] ytd-rich-section-renderer { display: block; box-sizing: border-box; flex: 0 0 100%; padding: 4px 8px 28px; }
+.yt ytd-rich-section-renderer b { display: block; margin-bottom: 12px; font: 700 20px/28px Roboto, Arial, sans-serif; }
+.yt ytd-rich-section-renderer div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; } .yt ytd-rich-section-renderer i { aspect-ratio: 9 / 14; border-radius: 12px; background: var(--yt-raised); }
+/* Most viewed: the age column shows views */
+${L}[data-by="views"] #contents .ytContentMetadataViewModelMetadataRow > .ytContentMetadataViewModelLeadingIcon + .ytContentMetadataViewModelMetadataText:not(.ytContentMetadataViewModelMetadataTextLastPart) { display: block; grid-area: 1 / 4; text-align: right; }
+${L}[data-by="views"] #contents .ytContentMetadataViewModelMetadataRow > .ytContentMetadataViewModelLeadingIcon + .ytContentMetadataViewModelMetadataText::after { content: " views"; }
+${L}[data-by="views"] #contents .ytContentMetadataViewModelLeadingIcon ~ .ytContentMetadataViewModelMetadataTextLastPart { display: none; }
+.yt .bar { position: relative; z-index: 3; }
+.yt .bar-tool { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: -3px -8px -3px 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--yt-text); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.yt .bar-tool:hover, .yt .bar-tool[aria-expanded="true"] { background: var(--yt-raised); } .yt .bar-tool:active { background: var(--yt-outline); }
+.yt .bar-tool svg { display: block; width: 14px; height: 14px; fill: currentColor; }
+.yt .byte-ic { position: relative; }
+.yt .byte-ic::after { content: ""; position: absolute; top: -4px; right: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--ring); box-shadow: 0 0 0 2px var(--yt-bg); transform: scale(.4); opacity: 0; transition: transform 260ms cubic-bezier(.34, 1.4, .64, 1), opacity 120ms ease; }
+.yt .bar-tool:is(:hover, [aria-expanded="true"]) .byte-ic::after { box-shadow: 0 0 0 2px var(--yt-raised); }
+.yt[data-sorted] .byte-ic::after { transform: none; opacity: 1; }
+.yt .byte-menu { position: absolute; z-index: 9; top: calc(100% + 6px); right: 0; width: 216px; padding: 6px; border-radius: 14px; background: var(--yt-pop, #1c1c1f); box-shadow: 0 0 0 1px var(--yt-outline), 0 18px 44px -14px rgba(0, 0, 0, .55); transform-origin: calc(100% - 100px) 0; }
+body[data-theme="light"] .byte-menu { --yt-pop: #fff; }
+.yt .byte-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--yt-text); font: 400 14px Roboto, Arial, sans-serif; text-align: left; cursor: pointer; }
+.yt .byte-menu button:is(:hover, :focus-visible) { background: var(--yt-raised); }
+.yt .byte-menu button[aria-checked="true"] { font-weight: 500; } .yt .byte-menu button[aria-checked="true"]::after { content: "✓"; }
+@container (max-width: 820px) { .yt .bar-tool .t { display: none; } }
+`;
+})();
+
+
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const I = {
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', home: '<path d="M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>',
+  subs: '<rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M6 5h12M8.5 2h7"/>', hist: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4.5l3 2"/>',
+  list: '<path d="M4 6h12M4 11h12M4 16h7M15 15v6l5-3z"/>', later: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/>',
+  like: '<path d="M7 10.5v10H4v-10zM7 10.5l4-7c1.6 0 2.5 1 2.2 2.7L12.6 10H19a1.5 1.5 0 0 1 1.5 1.8l-1.4 7.2a2 2 0 0 1-2 1.5H7"/>',
+};
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg>';
+
+// [YouTube's title, Calm Titles, calm titles, channel, views, age, length, hue, emoji, words on the picture, extra]
+const same = t => [t, t, t];
+const VIDEOS = [
+  ['THIS CHANGED EVERYTHING!!! 😱🔥', 'This Changed Everything!', 'This changed everything!', 'Desk Theory', '4.1M', '2d ago', '18:04', 210, '😱', 'NO WAY'],
+  [...same('The quiet genius of city buses'), 'Transit Notes', '1.2M', '1w ago', '24:51', 160, '🚌', 'GENIUS?', { prog: 62 }],
+  ['I tried living on $1 a day and it was INSANE', 'I tried living on $1 a day and it was insane', 'I tried living on $1 a day and it was insane', 'Volt Lab', '8.8M', '5h ago', '21:30', 25, '💸', '$1 ONLY'],
+  ['WHY THE NEW IPHONE CAN’T BEAT A 5 YEAR OLD GPU???', 'Why the New iPhone Can’t Beat a 5 Year Old GPU?', 'Why the new iPhone can’t beat a 5 year old GPU?', 'Under the Hood', '640K', '3w ago', '9:12', 195, '📱', 'DESTROYED', { prog: 100 }],
+  [...same('A week of film photography in Kyoto'), 'Grain Diaries', '230K', '4d ago', '21:40', 340, '📷', 'KYOTO'],
+  ['WE MET ELON MUSK IN LONDON 🚨 (GONE WRONG)', 'We Met Elon Musk in London (Gone Wrong)', 'We met elon musk in london (gone wrong)', 'Miles & Mind', '2.4M', '1d ago', '14:02', 280, '🚨', 'GONE WRONG', { prog: 24 }],
+  [...same('lofi radio, beats to relax and study to'), 'Quiet Hours', '1.2K', '', 'LIVE', 250, '🎧', 'LIVE', { live: 1 }],
+  [...same('How a lighthouse keeper spends the winter alone on a rock in the North Sea, and what it teaches us about doing less'), 'Far North', '97K', '6d ago', '1:31:15', 200, '🗼', 'ALONE'],
+  ['Why You Should NEVER Buy This Car', 'Why You Should Never Buy This Car', 'Why You Should Never Buy This Car', 'Second Life Shop', '1.9M', '8mo ago', '38:20', 5, '🚗', 'NEVER'],
+  [...same('【MV】夜の電車 / あおい'), 'あおい', '803K', '1mo ago', '4:12', 230, '🌙', '夜の電車'],
+  [...same('Building a tiny game in 48 hours'), 'Pixel Sprint', '154K', '2w ago', '27:33', 120, '👾', '48 HOURS'],
+  [...same('30-minute dinners that actually taste like something'), 'Pan & Pantry', '88K', '3d ago', '12:30', 35, '🍝', 'SO GOOD'],
+  ['I SPENT 100 HOURS IN THE WORLD’S QUIETEST ROOM!!', 'I Spent 100 Hours in the World’s Quietest Room!', 'I spent 100 hours in the world’s quietest room!', 'Desk Theory', '12M', '1y ago', '32:48', 300, '🤫', '100 HOURS'],
+  [...same('Season premiere: rebuilding a 1970s typewriter'), 'Second Life Shop', '', 'Premieres 27 Dec, 7:00 PM', 'UPCOMING', 45, '⌨️', 'SOON'],
+  [...same('GTA VI Trailer 2'), 'Pixel Sprint', '61M', '7mo ago', '2:46', 320, '🌴', 'TRAILER'],
+  ['NASA’S PLAN TO LAND ON THE MOON BY 2028', 'NASA’s Plan to Land on the Moon by 2028', 'NASA’s plan to land on the moon by 2028', 'Volt Lab', '520K', '3d ago', '19:55', 240, '🌕', '2028?!'],
+  [...same('Sunday long run: 21 km and a lot of thinking'), 'Miles & Mind', '41K', '1d ago', '11:09', 140, '🏃', '21 KM', { prog: 100 }],
+  [...same('What happens inside a data center'), 'Under the Hood', '520K', '3d ago', '16:48', 185, '🖥️', 'SECRET'],
+  // These four arrive when you reach the end.
+  [...same('Why old maps put east at the top'), 'Far North', '310K', '2d ago', '8:21', 90, '🗺️', 'WRONG WAY'],
+  ['THIS KEYBOARD IS INSANE!!', 'This Keyboard Is Insane!', 'This keyboard is insane!', 'Desk Theory', '1.1M', '6h ago', '13:37', 265, '⌨️', 'INSANE'],
+  [...same('One pan, four dinners'), 'Pan & Pantry', '72K', '5d ago', '6:48', 20, '🍳', 'EASY'],
+  [...same('A slow train across Hokkaido'), 'Transit Notes', '640K', '4mo ago', '58:12', 205, '🚂', 'SNOW'],
+];
+const MORE = [
+  ['Inside the last cassette factory', 'Grain Diaries', '118K', '1h ago', '15:20', 50, '📼', 'STILL OPEN'],
+  ['Why pigeons never get lost', 'Far North', '260K', '3h ago', '10:44', 170, '🐦', 'HOW?'],
+  ['A calmer morning in ten minutes', 'Quiet Hours', '54K', '8h ago', '10:02', 110, '☀️', 'TRY THIS'],
+  ['The bridge that sings when it rains', 'Transit Notes', '402K', '1d ago', '7:31', 215, '🌉', 'LISTEN'],
+  ['Three knives are enough', 'Pan & Pantry', '139K', '2d ago', '9:48', 15, '🔪', 'ONLY 3'],
+  ['How to pack for a month in one bag', 'Miles & Mind', '77K', '4d ago', '13:09', 145, '🎒', 'ONE BAG'],
+  ['Fixing a clock nobody could fix', 'Second Life Shop', '990K', '1w ago', '29:17', 30, '🕰️', 'BROKEN'],
+  ['The smallest server I could build', 'Under the Hood', '210K', '2w ago', '18:26', 190, '🔌', 'TINY'],
+].map(([t, ...r]) => [...same(t), ...r]);
+VIDEOS.push(...MORE);
+const FIRST = VIDEOS.length - 12;
+const pic = (h, e, w) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${h} 85% 52%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360} 80% 26%)"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="232" cy="88" r="66" fill="#fff" opacity=".18"/><text x="232" y="118" font-size="88" text-anchor="middle">${e}</text><text x="14" y="160" font-family="Impact, Arial Black, sans-serif" font-size="42" fill="#ffe600" stroke="#000" stroke-width="7" paint-order="stroke">${esc(w)}</text></svg>`);
+const state = { view: 'grid', per: '3', win: 'wide', theme: 'dark', accent: 'lime', titles: 1, page: 'home', speed: 1 };
+const secs = d => d.split(':').reduce((a, n) => a * 60 + Number(n), 0);
+function left(dur, prog) { if (prog >= 95) return 'Watched'; const m = Math.max(1, Math.round(secs(dur) * (1 - prog / 100) / 60)); return m < 60 ? `${m}m left` : `${Math.floor(m / 60)}h ${m % 60}m left`; }
+
+function card(v, i) {
+  const [t0, t1, t2, ch, views, age, dur, hue, e, w, x = {}] = v;
+  const chan = state.page === 'channels';
+  const delim = '<span aria-hidden="true" class="ytContentMetadataViewModelDelimiter"></span>';
+  const text = (s, last) => `<span class="ytContentMetadataViewModelMetadataText${last ? ' ytContentMetadataViewModelMetadataTextLastPart' : ''}" role="text">${s}</span>`;
+  const who = chan ? [] : [text(`<span><a class="ytAttributedStringLink" href="#c" tabindex="0">${esc(ch)}</a></span>`)];
+  const vw = `<span class="ytIconWrapperHost ytContentMetadataViewModelLeadingIcon"><svg viewBox="0 0 12 12"><path d="M3 2v8l7-4z"/></svg></span>`;
+  const parts = x.live ? [...who, text(`${views} watching`, 1)] : views ? [...who, vw + text(views), text(age, 1)] : [...who, text(age, 1)];
+  const badge = `<yt-thumbnail-badge-view-model><badge-shape class="ytBadgeShapeHost ${x.live ? 'ytBadgeShapeThumbnailLive' : 'ytBadgeShapeThumbnailDefault'}" role="img"><div class="ytBadgeShapeText"${x.prog ? ` data-left="${left(dur, x.prog)}"` : ""}>${x.live ? 'LIVE' : dur === 'UPCOMING' ? 'Upcoming' : dur}</div></badge-shape></yt-thumbnail-badge-view-model>`;
+  const seen = x.prog ? ` data-left="${left(dur, x.prog)}" style="--p:${x.prog}%"${x.prog >= 95 ? " data-done" : ""}` : "";
+  return `<ytd-rich-item-renderer class="ytdRichItemRendererHost" data-i="${i}"${seen}><yt-lockup-view-model><div class="ytLockupViewModelHost ytLockupViewModelVertical">
+<a class="ytLockupViewModelContentImage" href="#v" tabindex="-1" aria-hidden="true"><yt-thumbnail-view-model><div class="ytThumbnailViewModelImage"><img alt="" src="${pic(hue, e, w)}"></div>
+<yt-thumbnail-bottom-overlay-view-model>${x.prog ? `<yt-thumbnail-overlay-progress-bar-view-model><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width:${x.prog}%"></div></div></yt-thumbnail-overlay-progress-bar-view-model>` : ''}<div class="ytThumbnailBottomOverlayViewModelBadgeContainer">${badge}</div></yt-thumbnail-bottom-overlay-view-model></yt-thumbnail-view-model></a>
+<div class="ytLockupViewModelMetadata"><yt-lockup-metadata-view-model class="ytLockupMetadataViewModelHost">${chan ? '' : `<div class="ytLockupMetadataViewModelAvatar"><span style="background:hsl(${hue} 40% 40%)">${esc(ch[0])}</span></div>`}
+<div class="ytLockupMetadataViewModelTextContainer"><h3 title="${esc(t0)}"><a class="ytLockupMetadataViewModelTitle" href="#v"><span>${esc([t0, t1, t2][state.titles])}</span></a></h3>
+<div class="ytLockupMetadataViewModelMetadata"><yt-content-metadata-view-model><div class="ytContentMetadataViewModelMetadataRow">${parts.join(delim)}</div></yt-content-metadata-view-model></div></div>
+<div class="ytLockupMetadataViewModelMenuButton"><button type="button" aria-label="More actions">${DOTS}</button></div></yt-lockup-metadata-view-model></div></div></yt-lockup-view-model></ytd-rich-item-renderer>`;
+}
+const FOLLOWED = new Set(['Desk Theory', 'Far North', 'Pixel Sprint']);
+const hueOf = n => (VIDEOS.find(v => v[3] === n) || [])[7] || 0;
+const g = (ic, label, a = '') => `<ytd-guide-entry-renderer ${a}>${icon(ic)}<span>${label}</span></ytd-guide-entry-renderer>`;
+const logo = '<svg width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="YouTube (stand-in)"><rect width="29" height="20" rx="5.6" fill="#FF0033"/><path d="M11.5 5.8 19 10.05 11.5 14.3z" fill="#fff"/><text x="32.4" y="16.7" font-family="Roboto, Arial, sans-serif" font-weight="700" font-size="19.5" textLength="59.6" lengthAdjust="spacingAndGlyphs" fill="var(--yt-logo-ink)">YouTube</text></svg>';
+const TILES = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h6v6H1zM1 9h6v6H1zM9 9h6v6H9zM9 1h6v6H9z"/></svg>', LINES = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h14v2H1zM1 7h9v2H1zM1 11h5v2H1z"/></svg>';
+const BAR = `<div class="bar"><span><b class="n">18</b> videos from <b>12</b> channels</span><span class="st">${[2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1].map((n, i) => `<i${i < 5 ? ' class="l"' : ''} style="flex-grow:${n}"></i>`).join('')}</span><span class="cl"><u>Desk Theory</u>, <u>Volt Lab</u> and 3 more fill half</span><button type="button" class="bar-tool byte-sort" aria-haspopup="menu" aria-expanded="false"><span class="byte-ic">${LINES}</span><span>Sort</span></button><button type="button" class="bar-tool byte-tools-b" aria-expanded="false"><span>${TILES}</span><span class="t">Tools</span></button></div>`;
+const HEAD = {
+  home: () => `<div class="chips">${['All', 'Music', 'Gaming', 'Live', 'Podcasts', 'Cooking', 'Recently uploaded'].map(c => `<span>${c}</span>`).join('')}</div>${BAR}`,
+  subscriptions: () => `<h2 class="subs-head">Latest</h2>${BAR}`,
+  channels: () => '<div class="ch-head"><i></i><div><b>Second Life Shop</b><span>@secondlifeshop · 412K subscribers · 218 videos</span></div></div><div class="tabs"><span>Home</span><span>Videos</span><span>Playlists</span><span>Posts</span></div>',
+};
+
+const SHELF = '<ytd-rich-section-renderer><b>Shorts</b><div><i></i><i></i><i></i><i></i><i></i><i></i></div></ytd-rich-section-renderer>';
+const list = f => `<ytd-rich-grid-renderer><div id="contents">${VIDEOS.slice(0, f.count).map((v, i) => card(v, i) ).join('')}</div></ytd-rich-grid-renderer><span class="say" role="status"></span>`;
+const shell = f => `<ytd-masthead><div class="yt-mast"><div class="l"><span class="yt-ibtn">${icon('menu')}</span>${logo}</div>
+  <div class="yt-search"><div class="box"><span class="in">Search</span><span class="go">${icon('search')}</span></div></div>
+  <div class="r"><span class="yt-ibtn">${icon('bell')}</span><span class="yt-me"></span></div></div></ytd-masthead>
+  <div class="yt-body"><ytd-guide-renderer><ytd-guide-section-renderer>${g('home', 'Home', state.page === 'home' ? 'active' : '')}${g('subs', 'Subscriptions', state.page === 'subscriptions' ? 'active' : '')}</ytd-guide-section-renderer>
+  <ytd-guide-section-renderer><h4>You</h4>${g('hist', 'History')}${g('list', 'Playlists')}${g('later', 'Watch later')}${g('like', 'Liked videos')}</ytd-guide-section-renderer>
+  <ytd-guide-section-renderer><h4>Subscriptions</h4>${[...FOLLOWED].map(n => `<ytd-guide-entry-renderer><span class="face" style="background:hsl(${hueOf(n)} 40% 40%)">${esc(n[0])}</span><span>${esc(n)}</span></ytd-guide-entry-renderer>`).join('')}</ytd-guide-section-renderer></ytd-guide-renderer>
+  <ytd-browse page-subtype="${state.page}">${HEAD[state.page]()}${list(f)}</ytd-browse></div>`;
+
+
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const FEED_MAP = Object.freeze({
+    COLUMNS: 24, SHORT_S: 5 * 60, OLD_DAYS: 365, HUGE_VIEWS: 5e6, HIDDEN_VIEWS: 5000,
+    WATCHED: Object.freeze([5, 90]), // started, and not finished
+    KNOWN: 0.5, // a fact shows only when this share of the cards could be read
+    DENSE: 1.9, LOAD_COLUMNS: 34, // 34 columns are good for about 600 videos
+    // The loading blocks' stream (flowGap): ms a video before anything is known, and
+    // how many videos it takes to unlearn that; ms kept in hand; the smallest and largest gap.
+    FLOW: Object.freeze({ PACE: 42, TRUST: 25, IN_HAND: 600, MIN: 6, MAX: 160 }),
+  });
+
+  // Wide enough that a long feed's map stays no taller than Home's. In steps, so
+  // the blocks don't shuffle with every batch that loads.
+  const mapColumns = n => {
+    let c = FEED_MAP.COLUMNS;
+    while (c * c < n * FEED_MAP.DENSE) c = Math.ceil(c * 1.4);
+    return c;
+  };
+  // While loading nobody knows how many will come, so the blocks have the size
+  // of a whole Home's from the start: they never move to another place.
+  const loadColumns = n => Math.max(FEED_MAP.LOAD_COLUMNS, mapColumns(n));
+
+  // The time between two blocks while loading, in ms, so that they come as one
+  // even stream. fresh: videos that just arrived; laid, spent: how many came
+  // before them, in how long; waiting: how long the blocks already lined up
+  // still take. It keeps about half a second in hand, for a batch that is late.
+  function flowGap({ fresh, laid, spent, waiting }) {
+    const F = FEED_MAP.FLOW, pace = (spent + F.PACE * F.TRUST) / (laid + fresh + F.TRUST);
+    const gap = pace + (F.IN_HAND - Math.max(0, waiting)) / 2 / fresh;
+    return Math.max(F.MIN, Math.min(F.MAX, Math.max(pace / 2, Math.min(pace * 2, gap))));
+  }
+
+  function bigNumber(n) {
+    for (const [size, word] of [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]) {
+      if (n >= size) { const v = n / size; return `${v < 10 ? String(Math.floor(v * 10) / 10) : Math.floor(v)} ${word}`; }
+    }
+    return String(n);
+  }
+  function timeWords(seconds) {
+    const m = Math.max(1, Math.round(seconds / 60));
+    return m < 120 ? plural(m, 'minute') : plural(Math.round(m / 60), 'hour');
+  }
+
+  // The ways to light the feed's map. `videos` in feed order: { channel, seconds,
+  // views, days, watched (0-100) }, null for what couldn't be read; `first`: how
+  // many show before any scrolling. Each: { id, name, lit: [strength 0-1 per
+  // video], count, say: [text, the point, text] }. One that would be empty, or
+  // that rests on facts most cards didn't give, is left out.
+  function feedLenses(videos, first) {
+    const F = FEED_MAP, all = videos.map((_, i) => i), out = [];
+    if (!videos.length) return out;
+    const known = key => videos.filter(v => v[key] !== null && v[key] !== undefined).length >= videos.length * F.KNOWN;
+    const where = test => all.filter(i => test(videos[i]));
+    const best = (set, key, sign) => set.reduce((a, i) => (sign * videos[i][key] > sign * videos[a][key] ? i : a), set[0]);
+    const add = (id, name, set, say, strength = () => 1) => {
+      if (!set.length) return;
+      const lit = videos.map(() => 0);
+      for (const i of set) lit[i] = strength(i);
+      out.push({ id, name, lit, count: set.length, say });
+    };
+    // The star of the sentence is bright, the rest of its kind is dimmer.
+    const star = one => i => (i === one ? 1 : 0.42);
+
+    if (first > 0 && first < videos.length) add('first', 'First look', all.slice(0, first), [`Only ${first} on top. ${videos.length - first} are `, 'out of sight', '.']);
+
+    const half = where(v => v.watched >= F.WATCHED[0] && v.watched <= F.WATCHED[1]);
+    // Only when every length is known: a partial sum would be wrong.
+    const left = half.every(i => videos[i].seconds) ? half.reduce((sum, i) => sum + videos[i].seconds * (1 - videos[i].watched / 100), 0) : 0;
+    add('half', 'Half-watched', half, ['You ', 'walked out', left ? ` on ${half.length}. ${timeWords(left)} to go.` : ` on ${half.length}.`]);
+
+    if (known('seconds')) {
+      const short = where(v => v.seconds !== null && v.seconds < F.SHORT_S), time = timeWords(short.reduce((sum, i) => sum + videos[i].seconds, 0));
+      add('short', 'Short ones', short, short.length === 1 ? ['Just one, and it takes ', time, '.'] : [`All ${short.length} fit into `, time, '.']);
+    }
+    if (known('views')) {
+      const hidden = where(v => v.views !== null && v.views < F.HIDDEN_VIEWS), quiet = best(hidden, 'views', -1);
+      const n = hidden.length ? videos[quiet].views : 0;
+      // From 1,000 up YouTube rounds, so "be number 1,201" would be made up.
+      add('hidden', 'Hidden', hidden, n < 1000 ? [`One has ${n === 0 ? 'no views' : plural(n, 'view')}. `, `Be number ${n + 1}`, '.'] : ['One has only ', `${bigNumber(n)} views`, '.'], star(quiet));
+      const huge = where(v => v.views >= F.HUGE_VIEWS);
+      add('huge', 'Huge hits', huge, [`${plural(huge.length, 'video')}, `, `${bigNumber(huge.reduce((sum, i) => sum + videos[i].views, 0))} views`, '.']);
+    }
+    if (known('days')) {
+      const old = where(v => v.days >= F.OLD_DAYS), oldest = best(old, 'days', 1);
+      add('oldest', 'Oldest', old, ['One has waited ', old.length ? plural(Math.round(videos[oldest].days / 365), 'year') : '', ' for you.'], star(oldest));
+    }
+
+    const per = new Map();
+    for (const v of videos) per.set(v.channel, (per.get(v.channel) || 0) + 1);
+    const once = where(v => per.get(v.channel) === 1);
+    add('once', 'Just once', once, [`${plural(once.length, 'channel')} got a `, 'single shot', ' at you.']);
+    const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (per.size > 4 && top[2][1] > 1) {
+      const share = top.reduce((sum, t) => sum + t[1], 0) / videos.length, names = top.map(t => t[0]);
+      add('top', 'Top channels', where(v => names.includes(v.channel)), ['Three channels own ', share > 0.45 ? (share > 0.55 ? 'most' : 'about half') : `1 in ${Math.round(1 / share)}`, ' of your feed.'], i => [1, 0.62, 0.34][names.indexOf(videos[i].channel)]);
+    }
+    return out;
+  }
+
+
+/* A made-up feed of 241 videos */
+const rnd = (s => () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296)(7);
+const ONCE = ['Harbor', 'Paper', 'Copper', 'Night', 'Open', 'Little', 'Slow', 'Plain'].flatMap(a => ['Lane', 'Studio', 'Field', 'Radio', 'Works', 'Notes'].map(b => `${a} ${b}`));
+const REAL = VIDEOS.filter(v => v[4] && !(v[10] || {}).live && v[6] !== 'UPCOMING');
+const OFTEN = [...new Set(REAL.map(v => v[3]))];
+const mmss = s => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}` : Math.floor(s / 60)) + `:${String(s % 60).padStart(2, '0')}`;
+const short = n => (n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : n) + ' views';
+const FEED = Array.from({ length: 241 }, (_, i) => {
+  const v = REAL[i < REAL.length ? i : Math.floor(rnd() * REAL.length)], r = rnd();
+  const channel = i > 14 && r < .2 && ONCE.length ? ONCE.pop() : OFTEN[Math.floor(rnd() ** 2.1 * OFTEN.length)];
+  const seconds = rnd() < .1 ? 50 + Math.floor(rnd() * 240) : 320 + Math.floor(rnd() ** 2 * 5200);
+  const views = rnd() < .07 ? 240 + Math.floor(rnd() * 4000) : rnd() < .05 ? 5.2e6 + Math.floor(rnd() * 4e7) : 8000 + Math.floor(rnd() ** 3 * 4.6e6);
+  const days = rnd() < .08 ? 365 * (1 + Math.floor(rnd() * 11)) : 1 + Math.floor(rnd() ** 2 * 300);
+  const age = days >= 365 ? plural(Math.round(days / 365), 'year') : days >= 30 ? plural(Math.floor(days / 30), 'month') : plural(days, 'day');
+  return { title: v[2], channel, seconds, views, days, watched: rnd() < .055 ? 15 + Math.floor(rnd() * 65) : null, pic: pic(v[7], v[8], v[9]), rest: [channel, mmss(seconds), short(views), `${age} ago`].join(' · ') };
+});
+const el = (tag, attrs, kids = []) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); n.append(...kids); return n; };
+const html = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
+
+const SIGN = { less: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M5.8 5.8l12.4 12.4', stop: 'M9.5 4.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2M2.8 19.5c.5-3.7 3.2-5.7 6.7-5.7 1.5 0 2.9.4 4 1.1M15.2 18.6h6.3' };
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, TICK = 'm5.5 12.5 4.2 4.2 8.8-9.6', X = 'M6 6l12 12M18 6 6 18';
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* 1. Several channels */
+const TWO = ['Harbor Lane', 'Copper Studio'], FOUR = ['Harbor Lane', 'Copper Studio', 'Night Radio', 'Paper Field'];
+const av = (n, i) => `<span class="av" style="background:hsl(${[212, 18, 268, 150][i]} 34% 42%)" aria-hidden="true">${n.split(' ').map(w => w[0]).join('')}</span>`;
+for (const s of document.querySelectorAll('.stage')) {
+  const told = s.nextElementSibling, rows = s.dataset.ask === 'rows', all = [];
+  [TWO, FOUR].forEach((names, k) => {
+    const v = html(`<div class="v"><img alt="" src="${FEED[k ? 5 : 3].pic}"><div class="ask"></div><h4>${k ? 'We built a raft out of scrap in four days' : 'Two kitchens, one recipe'}</h4><p>${k ? 'Harbor Lane and 3 more' : names.join(' and ')} · 412K views · 2 days ago</p></div>`);
+    const less = `<button type="button" class="row" data-a="less"><span class="sg">${svg(SIGN.less)}</span><span>Not interested<small>Only this video</small></span></button>`;
+    const box = v.querySelector('.ask');
+    box.innerHTML = rows
+      ? `<div class="stack" data-n="${names.length}">${less}${names.map((n, i) => `<button type="button" class="row" data-a="${i}">${av(n, i)}<span>Don’t recommend ${n}<small>Everything from this channel</small></span></button>`).join('')}</div>`
+      : `<div class="stack">${less}<div class="many" role="group" aria-label="Don’t recommend channel"><div><span class="sg">${svg(SIGN.stop)}</span><span>Don’t recommend channel</span></div><div class="chips">${names.map((n, i) => `<button type="button" data-a="${i}">${av(n, i)}${n}</button>`).join('')}</div></div></div>`;
+    const bs = [...box.querySelectorAll('button')], say = () => {
+      const on = bs.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.a), them = on.filter(a => a !== 'less').map(Number);
+      told.textContent = on.includes('less') ? 'Only this video goes. All its channels stay.' : !them.length ? '' : [them.includes(0) && `YouTube is told: don’t recommend ${names[0]}.`, them.some(Boolean) && `BYTE hides ${them.filter(Boolean).map(i => names[i]).join(' and ')} on Home.`, them.length < names.length && 'The others stay.'].filter(Boolean).join(' ');
+    };
+    bs.forEach(b => { b.setAttribute('aria-pressed', 'false'); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; if (on) bs.forEach(o => { if ((o.dataset.a === 'less') !== (b.dataset.a === 'less')) o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', String(on)); say(); }; });
+    s.append(v);
+  });
+}
+
+/* 2. After you remove */
+const GONE = [FEED[2], FEED[4], FEED[7]], WHAT = '3 videos gone from Home';
+function flow(f) {
+  const way = f.dataset.way, home = f.parentNode;
+  home.querySelectorAll('.edock, .again').forEach(n => n.remove());
+  const dock = el('div', { class: 'edock' }), show = (cls, inner) => { const s = html(`<div class="esheet ${cls}">${inner}</div>`), old = dock.firstChild; dock.replaceChildren(s); if (!still.matches) s.animate(old ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); return s; };
+  home.append(dock);
+  let gone = false;
+  const bye = () => { if (gone) return; gone = true; const end = () => { dock.remove(); const b = el('button', { type: 'button', class: 'again' }, ['Again']); b.onclick = () => flow(f); home.append(b); }; if (still.matches) end(); else dock.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], { duration: 160, fill: 'both' }).onfinish = end; };
+  const close = `<button type="button" class="x" aria-label="Close">${svg(X)}</button>`, ok = `<span class="ok">${svg(TICK)}</span>`, fan = `<span class="fan">${GONE.map(v => `<img alt="" src="${v.pic}">`).join('')}</span>`;
+  const done = () => {
+    const s = show(way, way === 'epill' ? `<div class="ln">${ok}<b>YouTube knows</b>${close}</div>`
+      : way === 'ringed' ? `<div class="ln">${ok}<p><b>YouTube knows</b>Not interested in 3 videos</p>${close}</div>`
+      : `<div class="ln">${fan.replace('</span>', `${ok}</span>`)}<p><b>YouTube knows</b>Not interested in 3 videos</p>${close}</div>`);
+    s.querySelector('.x').onclick = bye; setTimeout(bye, 3000);
+  };
+  const wait = () => {
+    const bs = `<button type="button" class="bn" data-b="undo">Undo${way === 'ringed' ? '' : ' <span class="s">8</span>'}</button><button type="button" class="bn" data-b="now">Tell now</button>${close}`;
+    const s = show(way, way === 'epill' ? `<div class="ln"><b>${WHAT}</b>${bs}</div><i class="eline"></i>`
+      : way === 'ringed' ? `<div class="ln"><span class="clock"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle cx="18" cy="18" r="16" pathLength="1" stroke-dasharray="1"/></svg><span class="s">8</span></span><p><b>3 videos gone</b>YouTube isn’t told yet</p>${bs}</div>`
+      : `<div class="ln">${fan}<p><b>3 videos gone</b>YouTube isn’t told yet</p>${bs}</div><i class="eline"></i>`);
+    let left = 8000, last = performance.now(), over = false;
+    s.onpointermove = () => { over = true; }; s.onpointerleave = () => { over = false; };
+    s.querySelector('[data-b="undo"]').onclick = () => { left = -1; bye(); };
+    s.querySelector('[data-b="now"]').onclick = () => { left = -1; done(); };
+    s.querySelector('.x').onclick = () => { left = -1; bye(); };
+    const tick = t => { if (!s.isConnected || left < 0) return; if (!over) left -= t - last; last = t; if (left <= 0) { left = -1; done(); return; } const n = String(Math.ceil(left / 1000)), c = s.querySelector('.s'); if (c.textContent !== n) c.textContent = n; const line = s.querySelector('.eline'), ring = s.querySelector('circle + circle'); if (line) line.style.transform = `scaleX(${left / 8000})`; if (ring) ring.style.strokeDashoffset = String(1 - left / 8000); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  };
+  const s = show('first', `<div>${GONE.map(v => `<img alt="" src="${v.pic}">`).join('')}</div><button type="button" class="ebig"><i></i><span>Hold to remove 3 videos from Home</span></button>`), b = s.querySelector('.ebig');
+  let timer = 0, a = null; const drop = () => { clearTimeout(timer); timer = 0; if (a) a.cancel(); a = null; }, hold = () => { if (timer) return; a = b.firstChild.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 700, fill: 'both' }); timer = setTimeout(() => { drop(); wait(); }, 700); };
+  b.onpointerdown = hold; for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) b.addEventListener(t, drop);
+  b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) hold(); } }; b.onkeyup = drop;
+}
+function paint(f) { f.count = 18; f.innerHTML = shell(f); f.querySelector('.bar .n').textContent = FEED.length; flow(f); }
+const frames = [...document.querySelectorAll('.yt[data-kind]')], ACCENTS = { lime: ['#C6F135', '#141414'], cobalt: ['#3D5AFE', '#fff'], tangerine: ['#FF7A1A', '#1A1208'], violet: ['#8B5CF6', '#fff'], bubblegum: ['#FF6FB5', '#1F0A14'] };
+document.getElementById('byte-list-style').textContent = LIST_CSS;
+document.getElementById('sw-accent').innerHTML = Object.entries(ACCENTS).map(([k, [c]]) => `<button data-v="${k}" aria-label="${k}" style="background-color:${c}"></button>`).join('');
+state.feed = 'full';
+function wear() {
+  document.body.dataset.theme = state.theme;
+  document.body.style.setProperty('--accent', ACCENTS[state.accent][0]); document.body.style.setProperty('--on-accent', ACCENTS[state.accent][1]);
+  document.body.style.setProperty('--ring', state.theme === 'light' ? 'color-mix(in srgb, var(--accent) 82%, #000)' : 'var(--accent)');
+  for (const k of ['theme', 'accent']) for (const b of document.querySelectorAll(`#sw-${k} button`)) b.setAttribute('aria-pressed', String(b.dataset.v === state[k]));
+}
+for (const k of ['theme', 'accent']) document.getElementById(`sw-${k}`).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state[k] = b.dataset.v; wear(); if (k === 'feed') frames.forEach(paint); });
+frames.forEach(f => { f.dataset.view = 'grid'; f.style.setProperty('--n', 3); f.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); }); });
+wear(); frames.forEach(paint);
+</script>
+</body>
+</html>

@@ -368,12 +368,11 @@ test('all of it works from the keyboard', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('with more to load it offers Analyze first, and no groups yet', async ({ page }) => {
+test('with more to load it offers Analyze first', async ({ page }) => {
   await home(page, { more: true });
   await tools(page).click();
   await still(page); // a scroll while the menu opens would move the row from under the pointer
   await tab(page).hover();
-  await expect(page.locator('.byte-gs')).toHaveCount(0);
   await expect(tab(page)).toContainText('Best after Analyze feed.');
   await page.locator('.byte-cta').click();
   await expect(next(page)).toHaveText('Analyze first');
@@ -385,16 +384,14 @@ test('with more to load it offers Analyze first, and no groups yet', async ({ pa
   await expect(tools(page)).toHaveAttribute('data-busy', '');
 });
 
-test('groups start it, from the card and from the map', async ({ page }) => {
+test('the map’s chosen group starts it; Curate’s own card has no groups', async ({ page }) => {
   await home(page);
   await tools(page).click();
   await still(page); // a scroll while the menu opens would move the row from under the pointer
   await tab(page).hover();
-  await page.locator('.byte-gs').getByRole('button', { name: /Oldest$/ }).click();
-  await expect(count(page, 'less')).toHaveText('3 videos');
-  await dock(page).getByRole('button', { name: 'Cancel' }).click();
-  await tools(page).click();
-  await page.locator('.byte-map-ways button', { hasText: 'Short ones' }).hover();
+  await expect(page.locator('.byte-face:not([inert]) button')).toHaveText(['Start picking']);
+  await page.locator('#byte-tool-analyze').hover();
+  await page.locator('.byte-map-ways button', { hasText: 'Short ones' }).click();
   await page.locator('.byte-map-pick').click();
   await expect(count(page, 'less')).toHaveText('4 videos');
 });

@@ -1740,9 +1740,8 @@
     @media (hover: none) { .byte-tools .byte-go[data-s="busy"] { opacity: 1; } }
     .byte-go[data-s="done"] { pointer-events: none; }
 
-    /* Curate's screen: a moving picture, its button, then groups to start with. */
+    /* Curate's screen: a moving picture and its button. */
     .byte-pic { width: 292px; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 14px 6px 0; }
-    .byte-cu { --g3: color-mix(in srgb, var(--byte-ink2) 30%, var(--byte-pop)); }
     .byte-rules { padding: 8px 8px 0; }
     .byte-rule { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 12px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); transition: background-color 200ms; }
     .byte-rule[data-on] { background: var(--byte-tint); }
@@ -1750,17 +1749,8 @@
     .byte-tools .byte-cta { display: block; min-width: 146px; height: 36px; margin: 14px auto 16px; padding: 0 18px; border-radius: 18px; background: color-mix(in srgb, var(--byte-ring) 94%, #000); color: var(--byte-on, #000); font-weight: 600; }
     .byte-tools .byte-cta:active { transform: scale(.97); }
     .byte-tools .byte-cta:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 2px; box-shadow: none; }
-    .byte-gs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0 6px; padding: 8px 0 6px; border-top: 1px solid var(--byte-line); }
-    .byte-gs button { padding: 9px 9px 8px; border-radius: 9px; text-align: left; }
-    .byte-gs button:hover { background: var(--byte-tint); }
-    .byte-gs button:active { background: var(--byte-tint2); }
-    .byte-gs svg { display: block; width: 100%; height: auto; }
-    .byte-gs .byte-off { fill: var(--g3); }
-    .byte-gs .byte-on { fill: var(--byte-ring); }
-    .byte-gs b { display: block; margin-top: 9px; font: 600 20px/24px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
-    .byte-gs small { font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); white-space: nowrap; }
-    .byte-again { margin: 0 6px; padding: 10px 9px 13px; border-top: 1px solid var(--byte-line); font: 400 12.5px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
-    .byte-again b { font-weight: 600; color: var(--byte-ink); }
+    .byte-again { margin: 0 6px; padding: 10px 9px 13px; text-align: center; border-top: 1px solid var(--byte-line); font: 400 12.5px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
+    .byte-again b { display: block; font-weight: 600; color: var(--byte-ink); }
 
     .byte-map { padding: 20px 18px 14px; }
     .byte-map-say { min-height: 24px; margin: 0; font: 500 17px/24px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
@@ -1776,16 +1766,27 @@
     .byte-load .byte-map-cells i { pointer-events: none; }
     .byte-load-note { height: 17px; margin: 12px 0 4px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
     .byte-ok { flex: none; box-sizing: border-box; width: 20px; height: 20px; margin-right: 8px; padding: 3px; border-radius: 50%; background: var(--byte-ring); fill: none; stroke: var(--byte-on, #000); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
-    .byte-map-foot { position: relative; height: 52px; margin-top: 12px; }
-    .byte-tools .byte-map-pick { position: absolute; right: 0; top: 12px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--byte-tint2); font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-    .byte-map-foot[data-at] .byte-map-pick:not(:focus-visible) { opacity: 0; pointer-events: none; }
-    .byte-map-info { display: flex; align-items: center; gap: 11px; height: 52px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
-    .byte-map-info img { flex: none; width: 92px; height: 52px; border-radius: 7px; object-fit: cover; background: var(--byte-tint2); }
-    .byte-map-info span { max-height: 52px; overflow: hidden; overflow-wrap: anywhere; }
-    .byte-map-info b { display: block; font-weight: 500; font-size: 13px; color: var(--byte-ink); text-wrap: pretty; }
-    .byte-map-ways { display: flex; flex-wrap: wrap; gap: 2px; margin: 10px -8px 0; padding-top: 10px; border-top: 1px solid var(--byte-line); }
-    .byte-map-ways button { height: 28px; padding: 0 10px; border-radius: 8px; color: var(--byte-ink2); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
+    /* Under the map: a little map for each choice, and the button. The video you
+       point at takes their place, so nothing moves. */
+    .byte-map-foot { position: relative; min-height: 112px; margin-top: 14px; }
+    .byte-map-foot[data-at] > :not(.byte-map-info) { opacity: 0; }
+    .byte-map-ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 -6px; }
+    .byte-map-ways button { padding: 9px 8px 7px; border-radius: 10px; color: var(--byte-ink2); font-weight: 500; font-size: 12.5px; line-height: 17px; text-align: left; white-space: nowrap; }
+    .byte-map-ways svg { display: block; width: 100%; height: auto; margin-bottom: 7px; }
+    .byte-map-ways .byte-off { fill: color-mix(in srgb, var(--byte-ink2) 26%, var(--byte-pop)); }
+    .byte-map-ways .byte-on { fill: color-mix(in srgb, var(--byte-ink) 82%, var(--byte-pop)); }
+    .byte-map-ways button[data-look] { background: var(--byte-tint); color: var(--byte-ink); }
     .byte-map-ways button[aria-pressed="true"] { background: var(--byte-tint2); color: var(--byte-ink); }
+    .byte-map-ways button:active { background: color-mix(in srgb, var(--byte-ink) 18%, transparent); }
+    .byte-map-ways button:is([data-look], [aria-pressed="true"]) .byte-on { fill: var(--byte-ring); }
+    .byte-tools .byte-map-pick { display: block; width: 100%; height: 34px; margin-top: 12px; border-radius: 10px; background: var(--byte-tint2); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .byte-tools .byte-map-pick:hover { background: color-mix(in srgb, var(--byte-ink) 18%, transparent); }
+    .byte-map-ways:has([data-look]:not([aria-pressed="true"])) + .byte-map-pick { opacity: .45; } /* it is for the chosen one, not the one you look at */
+    .byte-map-info { position: absolute; inset: 0; display: flex; align-items: center; gap: 16px; visibility: hidden; pointer-events: none; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
+    .byte-map-foot[data-at] .byte-map-info { visibility: visible; }
+    .byte-map-info img { flex: none; height: min(133px, 100%); aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; background: var(--byte-tint2); }
+    .byte-map-info span { max-height: 100%; overflow: hidden; overflow-wrap: anywhere; }
+    .byte-map-info b { display: block; margin-bottom: 4px; font-weight: 600; font-size: 14px; line-height: 19px; color: var(--byte-ink); text-wrap: pretty; }
     @media (prefers-reduced-motion: reduce) { .byte-map-cells i, .byte-go, .byte-go *, #byte-insight .byte-tile-loose, .byte-rule { transition: none !important; } }
   `;
 
@@ -1886,8 +1887,7 @@
       try {
         if (!tools || !tools.ids.includes('curate') || tools.tab === 'curate' || load.phase === 'busy') return;
         dressCurate();
-        const all = !(hasMore() || load.phase !== 'idle');
-        keptFace(all ? 'curate-all' : 'curate', () => curateFace(all));
+        keptFace('curate', curateFace);
       } catch (_) { /* made when it is asked for */ }
     }), 260);
   }
@@ -1929,10 +1929,9 @@
     if (!tools) return;
     nameTools();
     if (tools.tab === 'curate') {
-      const want = hasMore() || load.phase !== 'idle' ? 'curate' : 'curate-all';
-      if (tools.face === want) return;
-      tools.face = want;
-      putFace(keptFace(want, () => curateFace(want === 'curate-all')), want === 'curate-all' ? tools.width : 292);
+      if (tools.face === 'curate') return;
+      tools.face = 'curate';
+      putFace(keptFace('curate', curateFace), 292);
       return;
     }
     const { phase } = load, { face } = tools;
@@ -2154,7 +2153,7 @@
       if (c.style.getPropertyValue('--a') !== '1') move(c, [{ backgroundColor: 'var(--byte-ring)' }, {}], { duration: 420, delay: (k % columns) * 7, easing: 'ease-out' });
     }
     move(see, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 420 });
-    [['say', 0], ['foot', 120], ['ways', 180]].forEach(([part, delay]) => move(face.querySelector(`.byte-map-${part}`), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }));
+    [['say', 0], ['foot', 140]].forEach(([part, delay]) => move(face.querySelector(`.byte-map-${part}`), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }));
   }
 
   const cardId = card => /[?&]v=([\w-]{1,20})/.exec(card.querySelector(Core.CARD_FACTS.link)?.getAttribute('href') || '')?.[1] || '';
@@ -2198,7 +2197,16 @@
     }).filter(Boolean);
   }
 
-  const MAP_HINT = 'Point at a block. Click to go there.';
+  // One of the map's choices as a small picture: its videos where they are in the feed.
+  function littleMap(lit) {
+    const n = lit.length, columns = n < 120 ? Math.ceil(Math.sqrt(n * 1.9)) : Core.mapColumns(n), of = new Map(); // strength -> its blocks
+    lit.forEach((a, i) => of.set(a, `${of.get(a) || ''}M${(i % columns) * 17 + 1.6} ${Math.floor(i / columns) * 12 + 1.4}h13.8v9.2h-13.8z`));
+    const svg = svgEl('svg', { viewBox: `0 0 ${columns * 17} ${Math.ceil(n / columns) * 12}`, 'aria-hidden': 'true' });
+    for (const [a, d] of of) svg.append(svgEl('path', { class: a ? 'byte-on' : 'byte-off', d, ...(a ? { opacity: Math.max(a, 0.55) } : {}) }));
+    return svg;
+  }
+
+  let mapWay = ''; // the choice last clicked: it is there again next time
 
   // `have`: the loading screen's blocks, which become the map's.
   function mapFace(have = []) {
@@ -2212,24 +2220,25 @@
       for (const [k, x] of Object.entries({ role: 'option', id: `byte-map-${i}`, 'aria-selected': 'false', 'aria-label': [v.title, v.rest].filter(Boolean).join(', ') })) block.setAttribute(k, x);
       return block;
     }));
-    const info = el('div', { class: 'byte-map-info', 'aria-hidden': 'true' }, [MAP_HINT]);
-    // Hands the lit videos to Curate. See-through, not gone, while a block is shown, so Tab still finds it.
+    const info = el('div', { class: 'byte-map-info', 'aria-hidden': 'true' });
+    // Hands the chosen videos to Curate.
     const pick = el('button', { type: 'button', class: 'byte-map-pick' }), canPick = toolIds().includes('curate');
-    pick.addEventListener('click', e => { const ids = feed.filter((v, i) => now.lit[i] > 0 && v.id).map(v => v.id); closeTools(); startCurate(ids, !e.detail, C.GROUPS.includes(now.id) ? now.id : ''); });
-    const foot = el('div', { class: 'byte-map-foot' }, [info, ...(canPick && ways.length ? [pick] : [])]);
-    const buttons = ways.map(w => el('button', { type: 'button', 'aria-pressed': 'false' }, [w.name]));
-    const face = el('div', { class: 'byte-map' }, [say, cells, foot, el('div', { class: 'byte-map-ways' }, buttons)]);
+    pick.addEventListener('click', e => { const ids = feed.filter((v, i) => chosen.lit[i] > 0 && v.id).map(v => v.id); closeTools(); startCurate(ids, !e.detail, C.GROUPS.includes(chosen.id) ? chosen.id : ''); });
+    const buttons = ways.map(w => el('button', { type: 'button', 'aria-pressed': 'false' }, [littleMap(w.lit), w.name]));
+    const choices = el('div', { class: 'byte-map-ways', role: 'group', 'aria-label': 'What the map shows' }, buttons);
+    const foot = el('div', { class: 'byte-map-foot' }, [...(ways.length ? [choices] : []), ...(canPick && ways.length ? [pick] : []), info]);
+    const face = el('div', { class: 'byte-map' }, [say, cells, foot]);
     setColumns(cells, columns);
     const blocks = [...cells.children];
-    let now = null;
-    const show = i => {
-      const w = ways[i];
+    // Pointing at a choice is a look; a click makes it stay. After a look, the
+    // map is the chosen one's again. The button is always for the chosen one.
+    let now = null, chosen = null;
+    const show = (w, quiet) => {
       if (!w || w === now) return;
-      const again = now && canAnimate(), before = now;
+      const again = now && !quiet && canAnimate(), before = now;
       now = w;
-      buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+      buttons.forEach((b, k) => b.toggleAttribute('data-look', ways[k] === w));
       say.replaceChildren(w.say[0], el('b', null, [w.say[1]]), w.say[2]);
-      pick.textContent = w.count === 1 ? 'Pick it' : `Pick these ${w.count}`;
       let hop = 0;
       blocks.forEach((c, k) => {
         const a = w.lit[k];
@@ -2238,11 +2247,23 @@
         if (again && a > 0 && hop < 60) c.animate([{ transform: 'none' }, { transform: 'scale(1.45)', offset: 0.4 }, { transform: 'none' }], { id: M.ANIM_ID, duration: 380, delay: Math.min(320, hop++ * 12), easing: 'ease-out' });
       });
     };
-    buttons.forEach((b, i) => { for (const type of ['pointerenter', 'focus', 'click']) b.addEventListener(type, () => show(i)); });
+    const choose = w => {
+      chosen = w;
+      buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(ways[k] === w)));
+      pick.textContent = w.count === 1 ? 'Curate it' : `Curate these ${w.count}`;
+      show(w);
+    };
+    buttons.forEach((b, i) => {
+      for (const type of ['pointerenter', 'focus']) b.addEventListener(type, () => show(ways[i]));
+      b.addEventListener('click', () => { mapWay = ways[i].id; choose(ways[i]); });
+    });
+    const back = () => show(chosen, true);
+    choices.addEventListener('pointerleave', back);
+    choices.addEventListener('focusout', e => { if (!choices.contains(e.relatedTarget)) back(); });
     let here = -1; // the keyboard's block
     const tell = i => {
       const v = feed[i];
-      if (!v) { foot.removeAttribute('data-at'); info.replaceChildren(MAP_HINT); return; }
+      if (!v) { foot.removeAttribute('data-at'); return; }
       foot.setAttribute('data-at', '');
       info.replaceChildren(...(v.id ? [el('img', { src: thumb(v.id), alt: '' })] : []), el('span', null, [el('b', null, [v.title || v.name]), v.rest]));
     };
@@ -2256,6 +2277,8 @@
     const visit = i => { const v = feed[i]; if (v) { closeTools(); goToCard(v.card); } };
     cells.addEventListener('pointerover', e => { const i = blocks.indexOf(e.target); if (i >= 0) tell(i); });
     cells.addEventListener('pointerleave', () => tell(here));
+    foot.addEventListener('pointerenter', () => tell(-1)); // what you point at is there, wherever the keyboard is
+    foot.addEventListener('pointerleave', () => tell(here));
     cells.addEventListener('click', e => visit(blocks.indexOf(e.target)));
     cells.addEventListener('focus', () => { if (cells.matches(':focus-visible')) stand(Math.max(0, here)); });
     cells.addEventListener('blur', () => stand(-1));
@@ -2266,7 +2289,7 @@
       e.stopPropagation(); // the same keys are YouTube's shortcuts
       if (to === undefined) visit(here); else if (feed[to]) stand(to);
     });
-    if (ways.length) show(0); else say.append('Every video in this feed, one block each.');
+    if (ways.length) choose(ways.find(w => w.id === mapWay) || ways[0]); else say.append('Every video in this feed, one block each.');
     return face;
   }
 
@@ -2484,27 +2507,10 @@
   }
 
   // Curate's screen in Tools. all: the whole feed is there, so groups can be offered.
-  function curateFace(all) {
-    const face = el('div', { class: 'byte-cu' }, curatePicture());
-    face.toggleAttribute('data-all', all);
-    const start = (label, ids, attrs, group) => {
-      const b = el('button', { type: 'button', ...attrs }, label);
-      b.addEventListener('click', e => { closeTools(); startCurate(ids, !e.detail, group); });
-      return b;
-    };
-    face.append(start(['Start picking'], [], { class: 'byte-cta' }));
-    if (!all) return face;
-    const feed = curateFeed(), groups = Core.curateGroups(feed);
-    if (groups.length) {
-      face.append(el('div', { class: 'byte-gs', role: 'group', 'aria-label': 'Start with a group' }, groups.map(g => {
-        const on = new Set(g.ids), columns = Core.mapColumns(feed.length), svg = svgEl('svg', { viewBox: `0 0 ${columns * 4 - 1} ${Math.ceil(feed.length / columns) * 4 - 1}`, 'aria-hidden': 'true' });
-        const blocks = want => feed.map((_, k) => (on.has(k) === want ? `M${(k % columns) * 4} ${Math.floor(k / columns) * 4}h3v3h-3z` : '')).join('');
-        svg.append(svgEl('path', { class: 'byte-off', d: blocks(false) }), svgEl('path', { class: 'byte-on', d: blocks(true) }));
-        return start([svg, el('b', null, [String(g.ids.length)]), el('small', null, [g.name])], g.ids.map(i => feed[i].id), { 'aria-label': `Start with ${g.ids.length}, ${g.name}` }, g.id);
-      })));
-    }
-    face.append(el('div', { class: 'byte-again' }, ['Your feed keeps filling up. ', el('b', null, ['Come back and clear it.'])]));
-    return face;
+  function curateFace() {
+    const start = el('button', { type: 'button', class: 'byte-cta' }, ['Start picking']);
+    start.addEventListener('click', e => { closeTools(); startCurate([], !e.detail); });
+    return el('div', { class: 'byte-cu' }, [...curatePicture(), start, el('div', { class: 'byte-again' }, ['Your feed keeps filling up.', el('b', null, ['Come back and clear it.'])])]);
   }
 
   // The two choices, and what each does, as one moving picture on one 8 s clock:

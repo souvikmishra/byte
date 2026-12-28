@@ -73,12 +73,45 @@ test('the menu covers the open channel list', async ({ page }) => {
   expect(through).toEqual([]);
 });
 
+test('a click on a choice stays: looking at others, at the map or coming back later doesn’t lose it', async ({ page }) => {
+  const errors = await home(page);
+  await button(page).click();
+  const pick = page.locator('.byte-map-pick'), HIDDEN = 'One has 312 views. Be number 313.', lit = () => page.locator('.byte-map-cells i').evaluateAll(b => b.map((c, i) => (Number(c.style.getPropertyValue('--a')) > 0 ? i : -1)).filter(i => i >= 0));
+  await expect(way(page, 'First look')).toHaveAttribute('aria-pressed', 'true');
+  const first = await pick.textContent();
+  // Only looking: the map shows it, the button stays with the chosen one.
+  await way(page, 'Hidden').hover();
+  await expect(say(page)).toHaveText(HIDDEN);
+  await expect(pick).toHaveText(first);
+  await expect(pick).toHaveCSS('opacity', '0.45');
+  await pick.hover();
+  await expect(say(page)).toContainText('out of sight');
+  await expect(pick).toHaveCSS('opacity', '1');
+  // Clicked: it stays.
+  await way(page, 'Hidden').click();
+  await expect(way(page, 'Hidden')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.byte-map-ways [aria-pressed="true"]')).toHaveCount(1);
+  await expect(pick).toHaveText('Curate it');
+  await way(page, 'Oldest').hover();
+  await expect(say(page)).toHaveText('One has waited 14 years for you.');
+  await page.locator('.byte-map-cells i').nth(9).hover();
+  await expect(say(page)).toHaveText(HIDDEN);
+  expect(await lit()).toEqual([9]);
+  await page.locator('.byte-map-cells i').nth(9).click(); // away, to its video
+  await expect(menu(page)).toHaveCount(0);
+  await button(page).click();
+  await expect(way(page, 'Hidden')).toHaveAttribute('aria-pressed', 'true');
+  await expect(say(page)).toHaveText(HIDDEN);
+  expect(errors).toEqual([]);
+});
+
 test('a block shows its whole title and goes to its video', async ({ page }) => {
   const errors = await home(page);
   await button(page).click();
   const foot = page.locator('.byte-map-foot');
   await page.locator('.byte-map-cells i').nth(4).hover();
   await expect(foot).toContainText(LONG);
+  await expect(page.locator('.byte-map-ways'), 'in the place of the choices').toHaveCSS('opacity', '0');
   expect(await foot.locator('b').evaluate(b => b.getBoundingClientRect().bottom <= b.parentNode.getBoundingClientRect().bottom + 0.5), 'not cut').toBe(true);
   await page.locator('.byte-map-cells i').nth(50).click();
   await expect(menu(page)).toHaveCount(0);
@@ -161,12 +194,20 @@ test('all of it works from the keyboard', async ({ page }) => {
   await expect(page.locator('.byte-map-cells')).toHaveAttribute('aria-activedescendant', 'byte-map-25');
   await expect(page.getByRole('option', { selected: true })).toHaveAccessibleName(/^Video 25, Channel 4/);
   await page.keyboard.press('Tab');
-  await focused('.byte-map-pick'); // hands the lit ones to Curate
-  await expect(page.locator('.byte-map-pick')).toHaveCSS('opacity', '1');
-  await page.keyboard.press('Tab');
   await expect(way(page, 'First look')).toBeFocused();
+  await expect(page.locator('.byte-map-ways')).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Tab'); // a look
+  await expect(way(page, 'Short ones')).toBeFocused();
+  await expect(say(page)).toHaveText('All 6 fit into 15 minutes.');
+  await expect(way(page, 'Short ones')).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Enter'); // and it stays
+  await expect(way(page, 'Short ones')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.byte-map-pick').focus();
+  await expect(say(page)).toHaveText('All 6 fit into 15 minutes.');
+  await expect(page.locator('.byte-map-pick')).toHaveText('Curate these 6');
+  await page.locator('.byte-map-ways button').first().focus();
   await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
+  await focused('.byte-map-cells');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(menu(page)).toHaveCount(0);

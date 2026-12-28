@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Hide Shorts for YouTube, and see what your feed is made of.</b><br>
-Free, open source, and nothing you do leaves your browser.</p>
+Free and open source. No account, no servers, no tracking.</p>
 
 <p align="center">
   <b>Chrome / Brave / Edge</b>: <a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Install from Chrome Web Store</a> ·
@@ -32,7 +32,7 @@ YouTube's feed turns into a loop: the same few channels, with Shorts in between.
 
 ## Privacy
 
-BYTE has no servers, no analytics and no tracking. Settings stay in your browser. It only asks for access to youtube.com. Details are in the [privacy policy](PRIVACY.md).
+BYTE has no servers, no analytics and no tracking. Settings stay in your browser. It only asks for access to youtube.com, and YouTube is the only one it ever talks to: with Curate, to pass on what you chose. Details are in the [privacy policy](PRIVACY.md).
 
 ## Ideas and problems
 

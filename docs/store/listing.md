@@ -13,7 +13,7 @@ To preview how both store pages look with the final assets and copy, open `desig
 | Form field | Required? | Limit / format | Value to enter |
 |---|---|---|---|
 | Name | Auto (`manifest.json`) | ≤75 chars | `BYTE: Hide Shorts for YouTube` (29 chars) |
-| Summary (short description) | Auto (`manifest.json`) | ≤132 chars | `Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Nothing you do leaves your browser.` (121 chars) |
+| Summary (short description) | Auto (`manifest.json`) | ≤132 chars | `Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. No account, no servers, no tracking.` (122 chars) |
 | Detailed description | Required | ≤16,000 chars, plain text | Long description block below (~1,530 chars) |
 | Category | Required | Dropdown | `Lifestyle` → `Well-being` |
 | Language | Required | Dropdown | `English` |
@@ -41,7 +41,7 @@ To preview how both store pages look with the final assets and copy, open `desig
 | Compatibility | Required | Checkboxes | **Firefox (desktop) only** — untick Firefox for Android |
 | Source code submission | Required | Radio | **No** (plain JS, nothing minified or bundled) |
 | Name | Auto (`manifest.json`) | ≤50 chars | `BYTE: Hide Shorts for YouTube` |
-| Summary | Required | ≤250 chars | Short description block below (121 chars) |
+| Summary | Required | ≤250 chars | Short description block below (122 chars) |
 | Description | Required | Plain text / basic HTML | Long description block below |
 | Categories | Required (up to 2) | Dropdown | `Photos, Music & Videos`; `Appearance` |
 | Screenshots | Recommended | 1280×800 PNG | `design/store/chrome/shot-1.png` … `shot-5.png` (Dark set) |
@@ -63,7 +63,7 @@ BYTE: Hide Shorts for YouTube
 
 **Short description / summary** (Chrome: from `manifest.json`, ≤132 chars. Firefox: paste it, ≤250):
 ```
-Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. Nothing you do leaves your browser.
+Hide Shorts, pick how many videos fit per row, and see which channels fill your feed. No account, no servers, no tracking.
 ```
 
 **Long description** (both stores):
@@ -88,7 +88,7 @@ THE POPUP
 • Pick a colour, light or dark.
 
 PRIVATE BY DESIGN
-BYTE has no servers, no accounts, no analytics and no ads. Your settings stay in your browser. It only asks for access to youtube.com.
+BYTE has no servers, no accounts, no analytics and no ads. Your settings stay in your browser. It only asks for access to youtube.com, and YouTube is the only one it ever talks to: with Curate, to pass on what you chose.
 
 WHEN YOUTUBE CHANGES
 YouTube changes its pages often. If a BYTE feature stops fitting a page, BYTE steps back on that page instead of breaking it, and tells you, with a one-click report.
@@ -127,17 +127,17 @@ BYTE changes how YouTube's pages look (hiding Shorts and promotional banners, se
 
 **Permission justification: storage:**
 ```
-Saves the user's settings (which features are on, videos per row, colour) and a count of hidden Shorts on the user's device. Nothing is sent anywhere.
+Saves the user's settings (which features are on, videos per row, colour) and a count of hidden Shorts on the user's device. None of it is sent anywhere.
 ```
 
 **Host permission justification (`*://*.youtube.com/*`):**
 ```
-BYTE's only job is to change YouTube's pages: it hides Shorts and promotional shelves, sets the video grid, and reads which channel each video in the feed comes from to show the channel bar. It runs on youtube.com only and requests no other site.
+BYTE's only job is to change YouTube's pages: it hides Shorts and promotional shelves, sets the video grid, and reads which channel each video in the feed comes from to show the channel bar. When the user removes videos or channels with the Curate tool, it passes that choice on to YouTube (YouTube's own "Not interested" and "Don't recommend channel"); for a channel YouTube's menu has no button for, it first loads that channel's page and up to four of its videos' pages from youtube.com. It runs on youtube.com only and requests no other site.
 ```
 
 **Are you using remote code?** No, I am not using remote code. (All code ships in the package. There are no external scripts and no `eval`.)
 
-**Data usage: what user data do you collect?** Tick **nothing**. BYTE reads the YouTube page in the browser, and that data never leaves the device. Chrome counts data as "collected" only when it is sent off the device. If a reviewer asks, give that answer.
+**Data usage: what user data do you collect?** Tick **nothing**. Nothing goes to us or to any third party. BYTE reads the YouTube page in the browser. The only thing that leaves the device goes to YouTube itself, because the user asked for it: Curate's "Not interested" and "Don't recommend channel", and, for a channel YouTube's menu has no button for, plain loads of that channel's pages. If a reviewer asks, give that answer. **Check both stores' definitions of "collected" again before the first release with Curate** (Firefox too: `data_collection_permissions` is "none").
 
 **Certify** all three: not sold to third parties; not used for purposes unrelated to the single purpose; not used for creditworthiness or lending.
 
@@ -170,7 +170,7 @@ BYTE's only job is to change YouTube's pages: it hides Shorts and promotional sh
 - **Privacy policy**: optional on AMO. Paste the text of PRIVACY.md so it's on the page.
 - **Notes to reviewer**:
 ```
-Plain JavaScript, no build step, no minification: the uploaded files are the source (https://github.com/souvikmishra/byte). The extension makes no network requests; data_collection_permissions is "none". It only runs on youtube.com. background.service_worker is for Chrome; Firefox uses background.scripts (same files).
+Plain JavaScript, no build step, no minification: the uploaded files are the source (https://github.com/souvikmishra/byte). data_collection_permissions is "none": nothing is sent to us or to any third party. The extension talks only to youtube.com, and only for the Curate tool: after the user removes a channel that YouTube's card menu has no button for, content.js (loadPage, the only fetch) loads that channel's page and up to four of its watch pages, same origin, to find YouTube's own "Don't recommend channel" token, and lib/page.js (world MAIN) hands that token to YouTube's own page code, which sends it. lib/page.js also reads the channel names of a video made by several channels. It only runs on youtube.com. background.service_worker is for Chrome; Firefox uses background.scripts (same files).
 ```
 
 ---
@@ -204,7 +204,7 @@ BYTE is a free, open-source browser extension for Chrome, Brave, Edge, and Firef
 • Videos per row: fit more videos on screen.
 • Hide promos, Channel bar, and Hide thumbnails.
 
-Zero servers, zero analytics, zero tracking. Nothing leaves your browser.
+Zero servers, zero analytics, zero tracking.
 
 Chrome / Brave / Edge: https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg
 Firefox: https://addons.mozilla.org/firefox/addon/byte-hide-shorts-for-youtube/

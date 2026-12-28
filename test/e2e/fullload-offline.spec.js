@@ -69,7 +69,7 @@ test('Analyze feed loads the feed to its end in its card, which becomes the map'
   await expect(page.locator('.byte-load')).toHaveCount(0);
   await expect(go(page)).toHaveCount(0);
   await expect(page.locator('#byte-tool-analyze')).toContainText('Feed analyzed');
-  await expect(page.locator('#byte-tool-analyze')).toContainText(/It took \d+ seconds?\./);
+  await expect(page.locator('#byte-tool-analyze')).toContainText(/All loaded in \d+ seconds?\./);
   expect(await cards(page)).toBe(120);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator('#byte-insight .byte-ib-summary')).toContainText('120 videos');

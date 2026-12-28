@@ -3,7 +3,7 @@
 // the card menu of ./home-menu.js.
 const { test, expect } = require('@playwright/test');
 const { feed, cards, lockup } = require('./feed');
-const { cardMenu, pictures, LABELS, pointAt, choose } = require('./home-menu');
+const { agree, cardMenu, pictures, LABELS, pointAt, choose } = require('./home-menu');
 
 const AGES = ['2d', '5h', '3w', '1w', '4mo', '6d'], CHANNELS = ['Desk Theory', 'Transit Notes', 'Volt Lab', 'Far North', 'Pixel Sprint'];
 const id = i => `feedvideo${String(i).padStart(2, '0')}`;
@@ -44,7 +44,7 @@ async function pick(page, ...list) {
 }
 async function remove(page) {
   await next(page).click();
-  await face(page, 'check').getByRole('button', { name: /^Remove .* from Home$/ }).click();
+  await agree(page);
   await page.mouse.move(3, 3);
   await expect(face(page, 'hold')).toBeVisible();
 }
@@ -105,7 +105,7 @@ test('list: a removed row falls to dust, it doesn’t just go blank', async ({ p
   await pick(page, 0, 3);
   await next(page).click();
   await page.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); }; });
-  await face(page, 'check').getByRole('button', { name: /^Remove .* from Home$/ }).click();
+  await agree(page);
   await expect(page.locator('#byte-dust')).toBeVisible();
   const drawn = await page.evaluate(() => window.__drawn);
   for (const words of ['This Changed Everything!', 'Desk Theory', '1K', '2d', '6:10', 'Video number 3']) expect(drawn).toContain(words);

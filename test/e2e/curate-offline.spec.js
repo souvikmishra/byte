@@ -1,7 +1,7 @@
 // KIV-3, offline: Curate. Pick, check, remove, undo, tell YouTube. The page and
 // its card menu are in ./home-menu.js; harness: ./offline.js.
 const { test, expect } = require('@playwright/test');
-const { home, id, LABELS, pointAt, choose } = require('./home-menu');
+const { home, id, LABELS, pointAt, choose, agree } = require('./home-menu');
 const Core = require('../../lib/core.js');
 
 test.use({ viewport: { width: 1280, height: 860 } });
@@ -12,7 +12,7 @@ const face = (page, stage) => page.locator(`#byte-curate .byte-d-${stage}:not([i
 const card = (page, n) => page.locator(`ytd-rich-item-renderer[data-n="${n}"]`);
 const channel = (page, name) => page.locator(`#byte-insight .byte-rk[href="/@${name}"]`);
 const next = page => dock(page).locator('.byte-dk:not([inert]) .byte-next');
-const yes = page => face(page, 'check').getByRole('button', { name: /^Remove .* from Home$/ });
+const yes = page => face(page, 'check').getByRole('button', { name: /^Hold to remove .* from Home$/ });
 const ask = (page, act) => page.locator(`.byte-ask button[data-act="${act}"]`);
 const count = (page, act) => face(page, 'pick').locator(`.byte-ch[data-act="${act}"] em`);
 const dockRow = (page, name) => face(page, 'check').locator('.byte-row', { hasText: name });
@@ -35,7 +35,7 @@ async function pick(page, ...cards) {
 }
 async function remove(page) {
   await next(page).click();
-  await yes(page).click();
+  await agree(page);
   await away(page);
   await expect(face(page, 'hold')).toBeVisible();
 }
@@ -61,12 +61,7 @@ test('cards, channels and groups are picked, nothing opens, and Cancel leaves no
   await choose(page, card(page, 2)); // one of ch4's: only this one, then
   await expect(count(page, 'less')).toHaveText('2 videos');
   await expect(channel(page, 'ch4')).toHaveAttribute('aria-checked', 'false');
-  const group = page.locator('.byte-dk-gp button', { hasText: 'Short ones' });
-  await group.click();
-  await expect(group).toHaveAttribute('aria-pressed', 'true');
-  await expect(card(page, 13)).toHaveAttribute('data-byte-pick', 'less');
-  await group.click();
-  await expect(group).toHaveAttribute('aria-pressed', 'false');
+  await expect(face(page, 'pick').getByRole('button'), 'no groups here: the map has them').toHaveText(['Cancel', 'Review']);
   await dock(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(dock(page)).toHaveCount(0);
   await expect(page.locator('[data-byte-pick], [data-byte-near], [data-byte-ask], .byte-ask, [data-byte-curate], #byte-insight [role="checkbox"], #byte-insight [aria-description]')).toHaveCount(0);
@@ -165,7 +160,10 @@ test('Undo has its whole 8 seconds, and waits while you are on it', async ({ pag
   await pick(page, 0);
   await page.clock.pauseAt(new Date(Date.now() + 60000)); // from here time moves only when told
   await next(page).click();
-  await yes(page).click();
+  await yes(page).hover();
+  await page.mouse.down();
+  await page.clock.runFor(Core.CURATE.HOLD_MS);
+  await page.mouse.up();
   await away(page);
   await page.clock.runFor(7000);
   await expect(undo(page)).toHaveText('Undo1');
@@ -188,8 +186,8 @@ test('then YouTube is told, out of sight: one press per video, one per channel t
   await next(page).click();
   const n = await page.locator('ytd-rich-item-renderer:has(a[href="/@ch1"])').count();
   await dockRow(page, 'Channel ch1').getByRole('button', { name: `Not interested in these ${n}` }).click(); // not the channel, but its videos
-  await expect(yes(page)).toHaveText(`Remove ${n + 1} videos and 1 channel from Home`);
-  await yes(page).click();
+  await expect(yes(page)).toHaveText(`Hold to remove ${n + 1} videos and 1 channel from Home`);
+  await agree(page);
   await away(page);
   await expect(face(page, 'hold')).toContainText(`${n + 1} videos and 1 channel gone from Home.`);
   await done(page);
@@ -286,15 +284,15 @@ test('the review: a box per choice, and Keep on Home for each', async ({ page })
   await expect(review.getByRole('heading', { level: 2 })).toHaveText('Review your picks');
   await expect(box('less')).toContainText('Not interested2 videosOnly these videos go. Their channels stay.');
   await expect(box('stop')).toContainText('Don’t recommend channel2 channelsThe channels leave Home. Subscriptions stay. To unsubscribe, open the channel.');
-  await expect(yes(page)).toHaveText('Remove 2 videos and 2 channels from Home');
+  await expect(yes(page)).toHaveText('Hold to remove 2 videos and 2 channels from Home');
   // BYTE says you stay subscribed where it knows, and nothing where it doesn't.
   await expect(dockRow(page, 'Channel ch1')).toContainText('You stay subscribed');
   await expect(dockRow(page, 'Channel ch2')).not.toContainText('You stay subscribed');
   await expect(dockRow(page, 'Channel ch1').getByRole('link', { name: 'Open channel: Channel ch1' })).toHaveAttribute('href', '/@ch1');
   await box('less').getByRole('button', { name: 'Keep on Home: Video number 0' }).click();
-  await expect(yes(page)).toHaveText('Remove 1 video and 2 channels from Home');
+  await expect(yes(page)).toHaveText('Hold to remove 1 video and 2 channels from Home');
   await dockRow(page, 'Channel ch2').getByRole('button', { name: 'Keep on Home' }).click();
-  await expect(yes(page)).toHaveText('Remove 1 video and 1 channel from Home');
+  await expect(yes(page)).toHaveText('Hold to remove 1 video and 1 channel from Home');
   await expect(channel(page, 'ch2')).toHaveAttribute('aria-checked', 'false');
   await dock(page).getByRole('button', { name: 'Back' }).click();
   await expect(count(page, 'less')).toHaveText('1 video');
@@ -358,7 +356,12 @@ test('all of it works from the keyboard', async ({ page }) => {
   await key('Enter');
   await yes(page).focus();
   await key('Enter');
+  await expect(face(page, 'check'), 'only pressed, not held').toBeVisible();
+  await page.keyboard.down('Enter');
   await expect(undo(page)).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter'); // a key held down repeats
+  await page.keyboard.up('Enter');
+  await expect(face(page, 'hold'), 'the same press does not undo it').toBeVisible();
   await key('Enter');
   await expect(dock(page)).toHaveCount(0);
   expect(await hidden(page)).toEqual([]);
@@ -477,7 +480,7 @@ test('a video made by several channels can be told "Don\u2019t recommend channel
   await expect(dockRow(page, 'New Studio').getByRole('link')).toHaveAttribute('href', `/watch?v=${id(5)}`);
   await expect(dockRow(page, 'Channel ch4').getByRole('link')).toHaveAttribute('href', '/@ch4');
   await expect(dockRow(page, 'Plain Id').getByRole('link')).toHaveAttribute('href', '/channel/UCplain');
-  await yes(page).click();
+  await agree(page);
   await away(page);
   await done(page);
   const got = await pressed(page);
@@ -545,4 +548,58 @@ test('opened with the keys at once, Curate has its icons', async ({ page }) => {
   await tools(page).focus();
   await page.evaluate(() => { document.querySelector('.byte-ib-load').click(); document.querySelector('#byte-tool-curate').focus(); });
   await expect(page.locator('.byte-half .byte-sign').first()).toHaveCSS('border-radius', '50%');
+});
+
+test('Remove is held down: a click or letting go early removes nothing; a screen reader\u2019s click counts (KIV-120)', async ({ page }) => {
+  await home(page);
+  await pick(page, 0);
+  await next(page).click();
+  await still(page);
+  await yes(page).click();
+  await yes(page).hover();
+  await page.mouse.down();
+  await page.waitForTimeout(350);
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  await expect(face(page, 'check')).toBeVisible();
+  await page.mouse.down();
+  await page.waitForTimeout(350);
+  await away(page);
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(face(page, 'check')).toBeVisible();
+  expect(await hidden(page)).toEqual([]);
+  await yes(page).evaluate(b => b.click());
+  await expect(face(page, 'hold')).toBeVisible();
+});
+
+test('after a click, no button has the keyboard\u2019s ring, whatever key was hit meanwhile, and the last card leaves (KIV-120)', async ({ page }) => {
+  await home(page);
+  await pick(page, 0);
+  await remove(page);
+  await page.keyboard.press('a');
+  await done(page);
+  expect(await page.evaluate(() => document.querySelectorAll('#byte-curate :is(button, a):focus-visible').length)).toBe(0);
+  await expect(dock(page)).toHaveCount(0, { timeout: 12000 });
+});
+
+test('between the two choices, and between two videos, nothing goes out (KIV-119)', async ({ page }) => {
+  await home(page);
+  await page.addStyleTag({ content: 'ytd-rich-item-renderer { margin-bottom: 30px !important; }' });
+  await pick(page);
+  await pointAt(page, card(page, 1));
+  await still(page);
+  const [a, b] = [await ask(page, 'less').boundingBox(), await ask(page, 'stop').boundingBox()], x = a.x + a.width / 2;
+  const lit = () => page.locator('.byte-ch[data-lit]').evaluateAll(all => all.map(n => n.dataset.act));
+  for (let y = a.y + 4; y < b.y + b.height - 2; y += 1) {
+    await page.mouse.move(x, y);
+    expect((await lit()).length, `at ${y - a.y} px`).toBe(1);
+  }
+  expect(await lit()).toEqual(['stop']);
+  const one = await card(page, 1).boundingBox(), two = await card(page, 2).boundingBox();
+  await page.mouse.move(one.x + one.width / 2, one.y + one.height + 12);
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [one.x + one.width / 2, one.y + one.height + 12])).toBe('contents');
+  await expect(page.locator('.byte-ask')).toBeVisible();
+  await page.mouse.move(two.x + 20, two.y + two.height - 6);
+  await expect(card(page, 2)).toHaveAttribute('data-byte-ask', '');
 });

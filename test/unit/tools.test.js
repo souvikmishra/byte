@@ -23,8 +23,8 @@ test('the Analyze entry says where the feed is', () => {
   assert.equal(at('idle', true).name, 'Analyze feed');
   assert.deepEqual(at('busy', false), { name: 'Analyzing', line: 'Loading your whole feed.', done: false }, 'between two batches there is no load-more element');
   for (const phase of ['stopped', 'stalled', 'paused']) assert.deepEqual(at(phase, true), { name: 'Analyze feed', line: 'Stopped before the end.', done: false });
-  assert.equal(at('idle', false, 5200).line, 'Everything is loaded. It took 5 seconds.');
-  assert.equal(at('idle', false, 300).line, 'Everything is loaded. It took 1 second.');
+  assert.equal(at('idle', false, 5200).line, 'All loaded in 5 seconds.');
+  assert.equal(at('idle', false, 300).line, 'All loaded in 1 second.');
   assert.equal(at('idle', false).line, 'Everything is loaded.', 'no time it did not measure');
 });
 test('the map’s sentences are computed from the feed', () => {

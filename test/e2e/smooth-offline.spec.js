@@ -115,22 +115,6 @@ test('Tools: the row under the mouse lights up at once; the card waits until the
   expect(errors).toEqual([]);
 });
 
-test('a group turns on and off by its own button only', async ({ page }) => {
-  await open(page);
-  await curate(page);
-  const groups = page.locator('.byte-dk-gp button'), n = await groups.count();
-  expect(n).toBeGreaterThan(2);
-  const pressed = () => groups.evaluateAll(all => all.map(b => b.getAttribute('aria-pressed') === 'true'));
-  for (let i = 0; i < n; i++) await groups.nth(i).click();
-  expect(await pressed()).toEqual(Array(n).fill(true));
-  for (let i = 0; i < n; i++) {
-    await groups.nth(i).click();
-    expect(await pressed()).toEqual(Array.from({ length: n }, (_, k) => k > i));
-    await expect(dock(page)).toContainText(i === n - 1 ? 'Point at a video' : `${await page.locator('[data-byte-pick="less"]').count()} videos`);
-  }
-  await expect(page.locator('[data-byte-pick]')).toHaveCount(0);
-});
-
 for (const [name, stored] of [['grid', {}], ['list', { byte_list_view: true }]]) {
   test(`${name}: the bar's row stays under YouTube's header, and nothing in the feed moves`, async ({ page }) => {
     const errors = await open(page, stored);

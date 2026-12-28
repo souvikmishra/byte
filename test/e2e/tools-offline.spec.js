@@ -249,3 +249,13 @@ test('the highlighted words are readable in every colour, light and dark', async
     }
   }
 });
+
+test('each tool is one name and one line, and no taller than that (KIV-119)', async ({ page }) => {
+  await home(page);
+  await page.locator('.byte-ib-load').click();
+  for (const id of ['analyze', 'curate']) {
+    const tab = page.locator(`#byte-tool-${id}`);
+    expect(await tab.locator('small').evaluate(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects().length; })).toBe(1);
+    expect((await tab.boundingBox()).height).toBeLessThan(62);
+  }
+});

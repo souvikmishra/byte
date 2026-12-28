@@ -49,12 +49,6 @@ test('YouTube\u2019s own words come from the page', () => {
   assert.deepEqual(Core.curateLabels(null), EN);
 });
 
-test('groups are the map\u2019s, for what the cards say', () => {
-  const card = (o = {}) => ({ channel: '/@a', seconds: 900, views: 9e5, days: 10, watched: null, ...o });
-  const feed = [card({ watched: 40 }), card({ seconds: 100 }), card({ days: 900 }), card({ views: 12 }), card()];
-  assert.deepEqual(Core.curateGroups(feed), [{ id: 'half', name: 'Half-watched', ids: [0] }, { id: 'oldest', name: 'Oldest', ids: [2] }, { id: 'short', name: 'Short ones', ids: [1] }, { id: 'hidden', name: 'Hidden', ids: [3] }]);
-  assert.deepEqual(Core.curateGroups([]), []);
-});
 test('a click changes what was clicked and nothing else, however much groups share', () => {
   // old: a b c; hidden: a b; half: b d; short: a b c d. Turning off half used to turn off all of them.
   const feed = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, channel: id < 'c' ? '/@x' : '/@y' })), groups = { oldest: ['a', 'b', 'c'], hidden: ['a', 'b'], half: ['b', 'd'], short: ['a', 'b', 'c', 'd'] };

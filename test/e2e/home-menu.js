@@ -88,4 +88,13 @@ async function choose(page, card, act = 'less') {
   await page.locator(`.byte-ask button[data-act="${act}"]`).click();
 }
 
-module.exports = { home, id, LABELS, cardMenu, pictures, pointAt, choose };
+// Remove is held down, not clicked.
+async function agree(page) {
+  const b = page.locator('.byte-dk:not([inert]) .byte-big');
+  await b.hover();
+  await page.mouse.down();
+  await expect(b).toHaveCount(0);
+  await page.mouse.up();
+}
+
+module.exports = { agree, home, id, LABELS, cardMenu, pictures, pointAt, choose };

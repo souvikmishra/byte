@@ -16,6 +16,7 @@ const yes = page => face(page, 'check').getByRole('button', { name: /^Hold to re
 const ask = (page, act) => page.locator(`.byte-ask button[data-act="${act}"]`);
 const count = (page, act) => face(page, 'pick').locator(`.byte-ch[data-act="${act}"] em`);
 const dockRow = (page, name) => face(page, 'check').locator('.byte-row', { hasText: name });
+const clock = page => dock(page).locator('.byte-dk:not([inert]) .byte-clock > span');
 const undo = page => dock(page).getByRole('button', { name: /^Undo/ });
 const hidden = page => page.locator('ytd-rich-item-renderer').evaluateAll(cs => cs.filter(c => getComputedStyle(c).display === 'none').map(c => Number(c.dataset.n)));
 const pressed = page => page.evaluate(() => window.__pressed);
@@ -166,10 +167,10 @@ test('Undo has its whole 8 seconds, and waits while you are on it', async ({ pag
   await page.mouse.up();
   await away(page);
   await page.clock.runFor(7000);
-  await expect(undo(page)).toHaveText('Undo1');
+  await expect(clock(page)).toHaveText('1');
   await undo(page).hover();
   await page.clock.runFor(60000);
-  await expect(face(page, 'hold'), 'a minute on it costs nothing').toContainText('The clock is waiting for you.');
+  await expect(face(page, 'hold'), 'a minute on it costs nothing').toContainText('The clock is waiting');
   expect(await page.evaluate(() => window.__menu.opened)).toBe(0);
   await away(page);
   await page.clock.runFor(800);
@@ -189,10 +190,9 @@ test('then YouTube is told, out of sight: one press per video, one per channel t
   await expect(yes(page)).toHaveText(`Hold to remove ${n + 1} videos and 1 channel from Home`);
   await agree(page);
   await away(page);
-  await expect(face(page, 'hold')).toContainText(`${n + 1} videos and 1 channel gone from Home.`);
+  await expect(face(page, 'hold')).toContainText(`${n + 1} videos and 1 channel gone`);
   await done(page);
-  await expect(face(page, 'done'), 'it says what was sent').toContainText(`YouTube was told: not interested in ${n + 1} videos, don’t recommend 1 channel.`);
-  await expect(face(page, 'done').getByRole('link')).toHaveAttribute('href', 'https://myactivity.google.com/');
+  await expect(face(page, 'done'), 'it says what was sent').toContainText(`YouTube knowsNot interested in ${n + 1} videos, don’t recommend 1 channel`);
   const got = await pressed(page), ch1 = await page.evaluate(() => Array.from({ length: 36 }, (_, i) => i).filter(i => i % 12 !== 11 && (i * i) % 7 === 1));
   expect(got.filter(p => p[1] === LABELS.stop), 'one press for all of ch4').toEqual([[id(2), LABELS.stop]]);
   expect(got.filter(p => p[1] === LABELS.less).map(p => p[0])).toEqual([0, ...ch1].map(id));
@@ -213,7 +213,7 @@ test('Stop stops: what YouTube has not heard comes back', async ({ page }) => {
   await remove(page);
   await expect.poll(async () => (await pressed(page)).length, { timeout: 20000, intervals: [50] }).toBe(2);
   await dock(page).getByRole('button', { name: 'Stop' }).click();
-  await expect(face(page, 'halt')).toContainText('Stopped. 4 videos came back.YouTube was told: not interested in 2 videos.');
+  await expect(face(page, 'halt')).toContainText('Stopped. 4 videos came back.YouTube knows: not interested in 2 videos.');
   expect(await hidden(page)).toEqual([0, 1]);
   await page.waitForTimeout(1200); // nothing more may be pressed
   expect((await pressed(page)).length).toBe(2);
@@ -285,6 +285,7 @@ test('the review: a box per choice, and Keep on Home for each', async ({ page })
   await expect(box('less')).toContainText('Not interested2 videosOnly these videos go. Their channels stay.');
   await expect(box('stop')).toContainText('Don’t recommend channel2 channelsThe channels leave Home. Subscriptions stay. To unsubscribe, open the channel.');
   await expect(yes(page)).toHaveText('Hold to remove 2 videos and 2 channels from Home');
+  await expect(review.locator('> small a'), 'the only way to take it back later').toHaveAttribute('href', 'https://myactivity.google.com/');
   // BYTE says you stay subscribed where it knows, and nothing where it doesn't.
   await expect(dockRow(page, 'Channel ch1')).toContainText('You stay subscribed');
   await expect(dockRow(page, 'Channel ch2')).not.toContainText('You stay subscribed');
@@ -629,4 +630,59 @@ test('YouTube\u2019s \u201cVideo removed\u201d box stays hidden when it draws Ho
   // YouTube puts a video back in that card.
   await page.evaluate(() => { document.querySelector('[data-n="12"]').innerHTML = document.querySelector('[data-n="13"]').innerHTML.replaceAll('vid', 'new'); });
   await expect(card(page, 12)).toBeVisible();
+});
+
+test('Tell now skips the wait; the last card is a tick that leaves in 3 seconds (KIV-120)', async ({ page }) => {
+  const errors = await home(page);
+  await pick(page, 0);
+  await remove(page);
+  const t0 = Date.now();
+  await dock(page).getByRole('button', { name: 'Tell now' }).click();
+  await done(page);
+  expect(Date.now() - t0).toBeLessThan(5000);
+  expect(await pressed(page)).toEqual([[id(0), LABELS.less]]);
+  await expect(face(page, 'done').locator('.byte-ok')).toBeVisible();
+  await expect(face(page, 'done')).toContainText('YouTube knowsNot interested in 1 video');
+  await away(page);
+  await expect(dock(page)).toHaveCount(0, { timeout: 5000 });
+  expect(errors).toEqual([]);
+});
+
+test('the cross closes the card at once and BYTE goes on; it comes back only with news (KIV-120)', async ({ page }) => {
+  test.setTimeout(60000);
+  await home(page);
+  await pick(page, 0, 1);
+  await remove(page);
+  const close = dock(page).locator('.byte-dk:not([inert])').getByRole('button', { name: 'Close. BYTE goes on without it' }), t0 = Date.now();
+  await close.click();
+  await expect(dock(page)).toBeHidden();
+  await expect.poll(async () => (await pressed(page)).map(p => p[0]), { timeout: 15000 }).toEqual([id(0), id(1)]);
+  expect(Date.now() - t0, 'closing the card does not cut the undo time short').toBeGreaterThan(6000);
+  await expect(dock(page)).toHaveCount(0);
+  expect(await hidden(page)).toEqual([0, 1]);
+  // Now YouTube's menu has no such entry: the videos come back, and BYTE says so.
+  await page.evaluate(() => { window.__menu.labels = { stop: window.__menu.labels.stop }; });
+  await pick(page, 3);
+  await remove(page);
+  await dock(page).getByRole('button', { name: 'Tell now' }).click();
+  await close.click();
+  await expect(dock(page)).toBeHidden();
+  await expect(face(page, 'done')).toBeVisible({ timeout: 20000 });
+  await expect(face(page, 'done')).toContainText('YouTube didn\u2019t take 1 video. It\u2019s back.');
+  await expect(card(page, 3)).toBeVisible();
+});
+
+test('closed by mistake: Curate brings the card back, and Undo still works (KIV-120)', async ({ page }) => {
+  await home(page);
+  await pick(page, 0);
+  await remove(page);
+  await dock(page).getByRole('button', { name: 'Close. BYTE goes on without it' }).click();
+  await expect(dock(page)).toBeHidden();
+  await tools(page).click();
+  await tab(page).click();
+  await page.locator('.byte-cta').click();
+  await expect(undo(page)).toBeVisible();
+  await undo(page).click();
+  await expect(card(page, 0)).toBeVisible();
+  expect(await pressed(page)).toEqual([]);
 });

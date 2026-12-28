@@ -108,11 +108,11 @@ test('words', () => {
   assert.equal(Core.curateLine('stop', 3), 'The channels leave Home. Subscriptions stay.');
   assert.equal(Core.curateCount({ less: 1, stop: 2 }), '1 video and 2 channels');
   assert.equal(Core.curateCount({ stop: 1 }), '1 channel');
-  assert.equal(say('hold', { less: 1 }), '1 video gone from Home. YouTube isn\u2019t told yet. Pointing here stops the clock.');
-  assert.equal(say('hold', { less: 2, stop: 1, waiting: true }), '2 videos and 1 channel gone from Home. YouTube isn\u2019t told yet. The clock is waiting for you.');
+  assert.equal(say('hold', { less: 1 }), '1 video gone YouTube isn\u2019t told yet');
+  assert.equal(say('hold', { less: 2, stop: 1, waiting: true }), '2 videos and 1 channel gone The clock is waiting');
   assert.equal(say('work', { told: 3, jobs: 9 }), 'Telling YouTube 3 of 9');
-  assert.equal(say('halt', { less: 1, back: 5 }), 'Stopped. 5 videos came back. YouTube was told: not interested in 1 video.');
+  assert.equal(say('halt', { less: 1, back: 5 }), 'Stopped. 5 videos came back. YouTube knows: not interested in 1 video.');
   assert.equal(say('halt', { back: 1 }), 'Stopped. 1 video came back. YouTube was told nothing.');
-  assert.equal(say('done', { less: 2, stop: 1 }), 'YouTube was told: not interested in 2 videos, don\u2019t recommend 1 channel. To undo later, clear all your feedback in');
-  assert.equal(say('done', { stop: 1, back: 1 }), 'YouTube didn\u2019t take 1 video. It\u2019s back. YouTube was told: don\u2019t recommend 1 channel.');
+  assert.equal(say('done', { less: 2, stop: 1 }), 'YouTube knows Not interested in 2 videos, don\u2019t recommend 1 channel');
+  assert.equal(say('done', { stop: 1, back: 1 }), 'YouTube didn\u2019t take 1 video. It\u2019s back. YouTube knows: don\u2019t recommend 1 channel.');
 });

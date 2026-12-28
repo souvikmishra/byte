@@ -2465,12 +2465,21 @@
     .byte-dk button:focus-visible { box-shadow: 0 0 0 2px var(--sh), 0 0 0 4px var(--i1); }
     .byte-dk button.byte-next { min-width: 82px; background: var(--i1); color: var(--sh); }
     .byte-dk svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .byte-dk-ln { display: flex; align-items: center; gap: 14px; padding: 3px 0; }
-    .byte-dk-ln p { flex: 1; }
-    .byte-dk-s { display: inline-block; min-width: 1ch; margin-left: 7px; opacity: .7; font-variant-numeric: tabular-nums; }
-    .byte-dk-line { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ln); }
-    .byte-dk-line i { display: block; height: 100%; background: var(--ring); transform-origin: 0 50%; }
-    .byte-d-work .byte-dk-line i { transition: transform 300ms ease-out; }
+    /* After Remove: the clock, two lines, the buttons and the cross. */
+    .byte-dk:has(> .byte-dk-ln) { padding: 12px 10px 12px 14px; }
+    .byte-dk-ln { display: flex; align-items: center; gap: 6px; }
+    .byte-dk-ln p { flex: 1; min-width: 0; padding-left: 7px; }
+    .byte-dk-ln button { flex: none; white-space: nowrap; }
+    .byte-dk .byte-x { width: 32px; padding: 0; background: none; color: var(--i2); }
+    .byte-dk .byte-x:hover { background: var(--bt); color: var(--i1); }
+    .byte-clock { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; font: 600 13px/1 ${FONT}; font-variant-numeric: tabular-nums; }
+    .byte-dk .byte-clock:not(.byte-ok) svg { position: absolute; inset: 0; width: 36px; height: 36px; stroke-width: 3; transform: rotate(-90deg); }
+    .byte-clock circle:first-child { stroke: var(--ln); }
+    .byte-clock circle:last-child { stroke: var(--ring); }
+    .byte-d-work .byte-clock circle:last-child { transition: stroke-dashoffset 300ms ease-out; }
+    .byte-ok { border-radius: 50%; background: var(--ring); color: var(--on); }
+    .byte-dk .byte-ok svg { width: 22px; height: 22px; stroke-width: 3; }
+    .byte-dock[data-quiet] { visibility: hidden; opacity: 0; transform: translateY(12px); transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s 160ms; }
     /* Picking: the two choices, what each takes, and how many are picked for it. */
     .byte-dk.byte-d-pick { padding: 10px 12px 12px; }
     .byte-ch { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; transition: background-color 120ms; }
@@ -2633,7 +2642,7 @@
   // `keys`: started from the keyboard, so the focus goes to the dock.
   // `group`: the videos are this quick group, so it shows as chosen.
   function startCurate(ids = [], keys = false, group = '') {
-    if (curate && (curate.stage === 'hold' || curate.stage === 'work')) { nudgeDock(); return; }
+    if (curate && (curate.stage === 'hold' || curate.stage === 'work')) { if (curate.quiet) hush(false); else nudgeDock(); return; }
     const bar = loadBar();
     if (!bar || Core.pageKind(location.pathname) !== 'home') return;
     dressCurate();
@@ -2951,11 +2960,32 @@
     if (dock) move(dock.firstChild, [{ transform: 'none' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 260 });
   }
 
-  // What happened, in two lines, and a button: every stage after Remove.
-  const lineFace = (say, label, run, withLine) => el('div', null, [
-    withLine ? el('div', { class: 'byte-dk-line' }, [el('i')]) : null,
-    el('div', { class: 'byte-dk-ln' }, [el('p', { 'aria-live': 'polite' }, boldly(say)), pressable(label, run, { class: 'byte-next' })]),
-  ]);
+  // Every stage after Remove (round 39, 2B): a round clock, two lines, what you can
+  // do, and a cross. The ring runs down with the undo time, fills up as YouTube is
+  // told, and becomes a tick.
+  const TICK = 'm5.5 12.5 4.2 4.2 8.8-9.6', CROSS = 'M6.5 6.5l11 11M17.5 6.5l-11 11';
+  function clockFace(say, sign, buttons, [closeName, close]) {
+    const ring = sign === 'none' ? null : sign ? el('span', { class: 'byte-clock byte-ok', 'aria-hidden': 'true' }, [strokes(TICK)])
+      : el('span', { class: 'byte-clock', 'aria-hidden': 'true' }, [svgEl('svg', { viewBox: '0 0 36 36' }), el('span')]);
+    if (ring && !sign) ring.firstChild.append(svgEl('circle', { cx: 18, cy: 18, r: 16 }), svgEl('circle', { cx: 18, cy: 18, r: 16, pathLength: 1, 'stroke-dasharray': 1 }));
+    return el('div', null, [el('div', { class: 'byte-dk-ln' }, [ring, el('p', { 'aria-live': 'polite' }, boldly(say)), ...buttons,
+      pressable(strokes(CROSS), close, { class: 'byte-x', 'aria-label': closeName, title: closeName })])]);
+  }
+  // full: 0 to 1; text: what stands in the ring.
+  function setClock(face, full, text) {
+    const [, arc] = face.querySelectorAll('.byte-clock circle'), n = face.querySelector('.byte-clock > span');
+    arc.style.setProperty('stroke-dashoffset', String(1 - full));
+    if (n.textContent !== text) n.textContent = text;
+  }
+  // Closed while BYTE still works: it goes on out of sight (the undo time too), and
+  // shows itself again if something came back, or when you start Curate again.
+  function hush(on) {
+    const dock = document.getElementById(DOCK_ID);
+    if (!curate || !dock) return;
+    curate.quiet = on;
+    dock.inert = on;
+    dock.toggleAttribute('data-quiet', on);
+  }
   // How many videos and channels these jobs are for.
   const tally = jobs => ({ less: jobs.filter(j => j.act === 'less').length, stop: jobs.filter(j => j.act === 'stop').length });
   const heard = () => ({ ...tally(curate.jobs.filter(j => j.told)), back: curate.back });
@@ -2977,14 +3007,13 @@
       ]);
     },
     check: checkFace,
-    hold: () => lineFace(Core.curateSay('hold', tally(curate.jobs)), 'Undo', undoCurate, true),
-    work: () => lineFace(Core.curateSay('work', { jobs: curate.jobs.length }), 'Stop', () => { if (curate) curate.stop = true; }, true),
-    halt: () => lineFace(Core.curateSay('halt', heard()), 'OK', () => endCurate()),
-    done() {
-      const face = lineFace(Core.curateSay('done', heard()), 'OK', () => endCurate());
-      if (!curate.back) face.querySelector('p').append(' ', el('a', { href: C.FORGET, target: '_blank', rel: 'noopener' }, ['Google My Activity \u2197']));
-      return face;
+    hold() {
+      const now = () => { if (curate && curate.stage === 'hold') tellYouTube(curate); };
+      return clockFace(Core.curateSay('hold', tally(curate.jobs)), '', [pressable('Undo', undoCurate, { 'data-first': '' }), pressable('Tell now', now)], ['Close. BYTE goes on without it', () => hush(true)]);
     },
+    work: () => clockFace(Core.curateSay('work', { jobs: curate.jobs.length }), '', [pressable('Stop', () => { if (curate) curate.stop = true; }, { 'data-first': '' })], ['Close. BYTE goes on without it', () => hush(true)]),
+    halt: () => clockFace(Core.curateSay('halt', heard()), 'none', [], ['Close', () => endCurate()]),
+    done: () => clockFace(Core.curateSay('done', heard()), curate.back ? 'none' : 'ok', [], ['Close', () => endCurate()]),
   };
 
   // The pick stage's words and button, in place.
@@ -3034,7 +3063,7 @@
     // the focus: any key would put a ring on a button, and that held the last card open.
     if (held && !again) {
       if (!byKeys) face.tabIndex = -1;
-      (byKeys ? face.querySelector(to === 'check' ? '.byte-back' : '.byte-next') : face).focus({ preventScroll: true });
+      (byKeys ? face.querySelector(to === 'check' ? '.byte-back' : '[data-first], .byte-next, .byte-x') : face).focus({ preventScroll: true });
     }
     if (h !== face.offsetHeight) move(sheet, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 340 });
     if (again || !canAnimate()) { was.remove(); return; }
@@ -3109,7 +3138,7 @@
     const back = pressable(strokes(BACK_ICON), () => { curate.at = [0, 0]; setStage('pick'); }, { class: 'byte-back', 'aria-label': 'Back' });
     const face = el('div', null, [el('header', null, [back, el('h2', null, ['Review your picks'])]), mid,
       holdable(`Hold to remove ${Core.curateCount(counts)} from Home`, removePicked, { class: 'byte-next byte-big' }),
-      el('small', null, ['You get 8 seconds to undo. Later you can only clear all your YouTube feedback at once.'])]);
+      el('small', null, ['You get 8 seconds to undo. Later you can only ', el('a', { href: C.FORGET, target: '_blank', rel: 'noopener' }, ['clear all your YouTube feedback \u2197']), ' at once.'])]);
     face.ready = () => { [reel.scrollLeft, mid.scrollTop] = curate.at; ends(); };
     return face;
   }
@@ -3253,26 +3282,24 @@
     if (canAnimate()) for (const c of seen) c.setAttribute('data-byte-dust', '');
     setStage('hold');
     holdUndo(mine);
-    const hide = () => { if (curate === mine) setGone(ids, true); };
+    const hide = () => { if (curate === mine) { setGone(ids, true); mine.away = true; } };
     // Rows close up while the dust still falls; a card's picture goes first.
     if (canAnimate() && seen.length) setTimeout(hide, state.listView ? 220 : 300 + Math.min(4, seen.length) * 45); else hide();
   }
 
-  // The 8 seconds. One clock drives the line and the sending; while the pointer
+  // The 8 seconds. One clock drives the ring and the sending; while the pointer
   // is on the dock, or the tab is out of sight, it stands still.
   function holdUndo(mine) {
-    const face = dockFace, line = face.querySelector('.byte-dk-line i'), p = face.querySelector('p'), b = face.querySelector('button'), left = el('span', { class: 'byte-dk-s', 'aria-hidden': 'true' }, ['8']);
-    b.append(left);
+    const face = dockFace, p = face.querySelector('p');
     let clock = Core.undoStart(performance.now()), over = false, waited = false;
+    setClock(face, 1, String(C.UNDO.MS / 1000));
     face.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') over = true; });
     face.addEventListener('pointerleave', () => { over = false; });
     mine.timer = setInterval(() => {
       if (curate !== mine || mine.stage !== 'hold') { clearInterval(mine.timer); return; }
-      const waiting = over || document.hidden;
+      const waiting = (over && !mine.quiet) || document.hidden; // closed: the clock runs its time out of sight
       clock = Core.undoStep(clock, performance.now(), waiting);
-      line.style.setProperty('transform', `scaleX(${clock.left / C.UNDO.MS})`);
-      const s = String(Math.ceil(clock.left / 1000));
-      if (left.firstChild.data !== s) left.firstChild.data = s;
+      setClock(face, clock.left / C.UNDO.MS, String(Math.ceil(clock.left / 1000)));
       if (waiting !== waited) { waited = waiting; p.replaceChildren(...boldly(Core.curateSay('hold', { ...tally(mine.jobs), waiting }))); }
       if (!clock.left) { clearInterval(mine.timer); tellYouTube(mine); }
     }, C.UNDO.TICK_MS);
@@ -3292,10 +3319,12 @@
   let touched = 0; // your last click or key while BYTE works
   async function tellYouTube(mine) {
     setStage('work');
+    setClock(dockFace, 0, String(mine.jobs.length));
     const off = new AbortController();
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, e => { if (e.isTrusted) touched = performance.now(); }, { capture: true, signal: off.signal });
     let bad = 0, told = 0;
     try {
+      while (curate === mine && !mine.away) await sleep(40); // told at once: the cards are still falling to dust
       for (const job of mine.jobs) {
         if (mine.stop || bad >= C.GIVE_UP) break;
         await pressJob(job, mine);
@@ -3305,13 +3334,15 @@
         if (job.told) told++;
         const p = dockFace.querySelector('p');
         p.replaceChildren(...boldly(Core.curateSay('work', { told, jobs: mine.jobs.length })));
-        dockFace.querySelector('.byte-dk-line i').style.setProperty('transform', `scaleX(${told / mine.jobs.length})`);
+        setClock(dockFace, told / mine.jobs.length, String(mine.jobs.length - told));
       }
     } catch (_) { /* what wasn't told comes back */ } finally { off.abort(); }
     if (curate !== mine) return;
     const back = mine.jobs.filter(j => !j.told).flatMap(j => j.ids);
     mine.back = back.length;
     if (back.length) setGone(back, false);
+    if (mine.quiet && !back.length) { endCurate(); return; }
+    if (mine.quiet) hush(false);
     setStage(mine.stop && back.length ? 'halt' : 'done');
     // Leaves by itself, but not from under your pointer or the keyboard.
     const shut = () => {
@@ -3319,7 +3350,7 @@
       const dock = document.getElementById(DOCK_ID);
       if (dock && (dock.matches(':hover') || (byKeys && dock.contains(document.activeElement)))) setTimeout(shut, 1000); else endCurate();
     };
-    setTimeout(shut, 8000);
+    setTimeout(shut, back.length ? C.BYE.NEWS_MS : C.BYE.MS);
   }
 
   async function pressJob(job, mine) {

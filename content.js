@@ -2520,7 +2520,7 @@
     .byte-ch:not([data-some]) .byte-sign { background: var(--bt); color: var(--i1); }
     .byte-ch > span:nth-child(2) { flex: 1; min-width: 0; }
     .byte-ch b { display: block; font: 600 14.5px/20px ${FONT}; color: var(--i1); }
-    .byte-ch em, .byte-grp em { flex: none; font: 600 13.5px/20px ${FONT}; font-variant-numeric: tabular-nums; color: var(--i1); }
+    .byte-ch em { flex: none; font: 600 13.5px/20px ${FONT}; font-variant-numeric: tabular-nums; color: var(--i1); }
     .byte-dk-ft { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
     .byte-dk .byte-dk-ft small { flex: 1; padding: 0 0 0 10px; }
 
@@ -2530,14 +2530,15 @@
     .byte-dk .byte-back { position: absolute; left: 0; top: 0; width: 32px; padding: 0; }
     /* The review: one box per choice. */
     .byte-mid { max-height: min(510px, calc(100vh - 250px)); min-height: 120px; margin: 0 -14px; padding: 0 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; text-align: left; }
-    .byte-grp { margin-top: 12px; padding: 13px 14px 6px; border-radius: 16px; background: color-mix(in srgb, var(--bt) 60%, transparent); }
-    .byte-grp h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 15px/20px ${FONT}; color: var(--i1); }
-    .byte-grp h3 > span:nth-child(2) { flex: 1; min-width: 0; }
-    .byte-grp em { color: var(--i2); }
-    .byte-dk .byte-grp > p { margin: 5px 0 9px; }
-    .byte-dk .byte-grp :is(.byte-keep, .byte-just) { flex: none; height: 28px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
-    .byte-film { position: relative; margin: 0 -14px; overflow: clip; }
-    .byte-reel { display: flex; gap: 8px; padding: 2px 14px 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    /* Two edges only: signs and pictures stand on one, all words on the other. */
+    .byte-grp, .byte-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; column-gap: 12px; }
+    .byte-grp { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--bt) 60%, transparent); }
+    .byte-grp > .byte-sign { grid-row: 1 / 3; width: 34px; height: 34px; }
+    .byte-grp h3 { margin: 0; font: 600 15px/20px ${FONT}; color: var(--i1); }
+    .byte-dk .byte-grp > p { font-size: 12.5px; line-height: 17px; }
+    .byte-dk .byte-grp .byte-keep { flex: none; height: 28px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }
+    .byte-film { position: relative; grid-column: 1 / -1; min-width: 0; margin: 10px -14px 0; overflow: clip; }
+    .byte-reel { display: flex; gap: 8px; padding: 2px 14px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
     .byte-vd { flex: none; width: 138px; }
     .byte-vd > div { position: relative; height: 78px; overflow: hidden; border-radius: 9px; background: var(--bt); }
     .byte-vd img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -2550,18 +2551,16 @@
     .byte-dk .byte-arrow:disabled { opacity: 0; pointer-events: none; }
     .byte-arrow[data-go="-1"] { left: 8px; }
     .byte-arrow[data-go="1"] { right: 8px; }
-    .byte-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 11px; padding: 9px 0; border-top: 1px solid var(--ln); }
-    .byte-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/19px ${FONT}; color: var(--i1); }
+    .byte-row { grid-column: 1 / -1; grid-template-columns: 34px minmax(0, 1fr) auto; padding: 8px 0; }
+    .byte-grp > p + .byte-row { margin-top: 6px; }
+    .byte-row:last-child { padding-bottom: 2px; }
     .byte-row > :first-child { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
     .byte-row > span:first-child { background: hsl(var(--h) 26% 30%); color: #fff; font: 600 12px ${FONT}; }
-    .byte-dk .byte-row > p { grid-column: 2 / -1; margin-top: 5px; font-size: 12.5px; line-height: 17px; }
-    .byte-now { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 7px; }
-    .byte-now > span { display: flex; align-items: center; gap: 4px; font-size: 12px; }
-    .byte-now img { width: 48px; height: 28px; border-radius: 5px; object-fit: cover; background: var(--bt); }
-    .byte-dk .byte-grp .byte-just { display: flex; align-items: center; gap: 6px; padding: 0 11px 0 8px; border-radius: 9px; background: none; box-shadow: inset 0 0 0 1px var(--ln); color: var(--i2); }
-    .byte-dk .byte-just:hover { background: var(--bt); color: var(--i1); }
-    .byte-dk .byte-just:focus-visible { box-shadow: inset 0 0 0 2px var(--i1); }
-    .byte-dk .byte-just svg { width: 15px; height: 15px; margin: 0; stroke-width: 2.4; }
+    .byte-dk .byte-row a { text-decoration: none; }
+    .byte-row b { display: block; overflow-wrap: anywhere; text-wrap: pretty; font: 600 14px/19px ${FONT}; color: var(--i1); }
+    .byte-row b::after { content: ' \\2197'; color: var(--i2); opacity: 0; } /* opens a new tab; its room is always there */
+    .byte-row a:is(:hover, :focus-visible) b::after { opacity: 1; }
+    .byte-row small { text-wrap: pretty; }
     .byte-dk button.byte-big { width: 100%; height: 42px; margin-top: 14px; border-radius: 21px; font-size: 14px; }
     .byte-dk button.byte-big { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
     .byte-dk button.byte-big:active { transform: none; }
@@ -3166,7 +3165,7 @@
       (left[Math.min(at, left.length - 1)] || dockFace.querySelector('.byte-big')).focus({ preventScroll: true });
     };
     const keep = (name, videos) => pressable('Keep on Home', e => redo(e.currentTarget, () => Core.unpickVideos(curate.picks, videos)), { class: 'byte-keep', 'aria-label': `Keep on Home: ${name}` });
-    const group = (act, line, rest) => el('section', { class: 'byte-grp', 'data-act': act }, [el('h3', null, [actSign(act), el('span', null, [actName(act)]), el('em', null, [Core.curateCount({ [act]: counts[act] })])]), el('p', null, [line]), ...rest]);
+    const group = (act, rest) => el('section', { class: 'byte-grp', 'data-act': act }, [actSign(act), el('h3', null, [actName(act)]), el('p', null, [Core.curateLine(act, counts[act])]), ...rest]);
     const slide = by => reel.scrollBy({ left: by, behavior: canAnimate() ? 'smooth' : 'auto' });
     let ends = () => {};
 
@@ -3185,23 +3184,19 @@
       const arrows = [[-1, 'Earlier videos', BACK_ICON], [1, 'More videos', ON_ICON]].map(([go, label, d]) => pressable(strokes(d), () => slide(go * 292), { class: 'byte-arrow', 'data-go': go, 'aria-label': label, tabindex: '-1' }));
       ends = () => { arrows[0].disabled = reel.scrollLeft < 4; arrows[1].disabled = reel.scrollLeft > reel.scrollWidth - reel.clientWidth - 4; };
       reel.addEventListener('scroll', ends, { passive: true });
-      mid.append(group('less', Core.curateLine('less', singles.length), [el('div', { class: 'byte-film' }, [reel, ...arrows])]));
+      mid.append(group('less', [el('div', { class: 'byte-film' }, [reel, ...arrows])]));
     }
 
     if (channels.length) {
       const { feed, picks } = curate, look = new Set(Core.curatePlan(feed, new Set(), picks.channels).filter(j => !j.press.length).map(j => j.channel));
-      mid.append(group('stop', `${Core.curateLine('stop', channels.length)} To unsubscribe, open the channel.`, channels.map(channel => {
-        const videos = ofChannel(channel), { name } = whoIs(channel), face = channelFace(channel);
-        // Known by its name only: the video is the way to its channel.
-        const open = channel.startsWith('/') ? el('a', { href: channel, target: '_blank', rel: 'noopener', 'aria-label': `Open channel: ${name}, in a new tab` }, ['Open channel \u2197'])
-          : el('a', { href: `/watch?v=${videos[0].id}`, target: '_blank', rel: 'noopener', 'aria-label': `Open a video from ${name}, in a new tab` }, ['Open its video \u2197']);
-        const instead = pressable([strokes(SIGNS.less), `Not interested in ${videos.length > 1 ? `these ${videos.length}` : 'this one'}`], e => redo(e.currentTarget, () => Core.pickInstead(curate.picks, channel, curate.feed)), { class: 'byte-just' });
+      mid.append(group('stop', channels.map(channel => {
+        const videos = ofChannel(channel), { name } = whoIs(channel), handle = channel.startsWith('/');
+        const line = look.has(channel) ? 'BYTE will try. If it can\u2019t, it tells you.' : followed(channel) ? `You stay subscribed \u00b7 ${Core.curateCount({ less: videos.length })}` : `${Core.curateCount({ less: videos.length })} on Home now`;
         return el('div', { class: 'byte-row' }, [
-          face,
-          el('span', null, [el('b', null, [name]), followed(channel) ? 'You stay subscribed \u00b7 ' : null, open]),
+          channelFace(channel),
+          // Known by its name only: the video is the way to its channel.
+          el('a', { href: handle ? channel : `/watch?v=${videos[0].id}`, target: '_blank', rel: 'noopener', 'aria-label': `${handle ? `Open channel: ${name}` : `Open a video from ${name}`}, in a new tab. ${line}` }, [el('b', null, [name]), el('small', null, [line])]),
           keep(name, videos),
-          look.has(channel) ? el('p', null, ['YouTube has no button for it here, so BYTE looks on a few of its pages. If that fails, BYTE says so, and the channel stays.']) : null,
-          el('div', { class: 'byte-now' }, [el('span', null, ['On Home now', ...videos.slice(0, 3).map(v => el('img', { src: thumb(v.id), alt: '', loading: 'lazy' })), videos.length > 3 ? `+${videos.length - 3}` : null]), instead]),
         ]);
       })));
     }

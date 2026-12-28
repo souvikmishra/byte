@@ -184,18 +184,18 @@ test('then YouTube is told, out of sight: one press per video, one per channel t
   await pick(page, 0);
   await channel(page, 'ch4').click();
   await channel(page, 'ch1').click();
+  const mine = [1, 6, 8], n = mine.length;
+  for (const i of mine) await choose(page, card(page, i)); // not the channel after all, but these videos of it
   await next(page).click();
-  const n = await page.locator('ytd-rich-item-renderer:has(a[href="/@ch1"])').count();
-  await dockRow(page, 'Channel ch1').getByRole('button', { name: `Not interested in these ${n}` }).click(); // not the channel, but its videos
   await expect(yes(page)).toHaveText(`Hold to remove ${n + 1} videos and 1 channel from Home`);
   await agree(page);
   await away(page);
   await expect(face(page, 'hold')).toContainText(`${n + 1} videos and 1 channel gone`);
   await done(page);
   await expect(face(page, 'done'), 'it says what was sent').toContainText(`YouTube knowsNot interested in ${n + 1} videos, don’t recommend 1 channel`);
-  const got = await pressed(page), ch1 = await page.evaluate(() => Array.from({ length: 36 }, (_, i) => i).filter(i => i % 12 !== 11 && (i * i) % 7 === 1));
+  const got = await pressed(page);
   expect(got.filter(p => p[1] === LABELS.stop), 'one press for all of ch4').toEqual([[id(2), LABELS.stop]]);
-  expect(got.filter(p => p[1] === LABELS.less).map(p => p[0])).toEqual([0, ...ch1].map(id));
+  expect(got.filter(p => p[1] === LABELS.less).map(p => p[0])).toEqual([0, ...mine].map(id));
   expect(await page.evaluate(() => window.__menu.seen), 'the menu never showed').toBe(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-byte-quiet');
   await expect(card(page, 0), 'YouTube emptied it; it stays away').toBeHidden();
@@ -282,14 +282,19 @@ test('the review: a box per choice, and Keep on Home for each', async ({ page })
   await next(page).click();
   const review = face(page, 'check'), box = act => review.locator(`.byte-grp[data-act="${act}"]`);
   await expect(review.getByRole('heading', { level: 2 })).toHaveText('Review your picks');
-  await expect(box('less')).toContainText('Not interested2 videosOnly these videos go. Their channels stay.');
-  await expect(box('stop')).toContainText('Don’t recommend channel2 channelsThe channels leave Home. Subscriptions stay. To unsubscribe, open the channel.');
+  await expect(box('less')).toContainText('Not interestedOnly these videos go. Their channels stay.');
+  await expect(box('stop')).toContainText('Don’t recommend channelThe channels leave Home. Subscriptions stay.');
   await expect(yes(page)).toHaveText('Hold to remove 2 videos and 2 channels from Home');
   await expect(review.locator('> small a'), 'the only way to take it back later').toHaveAttribute('href', 'https://myactivity.google.com/');
   // BYTE says you stay subscribed where it knows, and nothing where it doesn't.
   await expect(dockRow(page, 'Channel ch1')).toContainText('You stay subscribed');
-  await expect(dockRow(page, 'Channel ch2')).not.toContainText('You stay subscribed');
+  await expect(dockRow(page, 'Channel ch2')).toHaveText(/^\W*(C2|\w{0,2})Channel ch2\d+ videos on Home nowKeep on Home$/);
   await expect(dockRow(page, 'Channel ch1').getByRole('link', { name: 'Open channel: Channel ch1' })).toHaveAttribute('href', '/@ch1');
+  // Two edges: signs and pictures on one, words on the other; one line and one button per channel (KIV-126).
+  const edges = sel => box('stop').locator(sel).evaluateAll(ns => [...new Set(ns.map(n => Math.round(n.getBoundingClientRect().left)))]);
+  expect(await edges('.byte-sign, .byte-row > :first-child')).toHaveLength(1);
+  expect(await edges('h3, > p, .byte-row b, .byte-row small')).toHaveLength(1);
+  await expect(dockRow(page, 'Channel ch2').getByRole('button')).toHaveCount(1);
   await box('less').getByRole('button', { name: 'Keep on Home: Video number 0' }).click();
   await expect(yes(page)).toHaveText('Hold to remove 1 video and 2 channels from Home');
   await dockRow(page, 'Channel ch2').getByRole('button', { name: 'Keep on Home' }).click();
@@ -743,8 +748,8 @@ test('a guest channel: BYTE finds YouTube\u2019s own code on its pages, after th
   await chip(page, 'Copper Studio').click();
   await chip(page, 'Channel ch4').click();
   await next(page).click();
-  await expect(dockRow(page, 'Copper Studio')).toContainText('YouTube has no button for it here');
-  await expect(dockRow(page, 'Channel ch4')).not.toContainText('YouTube has no button for it here');
+  await expect(dockRow(page, 'Copper Studio')).toContainText('BYTE will try. If it can’t, it tells you.');
+  await expect(dockRow(page, 'Channel ch4')).not.toContainText('BYTE will try. If it can’t, it tells you.');
   await agree(page);
   await away(page);
   await expect(face(page, 'hold')).toBeVisible();

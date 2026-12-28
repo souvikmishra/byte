@@ -87,8 +87,8 @@ test('each video is picked for one of the two choices, and the last thing said c
   Core.pickVideo(p, feed[1]);
   assert.equal(as(), '- - - -');
   Core.pickChannel(p, '/@a', feed);
-  Core.pickInstead(p, '/@a', feed);
-  assert.equal(as(), 'less less less -');
+  for (const v of feed.slice(0, 3)) Core.pickVideo(p, v);
+  assert.equal(as(), 'less less less -', 'not the channel after all, but its videos');
   Core.pickGroup(p, 'old', ['a1', 'b1']);
   Core.pickChannel(p, '/@a', feed);
   assert.equal(as(), 'stop stop stop less', 'a group is about its videos; the channel wins');

@@ -376,6 +376,7 @@ test('with more to load it offers Analyze first', async ({ page }) => {
   await expect(tab(page)).toContainText('Best after Analyze feed.');
   await page.locator('.byte-cta').click();
   await expect(next(page)).toHaveText('Analyze first');
+  await still(page); // the panel and the channel list have opened
   await choose(page, card(page, 0));
   await expect(next(page)).toHaveText('Review');
   await choose(page, card(page, 0));
@@ -497,4 +498,51 @@ test('a mix has no channel: one choice, and it says why', async ({ page }) => {
   await remove(page);
   await done(page);
   expect(await pressed(page)).toEqual([[id(1), LABELS.less]]);
+});
+
+test('the two choices are one set: alike until one is shown or chosen, and then it has the colour (KIV-115)', async ({ page }) => {
+  const errors = await home(page);
+  const look = l => l.evaluate(n => { const s = getComputedStyle(n); return [s.backgroundColor, s.color]; });
+  // The card in Tools: as wide as Analyze feed's, and pointing at a choice keeps it playing.
+  await tools(page).click();
+  await still(page);
+  const see = page.locator('.byte-see'), wide = (await see.boundingBox()).width;
+  await tab(page).hover();
+  await expect(page.locator('.byte-cta')).toBeVisible();
+  await still(page);
+  expect((await see.boundingBox()).width).toBe(wide);
+  const [less, stop] = [page.locator('.byte-half').nth(0), page.locator('.byte-half').nth(1)];
+  await stop.hover();
+  await expect(stop).toHaveAttribute('data-on', '');
+  await expect(less).not.toHaveAttribute('data-on');
+  await page.waitForTimeout(3900); // longer than its turn
+  await expect(stop, 'still this one').toHaveAttribute('data-on', '');
+  await less.hover();
+  await expect(less).toHaveAttribute('data-on', '');
+  await expect(stop).not.toHaveAttribute('data-on');
+  await page.locator('.byte-cta').click();
+  await expect(face(page, 'pick')).toBeVisible();
+
+  // On a video: the same look for both, also with the pointer still on the chosen one.
+  await pointAt(page, card(page, 1));
+  const sign = act => face(page, 'pick').locator(`.byte-ch[data-act="${act}"] .byte-sign`);
+  expect(await look(ask(page, 'less'))).toEqual(await look(ask(page, 'stop')));
+  expect(await look(sign('less'))).toEqual(await look(sign('stop')));
+  const rest = await look(ask(page, 'less')), chosen = {};
+  for (const act of ['less', 'stop']) {
+    await ask(page, act).click();
+    await expect(ask(page, act)).toHaveAttribute('aria-pressed', 'true');
+    chosen[act] = await look(ask(page, act));
+  }
+  expect(chosen.less).toEqual(chosen.stop);
+  expect(chosen.less).not.toEqual(rest);
+  expect(chosen.less).toEqual(await page.evaluate(() => { const n = document.body.appendChild(document.createElement('i')); n.style.cssText = 'background: var(--byte-pick); color: var(--byte-pick-on)'; const s = getComputedStyle(n), got = [s.backgroundColor, s.color]; n.remove(); return got; }));
+  expect(errors).toEqual([]);
+});
+
+test('opened with the keys at once, Curate has its icons', async ({ page }) => {
+  await home(page);
+  await tools(page).focus();
+  await page.evaluate(() => { document.querySelector('.byte-ib-load').click(); document.querySelector('#byte-tool-curate').focus(); });
+  await expect(page.locator('.byte-half .byte-sign').first()).toHaveCSS('border-radius', '50%');
 });

@@ -1759,16 +1759,21 @@
     .byte-go[data-s="done"] { pointer-events: none; }
 
     /* Curate's screen: a moving picture and its button. */
-    .byte-pic { width: 292px; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 14px 6px 0; }
-    .byte-rules { padding: 8px 8px 0; }
-    .byte-rule { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 12px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); transition: background-color 200ms; }
-    .byte-rule[data-on] { background: var(--byte-tint); }
-    .byte-rule b { display: block; font-weight: 600; font-size: 13.5px; line-height: 18px; color: var(--byte-ink); }
-    .byte-tools .byte-cta { display: block; min-width: 146px; height: 36px; margin: 14px auto 16px; padding: 0 18px; border-radius: 18px; background: color-mix(in srgb, var(--byte-ring) 94%, #000); color: var(--byte-on, #000); font-weight: 600; }
+    .byte-cu { padding: 16px 16px 14px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
+    /* The two choices side by side, alike: the one being shown gets the colour. */
+    .byte-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .byte-half { min-width: 0; padding: 12px 12px 13px; border-radius: 14px; background: var(--byte-tint); transition: background-color 200ms; }
+    .byte-half[data-on] { background: var(--byte-tint2); }
+    .byte-half > div { display: flex; align-items: center; gap: 9px; min-height: 34px; margin-top: 12px; }
+    .byte-half .byte-sign { width: 28px; height: 28px; background: var(--byte-tint2); color: var(--byte-ink); transition: background-color 200ms, color 200ms; }
+    .byte-half[data-on] .byte-sign { background: var(--byte-ring); color: var(--byte-on, #000); }
+    .byte-half b { min-width: 0; font-weight: 600; font-size: 13.5px; line-height: 17px; color: var(--byte-ink); }
+    .byte-cu p { margin: 8px 0 0; text-wrap: pretty; }
+    .byte-again { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; }
+    .byte-cu .byte-again p { margin: 0; }
+    .byte-tools .byte-cta { flex: none; height: 36px; padding: 0 18px; border-radius: 18px; background: color-mix(in srgb, var(--byte-ring) 94%, #000); color: var(--byte-on, #000); font: 600 13px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; }
     .byte-tools .byte-cta:active { transform: scale(.97); }
     .byte-tools .byte-cta:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 2px; box-shadow: none; }
-    .byte-again { margin: 0 6px; padding: 10px 9px 13px; text-align: center; border-top: 1px solid var(--byte-line); font: 400 12.5px/18px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
-    .byte-again b { display: block; font-weight: 600; color: var(--byte-ink); }
 
     .byte-map { padding: 20px 18px 14px; }
     .byte-map-say { min-height: 24px; margin: 0; font: 500 17px/24px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
@@ -1805,7 +1810,7 @@
     .byte-map-info img { flex: none; height: min(133px, 100%); aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; background: var(--byte-tint2); }
     .byte-map-info span { max-height: 100%; overflow: hidden; overflow-wrap: anywhere; }
     .byte-map-info b { display: block; margin-bottom: 4px; font-weight: 600; font-size: 14px; line-height: 19px; color: var(--byte-ink); text-wrap: pretty; }
-    @media (prefers-reduced-motion: reduce) { .byte-map-cells i, .byte-go, .byte-go *, #byte-insight .byte-tile-loose, .byte-rule { transition: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .byte-map-cells i, .byte-go, .byte-go *, #byte-insight .byte-tile-loose, .byte-half, .byte-half .byte-sign { transition: none !important; } }
   `;
 
   let tools = null; // while open: { menu, see, off, tab, face: 'demo' | 'load' | 'map', cells }
@@ -1904,7 +1909,6 @@
     setTimeout(() => idle(() => {
       try {
         if (!tools || !tools.ids.includes('curate') || tools.tab === 'curate' || load.phase === 'busy') return;
-        dressCurate();
         keptFace('curate', curateFace);
       } catch (_) { /* made when it is asked for */ }
     }), 260);
@@ -1949,7 +1953,7 @@
     if (tools.tab === 'curate') {
       if (tools.face === 'curate') return;
       tools.face = 'curate';
-      putFace(keptFace('curate', curateFace), 292);
+      putFace(keptFace('curate', curateFace), tools.width);
       return;
     }
     const { phase } = load, { face } = tools;
@@ -1985,7 +1989,7 @@
     const high = node.offsetHeight;
     see.style.setProperty('width', `${width}px`);
     see.style.setProperty('height', `${high}px`);
-    node.querySelector('.byte-clip')?.bytePlay(was ? CARD_MS : 180); // once the card, or the menu, has arrived
+    for (const c of node.querySelectorAll('.byte-clip')) c.bytePlay(was ? CARD_MS : 180); // once the card, or the menu, has arrived
     if (!was) return;
     // Kept faces are put away, not thrown away: coming back is only a fade.
     was.inert = true;
@@ -2050,12 +2054,13 @@
   // is reloaded. 267 of them per look at Curate once made the whole tab crawl.)
   // Put away, it stands still; back again, it goes on from there. bytePlay(wait)
   // shows that still at once and moves after `wait` ms, when its card has arrived.
+  // byteHold(a, b) plays only that part, again and again; byteHold() all of it.
   // draw(g, t, colour): t in seconds, 0 to `seconds`; `rest`: the still for less
   // motion; `from`: the first still, one with something on it.
   function clip(width, height, seconds, rest, draw, from = 0) {
     const node = el('canvas', { class: 'byte-clip', 'aria-hidden': 'true' }), g = node.getContext('2d'), inks = {};
     node.style.setProperty('aspect-ratio', `${width} / ${height}`);
-    let at = from, last = 0, frame = 0, wide = 0, timer = 0;
+    let at = from, last = 0, frame = 0, wide = 0, timer = 0, only = null;
     const colour = name => inks[name] || (inks[name] = getComputedStyle(node).getPropertyValue(name).trim());
     const paint = t => {
       if (!wide) {
@@ -2073,10 +2078,12 @@
       frame = 0;
       if (!node.isConnected || node.closest('[inert]')) return;
       if (last) at = (at + (now - last) / 1000) % seconds;
+      if (only && (at < only[0] || at >= only[1])) at = only[0];
       last = now;
       paint(at);
       frame = requestAnimationFrame(step);
     };
+    node.byteHold = (a, b) => { only = b ? [a, b] : null; };
     node.bytePlay = (wait = 0) => {
       if (!canAnimate()) { paint(rest); return; }
       if (frame) return;
@@ -2373,27 +2380,25 @@
   // make the browser style all of YouTube again at every stage.
   const INSIDE = ':is(yt-lockup-view-model, #content)';
   const curateCSS = (accent, list) => `
-    :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-stop: #fff; --byte-stop-on: #111; --byte-stop-sign: ${signCSS('stop', '#111')}; }
-    html:not([dark]) { --byte-stop: #18181b; --byte-stop-on: #fff; --byte-stop-sign: ${signCSS('stop', '#fff')}; }
+    :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-stop-sign: ${signCSS('stop', accent.onAccent)}; }
     ${Core.buildGoneCSS(GONE)}
     [data-byte-dust] { visibility: hidden; }
 
     /* Picking: what's inside a card (links, hover previews) rests. A picked card says what for. */
     html[data-byte-curate] ${CARD} { position: relative; cursor: default; }
     html[data-byte-curate] ${CARD} > ${INSIDE} { pointer-events: none; transition: opacity 150ms; }
-    html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; font: 600 12.5px/16px ${FONT}; pointer-events: none; }
-    html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background: var(--byte-pick) ${signCSS('less', accent.onAccent)} 9px 50% / 16px no-repeat; color: var(--byte-pick-on); }
-    html[data-byte-curate] ${CARD}[${PICK}="stop"]::before { content: ${Core.cssString(actName('stop'))}; background: var(--byte-stop) var(--byte-stop-sign) 9px 50% / 16px no-repeat; color: var(--byte-stop-on); }
+    html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; background: var(--byte-pick) 9px 50% / 16px no-repeat; color: var(--byte-pick-on); font: 600 12.5px/16px ${FONT}; pointer-events: none; }
+    html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background-image: ${signCSS('less', accent.onAccent)}; }
+    html[data-byte-curate] ${CARD}[${PICK}="stop"]::before { content: ${Core.cssString(actName('stop'))}; background-image: var(--byte-stop-sign); }
     html[data-byte-curate] ${CARD}[${ASK}]::before { visibility: hidden; }
     ${CARD}[${PICK}] > * { opacity: .45; }
     ${CARD}[${NO_PICK}] { opacity: .35; }
     html[data-byte-curate] ${CARD}:focus-within { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
     html[data-byte-curate] ${CARD}[${NEAR}] { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
-    html[data-byte-curate] ${CARD}[${NEAR}="stop"] { outline-color: var(--byte-stop); }
 
-    /* A choice's icon, in its colour. */
+    /* A choice's icon. The two are one set: the shape and the name tell them apart,
+       and the colour says chosen (KIV-115). */
     .byte-sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--byte-pick); color: var(--byte-pick-on); }
-    .byte-sign[data-act="stop"] { background: var(--byte-stop); color: var(--byte-stop-on); }
     .byte-sign svg { display: block; width: 63%; height: 63%; margin: 0; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 
     /* The two choices, over the card you point at. Under the header's glass (2018). */
@@ -2403,35 +2408,31 @@
     .byte-ask button[hidden] { display: none; }
     .byte-ask button:hover { background: #38383d; }
     .byte-ask button:focus-visible { box-shadow: 0 0 0 2px #111, 0 0 0 4px #fff; }
-    .byte-ask .byte-sign { width: 24px; height: 24px; }
-    .byte-ask .byte-sign[data-act="stop"] { background: #fff; color: #111; }
+    .byte-ask .byte-sign { width: 24px; height: 24px; background: rgba(255, 255, 255, .16); color: inherit; }
     .byte-ask button > span:last-child { min-width: 0; }
     .byte-ask small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; font-weight: 400; color: #c4c4ca; }
-    .byte-ask [aria-pressed="true"] { background: var(--byte-pick); color: var(--byte-pick-on); }
-    .byte-ask [data-act="stop"][aria-pressed="true"] { background: #fff; color: #111; }
-    .byte-ask [aria-pressed="true"] :is(small, .byte-sign, .byte-sign[data-act="stop"]) { background: none; color: inherit; }
+    .byte-ask button[aria-pressed="true"] { background: var(--byte-pick); color: var(--byte-pick-on); }
+    .byte-ask [aria-pressed="true"] :is(small, .byte-sign) { background: none; color: inherit; }
     @container byte-ask (max-width: 215px) { .byte-ask button { min-height: 36px; gap: 6px; padding: 3px 7px; font-size: 12px; line-height: 15px; } .byte-ask small { display: none; } .byte-ask .byte-sign { width: 20px; height: 20px; } }
 
     /* The channel bar: a click on a channel is "Don't recommend channel". */
     #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av { position: relative; }
     #${INSIGHT_BAR_ID} [role="checkbox"] .byte-av::before { content: ''; position: absolute; inset: 0; box-sizing: border-box; border: 1.5px solid rgba(255, 255, 255, .9); border-radius: 50%; background: rgba(0, 0, 0, .5); }
-    #${INSIGHT_BAR_ID} [aria-checked="true"] .byte-av::before { inset: -1px; border: 0; background: var(--byte-stop) var(--byte-stop-sign) 50% / 17px no-repeat; }
+    #${INSIGHT_BAR_ID} [aria-checked="true"] .byte-av::before { inset: -1px; border: 0; background: var(--byte-pick) var(--byte-stop-sign) 50% / 17px no-repeat; }
     /* One-video names: the mark is on their left, in the space beside them, so no name moves. */
     #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"] { position: relative; box-sizing: border-box; max-width: calc(100% + 21px); margin-left: -21px; padding-left: 21px; }
     #${INSIGHT_BAR_ID} .byte-ib-ones-cols [role="checkbox"]::before { content: ''; position: absolute; left: 0; top: 5px; box-sizing: border-box; width: 15px; height: 15px; border: 1.5px solid var(--byte-ink2); border-radius: 50%; }
     #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"] { color: var(--byte-ink); }
-    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"]::before { border: 0; background: var(--byte-stop) var(--byte-stop-sign) 50% / 12px no-repeat; }
+    #${INSIGHT_BAR_ID} .byte-ib-ones-cols [aria-checked="true"]::before { border: 0; background: var(--byte-pick) var(--byte-stop-sign) 50% / 12px no-repeat; }
 
     ${!list ? '' : `
     /* In List view the names sit at the row's right end, in place of its numbers. */
     ${ROW}[${PICK}]::before { left: auto; right: 12px; top: calc(50% - 14px); white-space: nowrap; }
     ${ROW}:is([${PICK}], [${ASK}]) :is(yt-thumbnail-bottom-overlay-view-model, .ytContentMetadataViewModelMetadataRow > :not(:first-child), .ytContentMetadataViewModelMetadataRow + .ytContentMetadataViewModelMetadataRow > *), ${ROW} .ytLockupMetadataViewModelMenuButton { visibility: hidden; }
     ${ROW}[${PICK}][${PICK}] { background: color-mix(in srgb, var(--byte-pick) 16%, transparent) !important; }
-    ${ROW}[${PICK}="stop"][${PICK}] { background: color-mix(in srgb, var(--byte-stop) 12%, transparent) !important; }
     ${LIST.card}[${PICK}][${PICK}] > * { opacity: .6; }
     ${ROW}[${NEAR}] { outline: none; border-radius: 0; background: color-mix(in srgb, var(--yt-sys-color-baseline--text-primary, #f1f1f1) 9%, transparent) !important; }
     ${ROW}[${NEAR}][${PICK}][${PICK}] { background: color-mix(in srgb, var(--byte-pick) 24%, transparent) !important; }
-    ${ROW}[${NEAR}][${PICK}="stop"][${PICK}] { background: color-mix(in srgb, var(--byte-stop) 19%, transparent) !important; }
     ${ROW}:focus-within { outline-offset: -3px; border-radius: 6px; }
     .byte-ask { flex-direction: row; align-items: center; justify-content: flex-end; }
     .byte-ask button { min-height: 34px; gap: 7px; padding: 0 11px 0 5px; border-radius: 17px; font-size: 12.5px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
@@ -2471,6 +2472,8 @@
     .byte-dk.byte-d-pick { padding: 10px 12px 12px; }
     .byte-ch { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; transition: background-color 120ms; }
     .byte-ch[data-lit] { background: var(--bt); }
+    .byte-ch .byte-sign { transition: background-color 150ms, color 150ms; }
+    .byte-ch:not([data-some]) .byte-sign { background: var(--bt); color: var(--i1); }
     .byte-ch > span:nth-child(2) { flex: 1; min-width: 0; }
     .byte-ch b { display: block; font: 600 14.5px/20px ${FONT}; color: var(--i1); }
     .byte-ch em, .byte-grp em { flex: none; font: 600 13.5px/20px ${FONT}; font-variant-numeric: tabular-nums; color: var(--i1); }
@@ -2547,73 +2550,80 @@
     if (css.textContent !== text) css.textContent = text;
   }
 
-  // Curate's screen in Tools. all: the whole feed is there, so groups can be offered.
+  // Curate's screen in Tools: the two choices side by side, each with a moving
+  // picture of what it takes, one after the other. Pointing at one keeps it playing.
+  const HALF_S = 3.6;
   function curateFace() {
+    dressCurate(); // the choices' icons are Curate's own
     const start = el('button', { type: 'button', class: 'byte-cta' }, ['Start picking']);
     start.addEventListener('click', e => { closeTools(); startCurate([], !e.detail); });
-    return el('div', { class: 'byte-cu' }, [...curatePicture(), start, el('div', { class: 'byte-again' }, ['Your feed keeps filling up.', el('b', null, ['Come back and clear it.'])])]);
+    const halves = [['less', 'Takes one video away. Its channel stays.'], ['stop', 'All its videos leave Home. You stay subscribed.']].map(([act, line], i) => {
+      const half = el('div', { class: 'byte-half' });
+      half.append(curatePicture(act, i * HALF_S, half), el('div', null, [actSign(act), el('b', null, [actName(act)])]), el('p', null, [line]));
+      return half;
+    });
+    const clips = halves.map(half => half.firstChild);
+    halves.forEach((half, i) => {
+      half.addEventListener('pointerenter', () => { for (const c of clips) c.byteHold(i * HALF_S, (i + 1) * HALF_S); });
+      half.addEventListener('pointerleave', () => { for (const c of clips) c.byteHold(); });
+    });
+    return el('div', { class: 'byte-cu' }, [el('div', { class: 'byte-two' }, halves), el('div', { class: 'byte-again' }, [el('p', null, ['Your feed keeps filling up.', el('br'), 'Come back and clear it.']), start])]);
   }
 
-  // The two choices, and what each does, as one moving picture on one 8 s clock:
-  // one video is marked and goes, its channel stays; then a channel is marked,
-  // every video of it goes, and the feed closes up.
-  function curatePicture() {
-    const rules = [['less', 'Takes one video away. Its channel stays.'], ['stop', 'The whole channel leaves Home. You stay subscribed.']]
-      .map(([act, line]) => el('div', { class: 'byte-rule' }, [actSign(act), el('span', null, [el('b', null, [actName(act)]), line])])), told = [];
-    const one = 5, all = [2, 4, 11], bad = [one, ...all], keep = Array.from({ length: 12 }, (_, i) => i).filter(i => !bad.includes(i));
-    const MARK = [0.9, 3.3, 3.55, 3.7], DUST = [1.9, 4.7, 4.8, 4.9], signs = { less: new Path2D(SIGNS.less), stop: new Path2D(SIGNS.stop) };
-    const spot = i => [20 + (i % 4) * 62, 6 + Math.floor(i / 4) * 41];
-    const picture = clip(280, 128, 8, 4.4, (g, t, colour) => {
-      const shown = part(t, 0, 0.25) * (1 - part(t, 7.6, 7.9));
-      const block = (x, y, i) => { // a video, and under it its channel
-        g.fillStyle = colour('--byte-g0');
+  // Eight videos and what a choice does to them, from `begin` s on: what it takes
+  // gets the colour and its sign, falls to dust, and the feed closes up. `half`
+  // lights up while it plays; written only when that changes.
+  function curatePicture(act, begin, half) {
+    const W = 178, H = 72, w = 37.75, h = 21, taken = act === 'less' ? [2] : [0, 2, 4], stay = [...Array(8).keys()].filter(i => !taken.includes(i)), sign = new Path2D(SIGNS[act]);
+    const spot = i => [(i % 4) * (w + 9), Math.floor(i / 4) * (H - h - 11)];
+    let lit = false;
+    return clip(W, H, 2 * HALF_S, begin + 1.1, (g, time, colour) => {
+      const t = time - begin, on = t >= 0 && t < HALF_S, back = part(t, 3.15, 3.5);
+      if (lit !== on) half.toggleAttribute('data-on', lit = on);
+      const card = (x, y, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, 4); g.fill(); };
+      const video = (x, y, i) => { // a video, and under it its channel
+        card(x, y, colour('--byte-g0'));
         g.beginPath();
-        g.roundRect(x, y, 54, 24, 4);
+        g.roundRect(x + 9.5, y + h + 5, w / 2, 3.6, 1.8);
         g.fill();
-        g.fillStyle = colour(all.includes(i) ? '--byte-ink2' : '--byte-g0');
+        if (act === 'stop' && taken.includes(i)) g.fillStyle = colour('--byte-ink2');
         g.beginPath();
-        g.arc(x + 4, y + 31, 3.5, 0, 7);
-        g.roundRect(x + 11, y + 29, 26, 4, 2);
+        g.arc(x + 3.4, y + h + 6.8, 3.2, 0, 7);
         g.fill();
       };
-      for (let i = 0; i < 12; i++) {
-        const k = bad.indexOf(i), [x, y] = spot(i);
+      for (let i = 0; i < 8; i++) {
+        const k = taken.indexOf(i), [x, y] = spot(i);
         if (k < 0) {
-          const [u, v] = spot(keep.indexOf(i)), go = part(t, 5.6 + i * 0.02, 6.2 + i * 0.02);
-          g.globalAlpha = shown;
-          block(x + (u - x) * go, y + (v - y) * go, i);
+          const [u, v] = spot(stay.indexOf(i)), go = on ? part(t, 1.75 + i * 0.02, 2.35 + i * 0.02) * (1 - back) : 0;
+          g.globalAlpha = 1;
+          video(x + (u - x) * go, y + (v - y) * go, i);
           continue;
         }
-        const d = DUST[k];
-        if (t < d) { g.globalAlpha = shown; block(x, y, i); } else if (t < d + 1.4) {
-          for (let c = 0; c < 9; c++) for (let r = 0; r < 6; r++) { // the card in bits: it turns to dust
-            const h = Math.abs(Math.sin(i * 91 + c * 17.3 + r * 53.7)), go = d + c * 0.05 + h * 0.12, e = part(t, go, go + 0.75, z => z * z * (3 - 2 * z)), size = 1 - 0.7 * e;
+        const d = 1.35 + k * 0.08, a = on ? part(t, 0.35 + k * 0.12, 0.6 + k * 0.12) : 0;
+        if (!on || t < d) {
+          g.globalAlpha = 1;
+          video(x, y, i);
+          if (!a) continue;
+          g.globalAlpha = a;
+          card(x, y, colour('--byte-ring'));
+          g.save();
+          g.translate(x + w / 2, y + h / 2);
+          g.scale(0.4 + a * 0.27, 0.4 + a * 0.27);
+          g.translate(-12, -12);
+          Object.assign(g, { strokeStyle: colour('--byte-on') || '#000', lineWidth: 2.6, lineCap: 'round' });
+          g.stroke(sign);
+          g.restore();
+        } else if (t < 2.5) {
+          g.fillStyle = colour('--byte-ring');
+          for (let c = 0; c < 10; c++) for (let r = 0; r < 6; r++) { // the card in bits: it turns to dust
+            const z = Math.abs(Math.sin(i * 91 + c * 17.3 + r * 53.7)), go = d + c * 0.03 + z * 0.08, e = part(t, go, go + 0.6), size = (1 - 0.6 * e) * (e ? 1 : 1.08);
             if (e === 1) continue;
             g.globalAlpha = 1 - e;
-            g.fillStyle = colour('--byte-g0');
-            g.fillRect(x + c * 6 + (8 + h * 22) * e, y + r * 4.8 - (6 + ((h * 7919) % 1) * 20) * e, 6.2 * size, 5 * size);
+            g.fillRect(x + c * w / 10 + (6 + z * 16) * e, y + r * h / 6 - (4 + ((z * 7919) % 1) * 14) * e, w / 10 * size, h / 6 * size);
           }
-        }
-        const a = part(t, MARK[k], MARK[k] + 0.28, out3) * (1 - part(t, d - 0.1, d + 0.15)), act = k ? 'stop' : 'less';
-        if (!a) continue;
-        g.save();
-        g.globalAlpha = a;
-        g.translate(x + 27, y + 12);
-        g.scale(0.5 + a / 2, 0.5 + a / 2);
-        g.fillStyle = colour(k ? '--byte-stop' : '--byte-pick');
-        g.beginPath();
-        g.arc(0, 0, 10, 0, 7);
-        g.fill();
-        g.scale(0.54, 0.54);
-        g.translate(-12, -12);
-        Object.assign(g, { strokeStyle: colour(k ? '--byte-stop-on' : '--byte-pick-on'), lineWidth: 2.6, lineCap: 'round' });
-        g.stroke(signs[act]);
-        g.restore();
+        } else if (back) { g.globalAlpha = back; video(x, y, i); }
       }
-      // The words light up with their half of the picture; written only when that changes.
-      [t > 0.7 && t < 3, t > 3.1 && t < 6.6].forEach((on, i) => { if (told[i] !== on) rules[i].toggleAttribute('data-on', told[i] = on); });
-    }, 0.3);
-    return [el('div', { class: 'byte-pic', 'aria-hidden': 'true' }, [picture]), el('div', { class: 'byte-rules' }, rules)];
+    });
   }
 
   // ── Picking ──
@@ -2952,6 +2962,7 @@
       const act = row.getAttribute('data-act');
       say(row.querySelector('small'), Core.curateLine(act, n[act]));
       say(row.querySelector('em'), Core.curateCount({ [act]: n[act] }));
+      if (row.hasAttribute('data-some') !== !!n[act]) row.toggleAttribute('data-some', !!n[act]);
     }
     say(dockFace.querySelector('[role="status"]'), curate.note || (none ? 'Point at a video to choose.' : ''));
     say(next, none && hasMore() && load.phase !== 'busy' ? 'Analyze first' : 'Review');

@@ -456,3 +456,45 @@ test('when YouTube reuses a card for another video, the pick does not stay on it
   await done(page);
   expect((await pressed(page)).map(p => p[0])).toEqual(['another00001', id(1)]);
 });
+
+// KIV-113. Cards that don't link to an /@name: BYTE used to offer only "Not interested" there.
+test('a video made by several channels can be told "Don\u2019t recommend channel": it is the first one\u2019s', async ({ page }) => {
+  const errors = await home(page, { special: { 1: 'Salt and Pepper and 3 more', 5: 'New Studio and Some Guest', 6: 'New Studio and Another', 8: 'Channel ch4 and Some Guest', 10: 'id' } });
+  await pick(page);
+  for (const [n, name] of [[5, 'New Studio'], [1, 'Salt and Pepper'], [8, 'Channel ch4'], [10, 'Plain Id']]) {
+    await pointAt(page, card(page, n));
+    await expect(ask(page, 'stop')).toBeVisible();
+    await expect(ask(page, 'stop')).toContainText(`Everything from ${name}`);
+  }
+  await choose(page, card(page, 5), 'stop');
+  await expect(page.locator('[data-byte-pick="stop"]'), 'both of its videos').toHaveCount(2);
+  await choose(page, card(page, 8), 'stop');
+  await expect(channel(page, 'ch4'), 'the same channel as in the bar').toHaveAttribute('aria-checked', 'true');
+  await choose(page, card(page, 10), 'stop');
+  await expect(count(page, 'stop')).toHaveText('3 channels');
+  await next(page).click();
+  await expect(dockRow(page, 'New Studio').getByRole('link')).toHaveAttribute('href', `/watch?v=${id(5)}`);
+  await expect(dockRow(page, 'Channel ch4').getByRole('link')).toHaveAttribute('href', '/@ch4');
+  await expect(dockRow(page, 'Plain Id').getByRole('link')).toHaveAttribute('href', '/channel/UCplain');
+  await yes(page).click();
+  await away(page);
+  await done(page);
+  const got = await pressed(page);
+  expect(got.map(p => p[1])).toEqual([LABELS.stop, LABELS.stop, LABELS.stop]);
+  expect(got.map(p => p[0]), 'one press per channel, on a video that is its alone when there is one').toEqual(expect.arrayContaining([id(5), id(10)]));
+  expect(got.map(p => p[0])).not.toContain(id(8));
+  expect(await hidden(page)).toEqual(expect.arrayContaining([5, 6, 8, 10]));
+  expect(errors).toEqual([]);
+});
+
+test('a mix has no channel: one choice, and it says why', async ({ page }) => {
+  await home(page, { special: { 1: 'mix' } });
+  await pick(page);
+  await pointAt(page, card(page, 1));
+  await expect(ask(page, 'stop')).toBeHidden();
+  await expect(ask(page, 'less')).toContainText('It has no channel of its own.');
+  await ask(page, 'less').click();
+  await remove(page);
+  await done(page);
+  expect(await pressed(page)).toEqual([[id(1), LABELS.less]]);
+});

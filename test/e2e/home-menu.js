@@ -7,14 +7,17 @@ const { open } = require('./offline');
 const id = i => `vid${String(i).padStart(8, '0')}`;
 const LABELS = { less: 'Not interested', stop: 'Don\'t recommend channel' };
 
-function build({ n, more, dark }) {
+function build({ n, more, dark, special }) {
   document.documentElement.toggleAttribute('dark', dark);
   document.body.style.cssText = `margin:0;font-family:sans-serif;background:${dark ? '#0f0f0f' : '#fff'};color:${dark ? '#f1f1f1' : '#0f0f0f'}`;
   if (!dark) document.head.insertAdjacentHTML('beforeend', '<style>:root{--yt-sys-color-baseline--text-primary:#0f0f0f;--yt-sys-color-baseline--text-secondary:#606060;--yt-sys-color-baseline--outline:rgba(0,0,0,.1);--yt-sys-color-baseline--base-background:#fff;--yt-sys-color-baseline--additive-background:rgba(0,0,0,.05)}</style>');
   document.head.insertAdjacentHTML('beforeend', '<style>ytd-rich-grid-renderer a{color:inherit;text-decoration:none}ytd-rich-item-renderer img{width:100%;height:120px;border-radius:12px;display:block;object-fit:cover}ytd-rich-item-renderer h3{margin:8px 0 2px;font-size:14px}</style>');
   // ch0…ch6 have several videos each; one0, one1… have one.
   const M = 'ytContentMetadataViewModelMetadataText', vid = i => `vid${String(i).padStart(8, '0')}`;
-  const card = i => { const ch = i % 12 === 11 ? `one${(i - 11) / 12}` : `ch${(i * i) % 7}`; return `<ytd-rich-item-renderer data-n="${i}"><img src="https://i.ytimg.com/vi/${vid(i)}/hq.jpg"><h3 title="Video number ${i}"><a href="/watch?v=${vid(i)}">Video number ${i}</a></h3><a href="/@${ch}">Channel ${ch}</a> <span class="${M}">${i === 9 ? '312' : '12 thousand'} views</span> <span class="${M}">${i % 13 === 0 ? '9 years' : '2 weeks'} ago</span><div class="ytBadgeShapeText">${i % 10 === 3 ? '2:30' : '12:30'}</div><button-view-model><button aria-label="More actions">⋮</button></button-view-model></ytd-rich-item-renderer>`; };
+  // special: { card number: 'mix' | 'id' | names } - a mix has no channel; 'id': its channel
+  // links by /channel/<id>; names: made by several channels, as seen live on 28 Dec 2026.
+  const who = (i, ch) => { const is = special[i]; return is === 'mix' ? '' : is === 'id' ? '<a href="/channel/UCplain">Plain Id</a>' : is ? `<yt-avatar-stack-view-model role="button" aria-label="Collaboration channels"></yt-avatar-stack-view-model><span class="${M}">${is}</span>` : `<a href="/@${ch}">Channel ${ch}</a>`; };
+  const card = i => { const ch = i % 12 === 11 ? `one${(i - 11) / 12}` : `ch${(i * i) % 7}`; return `<ytd-rich-item-renderer data-n="${i}"${special[i] === 'mix' ? ' data-mix' : ''}><img src="https://i.ytimg.com/vi/${vid(i)}/hq.jpg"><h3 title="Video number ${i}"><a href="/watch?v=${vid(i)}">Video number ${i}</a></h3>${who(i, ch)} <span class="${M}">${i === 9 ? '312' : '12 thousand'} views</span> <span class="${M}">${i % 13 === 0 ? '9 years' : '2 weeks'} ago</span><div class="ytBadgeShapeText">${i % 10 === 3 ? '2:30' : '12:30'}</div><button-view-model><button aria-label="More actions">⋮</button></button-view-model></ytd-rich-item-renderer>`; };
   const manager = document.querySelector('ytd-page-manager');
   manager.style.cssText = 'display:block;margin:56px 24px 0';
   manager.append(window.__page('home', Array.from({ length: n }, (_, i) => card(i)).join('') + (more ? '<ytd-continuation-item-renderer style="display:block;height:200px"></ytd-continuation-item-renderer>' : '')));
@@ -34,7 +37,7 @@ function cardMenu(labels) {
     const from = b.closest('ytd-rich-item-renderer');
     window.__menu.opened++;
     setTimeout(() => {
-      list.replaceChildren(...['Add to queue', window.__menu.labels.less, window.__menu.labels.stop, 'Report'].filter(Boolean).map(text => {
+      list.replaceChildren(...['Add to queue', window.__menu.labels.less, from.hasAttribute('data-mix') ? '' : window.__menu.labels.stop, 'Report'].filter(Boolean).map(text => {
         const item = document.createElement('yt-list-item-view-model'), button = document.createElement('button');
         button.setAttribute('role', 'menuitem');
         button.textContent = text;
@@ -57,10 +60,10 @@ function cardMenu(labels) {
 const pictures = page => page.route('https://i.ytimg.com/**', r => { const hue = parseInt(r.request().url().replace(/\D/g, '').slice(-6), 10) * 47 % 360; return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 40% 38%)"/></svg>` }); });
 
 // opts: n cards; more: still feed to load; labels: the menu's words; script: ytInitialData.
-async function home(page, { n = 36, more = false, labels = LABELS, dark = true, stored = {}, script = '' } = {}) {
+async function home(page, { n = 36, more = false, labels = LABELS, dark = true, stored = {}, script = '', special = {} } = {}) {
   await pictures(page);
   const errors = await open(page, 'https://www.youtube.com/', stored, { body: script && `<script>${script}</script>` });
-  await page.evaluate(build, { n, more, dark });
+  await page.evaluate(build, { n, more, dark, special });
   await page.evaluate(cardMenu, labels);
   await expect(page.locator('.byte-ib-load')).toHaveText('Tools');
   return errors;

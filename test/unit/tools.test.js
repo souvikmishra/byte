@@ -84,3 +84,22 @@ test('loading: the blocks come as one even stream, whatever way the videos arriv
   }
   assert.equal(Core.loadColumns(34), Core.loadColumns(600), 'and no block moves to another place');
 });
+
+test('whose video a card made by several channels is', () => {
+  const { firstOwner } = Core;
+  assert.equal(firstOwner('Ana Lee and Bo'), 'Ana Lee');
+  assert.equal(firstOwner('Ana Lee and 3 more'), 'Ana Lee');
+  assert.equal(firstOwner(' Ana  Lee '), 'Ana Lee');
+  assert.equal(firstOwner('Salt and Pepper and 3 more'), 'Salt and Pepper');
+  assert.equal(firstOwner('Salt and Pepper and Bo', ['Salt and Pepper', 'Salt']), 'Salt and Pepper', 'a name known from the feed');
+  assert.equal(firstOwner('Salt and Pepper and Bo'), 'Salt and Pepper and Bo', 'can\u2019t be told: never half a name');
+  assert.equal(firstOwner('Ana Lee und Bo', [], 'de'), 'Ana Lee');
+  assert.equal(firstOwner('Ana and Bo', [], 'not a language!'), 'Ana');
+  assert.equal(firstOwner(null), '');
+});
+
+test('a channel is stopped from a video of its own, when there is one', () => {
+  const v = (id, channel, several) => ({ id, channel, several });
+  const plan = Core.curatePlan([v('a', '/@x', true), v('b', '/@x'), v('c', '/@x', true), v('d', '/@x')], new Set(), new Set(['/@x']));
+  assert.deepEqual(plan, [{ act: 'stop', ids: ['b', 'd', 'a', 'c'] }]);
+});

@@ -768,7 +768,7 @@
   }
 
   function channelHandle(href) {
-    const handle = href.replace(/^\/@/, '');
+    const handle = href.replace(/^\/(@|channel\/)/, '');
     try { return decodeURIComponent(handle); } catch (_) { return handle; }
   }
 
@@ -808,7 +808,7 @@
   // Whose card this is, or null for one the bar doesn't count.
   function cardChannel(card) {
     if (!countsAsVideo(card)) return null;
-    const links = [...card.querySelectorAll('a[href^="/@"]')];
+    const links = [...card.querySelectorAll(Core.CARD_OWNER.LINK)];
     if (!links.length) return null;
     // The first link may be the avatar, with no text: prefer one that has a
     // name, and fall back to the handle only when none does.
@@ -817,13 +817,31 @@
     return { href, name: link.textContent.trim() || channelHandle(href) };
   }
 
-  function collectChannelData() {
-    const map = new Map();
-    activePage().querySelectorAll('ytd-rich-item-renderer').forEach(card => {
+  // Whose every card is: card -> { href, name, several }, without the ones the bar
+  // doesn't count. A video made by several channels is its first one's; that one
+  // has a link only if it has another video here, else href is ''.
+  function cardOwners(cards) {
+    const of = new Map(), links = new Map(), several = [];
+    for (const card of cards) {
       const from = cardChannel(card);
-      if (!from) return;
+      if (from) { of.set(card, from); links.set(from.name, links.has(from.name) && links.get(from.name) !== from.href ? '' : from.href); } // two channels of one name: neither
+      else if (card.querySelector(Core.CARD_OWNER.SEVERAL) && countsAsVideo(card)) several.push(card);
+    }
+    const known = several.length ? [...links.keys()] : [];
+    for (const card of several) {
+      const name = Core.firstOwner(card.querySelector(Core.CARD_OWNER.NAMES)?.textContent, known, document.documentElement.lang);
+      if (name) of.set(card, { href: links.get(name) || '', name, several: true });
+    }
+    return of;
+  }
+
+  function collectChannelData() {
+    const map = new Map(), cards = [...activePage().querySelectorAll('ytd-rich-item-renderer')], owners = cardOwners(cards);
+    cards.forEach(card => {
+      const from = owners.get(card);
+      if (!from || !from.href) return;
       const { href, name } = from;
-      const avatarSrc = card.querySelector(AVATAR_IMG)?.src || '';
+      const avatarSrc = from.several ? '' : card.querySelector(AVATAR_IMG)?.src || '';
       let ch = map.get(href);
       if (!ch) map.set(href, ch = { name, href, avatarSrc: '', count: 0 });
       if (!ch.avatarSrc && /^https?:/i.test(avatarSrc)) ch.avatarSrc = avatarSrc;
@@ -2203,13 +2221,15 @@
       }
       return { v: null, text: '' };
     };
-    return seenOrder([...activePage().querySelectorAll(L.CARD)]).map(card => {
-      const from = cardChannel(card) || (all && countsAsVideo(card) ? { href: '', name: '' } : null);
-      if (!from) return null;
+    const cards = seenOrder([...activePage().querySelectorAll(L.CARD)]), owners = cardOwners(cards);
+    return cards.map(card => {
+      const from = owners.get(card) || (all && countsAsVideo(card) ? { href: '', name: '' } : null);
+      if (!from || (!all && !from.href)) return null;
       const meta = card.querySelectorAll(F.meta), length = first(card.querySelectorAll(F.length), Core.parseLength), views = first(meta, Core.parseViews), age = first(meta, Core.parseAge);
       const seen = parseFloat(card.querySelector(F.watched)?.style.width), h = card.querySelector(F.title);
       return {
-        card, channel: from.href, name: from.name,
+        // A channel without a link here is known by its name.
+        card, channel: from.href || (from.name && `by:${from.name}`), name: from.name, several: !!from.several,
         title: h?.querySelector(`[${Core.TITLE_ATTR}]`)?.getAttribute(Core.TITLE_ATTR) || (h && (h.getAttribute('title') || h.textContent).trim()) || '',
         id: cardId(card), length: length.text,
         rest: [from.name, length.text, views.text, age.text].filter(Boolean).join(' · '),
@@ -2765,7 +2785,7 @@
     node.setAttribute('aria-label', video.title || video.name || 'This video');
     node.lastChild.hidden = !video.channel; // a card that doesn't say whose it is
     for (const b of node.children) {
-      const act = b.getAttribute('data-act'), small = b.querySelector('small'), line = as === act ? 'Click to take back' : act === 'less' ? 'Only this video' : `Everything from ${video.name}`;
+      const act = b.getAttribute('data-act'), small = b.querySelector('small'), line = as === act ? 'Click to take back' : act === 'less' ? video.channel ? 'Only this video' : 'Only this one. It has no channel of its own.' : `Everything from ${video.name}`;
       b.setAttribute('aria-pressed', String(as === act));
       if (small.textContent !== line) small.textContent = line;
     }
@@ -2979,7 +2999,8 @@
   // ── The review ──
   // The sidebar is the only place on Home that says who you follow, and it may
   // not list everyone: so BYTE says so for those it finds, and nothing for the rest.
-  const followed = channel => { const h = Core.normalizeHandle(channel); return !!h && [...document.querySelectorAll('ytd-guide-section-renderer a[href^="/@"]')].some(a => Core.normalizeHandle(a.getAttribute('href')) === h); };
+  const channelKey = href => Core.normalizeHandle(href) || href;
+  const followed = channel => [...document.querySelectorAll(Core.CARD_OWNER.LINK.split(', ').map(sel => `ytd-guide-section-renderer ${sel}`).join(', '))].some(a => channelKey(a.getAttribute('href')) === channelKey(channel));
 
   function checkFace() {
     const singles = chosen().filter(v => Core.pickedAs(curate.picks, v) === 'less'), channels = pickedChannels(), counts = { less: singles.length, stop: channels.length };
@@ -3021,13 +3042,16 @@
 
     if (channels.length) {
       mid.append(group('stop', `${Core.curateLine('stop', channels.length)} To unsubscribe, open the channel.`, channels.map(channel => {
-        const videos = ofChannel(channel), { name } = videos[0], src = avatarMemory.get(Core.normalizeHandle(channel)), mono = Core.monogram(name);
+        const videos = ofChannel(channel), { name } = videos[0], src = avatarMemory.get(channelKey(channel)), mono = Core.monogram(name);
         const face = src ? el('img', { src, alt: '' }) : el('span', { 'aria-hidden': 'true' }, [mono.letters]);
         if (!src) face.style.setProperty('--h', String(Math.round(mono.hue * 360 / Core.MONO_HUES)));
+        // Known by its name only: the video is the way to its channel.
+        const open = channel.startsWith('/') ? el('a', { href: channel, target: '_blank', rel: 'noopener', 'aria-label': `Open channel: ${name}, in a new tab` }, ['Open channel \u2197'])
+          : el('a', { href: `/watch?v=${videos[0].id}`, target: '_blank', rel: 'noopener', 'aria-label': `Open a video from ${name}, in a new tab` }, ['Open its video \u2197']);
         const instead = pressable([strokes(SIGNS.less), `Not interested in ${videos.length > 1 ? `these ${videos.length}` : 'this one'}`], e => redo(e.currentTarget, () => Core.pickInstead(curate.picks, channel, curate.feed)), { class: 'byte-just' });
         return el('div', { class: 'byte-row' }, [
           face,
-          el('span', null, [el('b', null, [name]), followed(channel) ? 'You stay subscribed \u00b7 ' : null, el('a', { href: channel, target: '_blank', rel: 'noopener', 'aria-label': `Open channel: ${name}, in a new tab` }, ['Open channel \u2197'])]),
+          el('span', null, [el('b', null, [name]), followed(channel) ? 'You stay subscribed \u00b7 ' : null, open]),
           keep(name, videos),
           el('div', { class: 'byte-now' }, [el('span', null, ['On Home now', ...videos.slice(0, 3).map(v => el('img', { src: thumb(v.id), alt: '', loading: 'lazy' })), videos.length > 3 ? `+${videos.length - 3}` : null]), instead]),
         ]);
@@ -3236,7 +3260,7 @@
     for (let i = 0; i < C.TRIES && going(); i++) {
       // Not while you click or type, not in a hidden tab, not over a menu you opened.
       while (going() && (document.hidden || performance.now() - touched < C.CALM_MS && touched || openEntries().length)) await sleep(100);
-      const card = homeCards().find(c => job.ids.includes(c.getAttribute(GONE)) && cardId(c) === c.getAttribute(GONE));
+      const there = new Map(homeCards().map(c => [c.getAttribute(GONE), c])), card = job.ids.map(x => there.get(x)).find((c, k) => c && cardId(c) === job.ids[k]);
       if (!card || !going()) return;
       if (await pressOnce(card, job, going)) return;
     }

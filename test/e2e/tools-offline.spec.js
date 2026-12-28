@@ -27,6 +27,8 @@ const button = page => page.locator('#byte-insight .byte-ib-load');
 const menu = page => page.locator('.byte-tools');
 const say = page => page.locator('.byte-map-say');
 const way = (page, name) => page.locator('.byte-map-ways button', { hasText: name });
+// Playwright scrolls the page when it retries on something that moves.
+const still = page => page.waitForFunction(() => !document.getAnimations().some(a => a.id === 'byte-motion' && a.playState === 'running' && a.effect.getTiming().iterations !== Infinity));
 
 test('with the whole feed there, Tools shows its map, and pointing changes it at once', async ({ page }) => {
   const errors = await home(page);
@@ -76,6 +78,7 @@ test('the menu covers the open channel list', async ({ page }) => {
 test('a click on a choice stays: looking at others, at the map or coming back later doesn’t lose it', async ({ page }) => {
   const errors = await home(page);
   await button(page).click();
+  await still(page);
   const pick = page.locator('.byte-map-pick'), HIDDEN = 'One has 312 views. Be number 313.', lit = () => page.locator('.byte-map-cells i').evaluateAll(b => b.map((c, i) => (Number(c.style.getPropertyValue('--a')) > 0 ? i : -1)).filter(i => i >= 0));
   await expect(way(page, 'First look')).toHaveAttribute('aria-pressed', 'true');
   const first = await pick.textContent();
@@ -100,6 +103,7 @@ test('a click on a choice stays: looking at others, at the map or coming back la
   await page.locator('.byte-map-cells i').nth(9).click(); // away, to its video
   await expect(menu(page)).toHaveCount(0);
   await button(page).click();
+  await still(page);
   await expect(way(page, 'Hidden')).toHaveAttribute('aria-pressed', 'true');
   await expect(say(page)).toHaveText(HIDDEN);
   expect(errors).toEqual([]);

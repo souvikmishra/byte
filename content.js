@@ -2475,11 +2475,11 @@
 
     #byte-dust { position: fixed; inset: 0; z-index: 2018; width: 100vw; height: 100vh; pointer-events: none; }
     .byte-dock {
-      --sh: #1c1c1f; --i1: #f4f4f5; --i2: #a9a9b0; --ln: rgba(255, 255, 255, .12); --bt: rgba(255, 255, 255, .1); --ring: color-mix(in srgb, var(--byte-pick) 94%, #000); --on: var(--byte-pick-on); --ease: cubic-bezier(.2, .8, .2, 1);
+      --sh: #1c1c1f; --i1: #f4f4f5; --i2: #a9a9b0; --ln: rgba(255, 255, 255, .12); --bt: rgba(255, 255, 255, .1); --ring: color-mix(in srgb, var(--byte-pick) 94%, #000); --on: var(--byte-pick-on); --warn: #f0b84a; --tip: #2c2c30; --ease: cubic-bezier(.2, .8, .2, 1);
       position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 2019; /* under YouTube's header and menus */
       width: min(460px, calc(100vw - 24px)); translate: -50% 0;
     }
-    html:not([dark]) .byte-dock { --sh: #fff; --i1: #18181b; --i2: #62626b; --ln: rgba(0, 0, 0, .1); --bt: rgba(0, 0, 0, .07); --ring: color-mix(in srgb, var(--byte-pick) 82%, #000); }
+    html:not([dark]) .byte-dock { --sh: #fff; --i1: #18181b; --i2: #62626b; --ln: rgba(0, 0, 0, .1); --bt: rgba(0, 0, 0, .07); --warn: #8f5a00; --tip: #fff; --ring: color-mix(in srgb, var(--byte-pick) 82%, #000); }
     .byte-dock * { box-sizing: border-box; }
     .byte-sheet { position: relative; overflow: hidden; border-radius: 22px; background: var(--sh); color: var(--i1); box-shadow: 0 0 0 1px var(--ln), 0 18px 44px -12px rgba(0, 0, 0, .5); font: 400 13.5px/18px ${FONT}; }
     .byte-dk { position: absolute; left: 0; right: 0; bottom: 0; min-height: 52px; padding: 10px 10px 10px 18px; }
@@ -2561,6 +2561,14 @@
     .byte-row b::after { content: ' \\2197'; color: var(--i2); opacity: 0; } /* opens a new tab; its room is always there */
     .byte-row a:is(:hover, :focus-visible) b::after { opacity: 1; }
     .byte-row small { text-wrap: pretty; }
+    /* YouTube has no button for this channel here: the sign, and its note over the dock. */
+    .byte-row:has(.byte-why) { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
+    .byte-dk .byte-why { width: 28px; height: 28px; margin-right: -6px; padding: 0; background: none; color: var(--warn); }
+    .byte-dk .byte-why:is(:hover, [data-on]) { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+    .byte-because { position: absolute; width: min(264px, calc(100% - 16px)); padding: 10px 13px 11px; border-radius: 14px; background: var(--tip); color: var(--i2); box-shadow: 0 0 0 1px var(--ln), 0 12px 28px -8px rgba(0, 0, 0, .55); font: 400 12.5px/17px ${FONT}; text-wrap: pretty; }
+    .byte-because b { display: block; margin-bottom: 2px; font-weight: 600; color: var(--i1); }
+    .byte-because::before { content: ''; position: absolute; left: calc(var(--at) - 5px); bottom: -5px; width: 10px; height: 10px; border-radius: 0 0 3px; background: inherit; box-shadow: 1px 1px 0 var(--ln); transform: rotate(45deg); }
+    .byte-because::after { content: ''; position: absolute; inset: 100% 0 auto; height: var(--gap); } /* the way from the sign to the note */
     .byte-dk button.byte-big { width: 100%; height: 42px; margin-top: 14px; border-radius: 21px; font-size: 14px; }
     .byte-dk button.byte-big { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
     .byte-dk button.byte-big:active { transform: none; }
@@ -2909,6 +2917,7 @@
     if (e.key === 'Escape' && !(e.target instanceof Element && e.target.matches('input, textarea, [contenteditable]'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (dropWhy()) return;
       if (curate.stage === 'check') setStage('pick'); else if (ask && ask.node.contains(document.activeElement)) leaveAsk(); else endCurate();
     } else if (e.key === ' ' && pickTarget(e)) onCurateClick(e);
   }
@@ -2953,7 +2962,7 @@
   // ── The dock ──
   let dockFace = null;
   let byKeys = false; // the dock was last used with the keyboard (or a screen reader), not the pointer
-  const BACK_ICON = 'm14.5 6-6 6 6 6', ON_ICON = 'm9.5 6 6 6-6 6';
+  const BACK_ICON = 'm14.5 6-6 6 6 6', ON_ICON = 'm9.5 6 6 6-6 6', WHY_ICON = 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7.6v5.2M12 16.3v.1';
   const boldly = ([point, line]) => [el('b', null, [point]), line];
   const pressable = (label, run, attrs) => { const b = el('button', { type: 'button', ...attrs }, [].concat(label)); b.addEventListener('click', run); return b; };
 
@@ -3090,6 +3099,7 @@
   // Swaps the dock's face: its box takes the new height, the old one fades out.
   // `again`: the same stage with other things in it.
   function setStage(to, again) {
+    dropWhy();
     if (curate) {
       if (curate.stage === to && !again) return;
       curate.stage = to;
@@ -3149,6 +3159,43 @@
     return img;
   }
 
+  // For a channel YouTube has no button for on Home: a small sign, and the reason
+  // when you point at it or reach it with Tab. A click keeps it open. The note floats
+  // over the dock (the review scrolls and would cut it off), so nothing moves.
+  let why = null; // { b, node, kept }
+  function dropWhy() {
+    if (!why) return false;
+    const { b, node } = why;
+    why = null;
+    b.removeAttribute('data-on');
+    if (move(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'both' })) setTimeout(() => node.remove(), 100); else node.remove();
+    return true;
+  }
+  function whyButton(who) {
+    const [point, rest] = C.NO_BUTTON;
+    const b = pressable(strokes(WHY_ICON), () => { if (why && why.b === b && why.kept) dropWhy(); else { show(); why.kept = true; } }, { class: 'byte-why', 'aria-label': `${who}: ${point} ${rest}` });
+    const show = () => {
+      if (why && why.b === b) return;
+      dropWhy();
+      const dock = getDock(), box = dock.getBoundingClientRect(), at = b.getBoundingClientRect(), name = b.previousSibling.getBoundingClientRect(), x = at.left + at.width / 2 - box.left;
+      const node = el('div', { class: 'byte-because', 'aria-hidden': 'true' }, [el('b', null, [point]), rest]); // the button's own name says it
+      dock.insertBefore(node, dock.lastChild);
+      const left = Math.max(8, Math.min(x - node.offsetWidth / 2, box.width - node.offsetWidth - 8));
+      const gap = Math.max(7, Math.min(20, at.top - name.top + 3)); // clear of a name on two lines
+      node.style.cssText = `--gap: ${gap + 1}px; left: ${left}px; bottom: ${box.bottom - at.top + gap}px; transform-origin: ${x - left}px 100%; --at: ${x - left}px`;
+      node.addEventListener('pointerleave', leave);
+      why = { b, node, kept: false };
+      b.setAttribute('data-on', '');
+      move(node, [{ opacity: 0, transform: 'translateY(4px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 160 });
+    };
+    const leave = e => { if (why && why.b === b && !why.kept && !b.matches(':focus-visible') && !(e.relatedTarget instanceof Node && (b.contains(e.relatedTarget) || why.node.contains(e.relatedTarget)))) dropWhy(); };
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
+    b.addEventListener('pointerleave', leave);
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(); });
+    b.addEventListener('blur', () => { if (why && why.b === b) dropWhy(); });
+    return b;
+  }
+
   function checkFace() {
     const singles = chosen().filter(v => Core.pickedAs(curate.picks, v) === 'less'), channels = pickedChannels(), counts = { less: singles.length, stop: channels.length };
     const reel = el('div', { class: 'byte-reel', role: 'group', 'aria-label': 'Videos. Arrow keys move along.' }), mid = el('div', { class: 'byte-mid' });
@@ -3191,16 +3238,18 @@
       const { feed, picks } = curate, look = new Set(Core.curatePlan(feed, new Set(), picks.channels).filter(j => !j.press.length).map(j => j.channel));
       mid.append(group('stop', channels.map(channel => {
         const videos = ofChannel(channel), { name } = whoIs(channel), handle = channel.startsWith('/');
-        const line = look.has(channel) ? 'BYTE will try. If it can\u2019t, it tells you.' : followed(channel) ? `You stay subscribed \u00b7 ${Core.curateCount({ less: videos.length })}` : `${Core.curateCount({ less: videos.length })} on Home now`;
+        const line = followed(channel) ? `You stay subscribed \u00b7 ${Core.curateCount({ less: videos.length })}` : `${Core.curateCount({ less: videos.length })} on Home now`;
         return el('div', { class: 'byte-row' }, [
           channelFace(channel),
           // Known by its name only: the video is the way to its channel.
           el('a', { href: handle ? channel : `/watch?v=${videos[0].id}`, target: '_blank', rel: 'noopener', 'aria-label': `${handle ? `Open channel: ${name}` : `Open a video from ${name}`}, in a new tab. ${line}` }, [el('b', null, [name]), el('small', null, [line])]),
+          ...(look.has(channel) ? [whyButton(name)] : []),
           keep(name, videos),
         ]);
       })));
     }
 
+    mid.addEventListener('scroll', dropWhy, { passive: true });
     const back = pressable(strokes(BACK_ICON), () => { curate.at = [0, 0]; setStage('pick'); }, { class: 'byte-back', 'aria-label': 'Back' });
     const face = el('div', null, [el('header', null, [back, el('h2', null, ['Review your picks'])]), mid,
       holdable(`Hold to remove ${Core.curateCount(counts)} from Home`, removePicked, { class: 'byte-next byte-big' }),

@@ -16,6 +16,8 @@ const yes = page => face(page, 'check').getByRole('button', { name: /^Hold to re
 const ask = (page, act) => page.locator(`.byte-ask button[data-act="${act}"]`);
 const count = (page, act) => face(page, 'pick').locator(`.byte-ch[data-act="${act}"] em`);
 const dockRow = (page, name) => face(page, 'check').locator('.byte-row', { hasText: name });
+const whySign = (page, name) => dockRow(page, name).locator('.byte-why');
+const because = page => dock(page).locator('.byte-because');
 const clock = page => dock(page).locator('.byte-dk:not([inert]) .byte-clock > span');
 const undo = page => dock(page).getByRole('button', { name: /^Undo/ });
 const hidden = page => page.locator('ytd-rich-item-renderer').evaluateAll(cs => cs.filter(c => getComputedStyle(c).display === 'none').map(c => Number(c.dataset.n)));
@@ -740,6 +742,56 @@ test('a video made by several channels has a button for each, and each is chosen
   expect(errors).toEqual([]);
 });
 
+test('the sign beside a channel says why when you ask, over the dock, and nothing moves (KIV-126)', async ({ page }) => {
+  const errors = await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
+  await several(page, CREW, PAGES);
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await chip(page, 'Copper Studio').click();
+  await chip(page, 'Channel ch4').click();
+  await next(page).click();
+  await still(page);
+  const row = dockRow(page, 'Copper Studio'), sign = whySign(page, 'Copper Studio');
+  const boxes = () => face(page, 'check').locator('*').evaluateAll(all => all.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' '));
+  await expect(row.locator('small'), 'the row says what every row says').toHaveText('1 video on Home now');
+  await expect(sign).toHaveAccessibleName(`Copper Studio: ${Core.CURATE.NO_BUTTON.join(' ')}`);
+  await expect(because(page)).toHaveCount(0);
+  const before = await boxes();
+  // Pointing shows it whole, on the screen; you can go onto the note; leaving takes it away.
+  await sign.hover();
+  await expect(because(page)).toContainText('YouTube has no button for it here.');
+  await still(page);
+  expect(await boxes(), 'nothing moved').toBe(before);
+  const note = await because(page).boundingBox(), at = await sign.boundingBox(), sheet = await dock(page).boundingBox();
+  expect(note.y + note.height).toBeLessThanOrEqual((await row.locator('b').boundingBox()).y);
+  expect(note.x).toBeGreaterThanOrEqual(sheet.x);
+  expect(note.x + note.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+  await page.mouse.move(at.x + at.width / 2, note.y + 10, { steps: 12 });
+  await expect(because(page)).toHaveCount(1);
+  await away(page);
+  await expect(because(page)).toHaveCount(0);
+  // A click keeps it; Escape closes the note first and the review stays.
+  await sign.click();
+  await away(page);
+  await expect(because(page)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(because(page)).toHaveCount(0);
+  await expect(face(page, 'check')).toBeVisible();
+  // Tab from the name reaches it and shows it; on to the button hides it.
+  await row.locator('a').focus();
+  await page.keyboard.press('Tab');
+  await expect(sign).toBeFocused();
+  await expect(because(page)).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await expect(row.locator('.byte-keep')).toBeFocused();
+  await expect(because(page)).toHaveCount(0);
+  // Keeping the channel takes its note along.
+  await sign.hover();
+  await row.locator('.byte-keep').click();
+  await expect(because(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('a guest channel: BYTE finds YouTube\u2019s own code on its pages, after the undo time, and only then (KIV-118)', async ({ page }) => {
   const errors = await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
   const loads = await several(page, CREW, PAGES);
@@ -748,8 +800,8 @@ test('a guest channel: BYTE finds YouTube\u2019s own code on its pages, after th
   await chip(page, 'Copper Studio').click();
   await chip(page, 'Channel ch4').click();
   await next(page).click();
-  await expect(dockRow(page, 'Copper Studio')).toContainText('BYTE will try. If it can’t, it tells you.');
-  await expect(dockRow(page, 'Channel ch4')).not.toContainText('BYTE will try. If it can’t, it tells you.');
+  await expect(whySign(page, 'Copper Studio')).toBeVisible();
+  await expect(whySign(page, 'Channel ch4'), 'YouTube has a button for this one').toHaveCount(0);
   await agree(page);
   await away(page);
   await expect(face(page, 'hold')).toBeVisible();

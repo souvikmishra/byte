@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Hide Shorts for YouTube, and see what your feed is made of.</b><br>
-Free, open source, and nothing you do leaves your browser.</p>
+Free and open source. No account, no servers, no tracking.</p>
 
 <p align="center">
   <b>Chrome / Brave / Edge</b>: <a href="https://chromewebstore.google.com/detail/jljikojfmdggadlhhbnckfdfkofnhflg">Install from Chrome Web Store</a> ·
@@ -17,11 +17,12 @@ Free, open source, and nothing you do leaves your browser.</p>
 ## What it does
 
 - **Hide Shorts**: the Shorts shelf and the Shorts tab disappear.
+- **List view**: your feed as a clean list, one video per row, without the pictures.
 - **Videos per row**: fit more videos on each row.
+- **Calm titles**: no more SHOUTING!!! in titles.
 - **Hide promos**: Memberships, Premium and music banners go away.
 - **Keep playing**: search or browse, and the video keeps going in the corner.
-- **Channel bar**: see which channels fill your feed, right on the page.
-- **Hide thumbnails**: just titles, so clickbait images don't pull you in.
+- **Channel bar**: see which channels fill your feed, right on the page, and sort it by newest, shortest or most viewed. **Tools → Analyze feed** loads the whole feed without scrolling and shows it as a map. **Tools → Curate** clears out videos and channels you don't want, and asks YouTube for fewer of them.
 
 Hold **Compare** in the popup to see YouTube without BYTE for a moment. **Pause** turns everything off at once.
 
@@ -31,7 +32,7 @@ YouTube's feed turns into a loop: the same few channels, with Shorts in between.
 
 ## Privacy
 
-BYTE has no servers, no analytics and no tracking. Settings stay in your browser. It only asks for access to youtube.com. Details are in the [privacy policy](PRIVACY.md).
+BYTE has no servers, no analytics and no tracking. Settings stay in your browser. It only asks for access to youtube.com, and YouTube is the only one it ever talks to: with Curate, to pass on what you chose. Details are in the [privacy policy](PRIVACY.md).
 
 ## Ideas and problems
 

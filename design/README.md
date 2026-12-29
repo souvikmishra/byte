@@ -116,6 +116,7 @@ How it is surfaced:
   - Durations: hide 200ms, show 260ms, grid FLIP 300ms, channel bar unfold 280ms, fold 200ms, same easing curve as the popup.
   - Full-width rows (shelves, sections) fade with a 4px lift; cards fade and scale from .96.
   - The grid FLIPs with a uniform scale of up to 1.5x; a card that would scale more fades in instead.
+  - Sort glides: videos that leave fade where they were (110ms), those that stay move to their new places (380ms), new ones come in from the side they were on (28px, 300ms, each line a little later). Grid to list: the new layout is there at once and settles in from the top.
   - Web Animations only, never inline styles. A new change while one runs settles the first (commit, then cancel) and glides on.
 
 ## Principles
@@ -135,7 +136,7 @@ These are made with sample data (a stubbed Home feed), not a real account.
 |---|---|---|---|---|
 | ![](screenshots/popup/rest-light.png) | ![](screenshots/popup/rest-dark.png) | ![](screenshots/popup/hover-shorts.png) | ![](screenshots/popup/compare-held-light.png) | ![](screenshots/popup/paused-light.png) |
 
-All 27 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
+All 30 states, including every hover preview, each accent, the forced themes and the fallbacks, are in [`screenshots/popup/`](screenshots/popup/). The four on-page bar shots in [`screenshots/page/`](screenshots/page/) are real captures of live YouTube (signed out, `/podcasts`), so their numbers change between runs.
 
 ## Design reviews
 
@@ -155,9 +156,30 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 11, 21 Dec 2026: dev mode (never shipped): the play button bite made from the mark's own cells (`biteGrid`, shared with `markGrid`) and shown next to the mark at the same cell size, and three tool menus for the bottom bar (a tool button with a menu, tool icons in the bar, a menu first)](reviews/2026-12-21-round-11-dev-mode.html)
 - [Round 12, 21 Dec 2026: dev mode (never shipped): the M1 bar made calmer (the accent only on Copy prompt, names and keys in tooltips), a list of picks with names and no selectors (point at one to see what you hid, click to go there), and three maps of what you hid (marks on the edge, a VS Code-style minimap, marks that open into the minimap)](reviews/2026-12-21-round-12-dev-mode.html)
 - [Round 13, 23 Dec 2026: more colours (KIV-52): the popup's Colour row as a dropdown, as a list, swatches, or swatches plus your own colour, with eight new colours](reviews/2026-12-23-round-13-more-colours.html)
+- [Round 14, 23 Dec 2026: load the whole feed (KIV-7): progress in the channel bar, in a pill at the bottom, or in the bar until you scroll past it](reviews/2026-12-23-round-14-full-load.html)
 - [Round 15, 23 Dec 2026: Hide promos also hides the "2 months of ad-free holiday videos" banner on Home (KIV-64), and the notice if it gets through](reviews/2026-12-23-round-15-holiday-banner.html)
+- [Round 16, 23 Dec 2026: tools in the channel bar (KIV-7, KIV-3): Analyze feed (was Load all) and Curate in a Tools menu, inside the open bar, or as icons, each explained by a small moving picture](reviews/2026-12-23-round-16-bar-tools.html)
+- [Round 17, 23 Dec 2026: the Tools button (KIV-7): round 16’s A picked; three looks for its button](reviews/2026-12-23-round-17-tools-button.html)
+- [Round 18, 23 Dec 2026: analyze, then curate (KIV-7, KIV-3): round 17’s A1 picked; one flow, with the finished Analyze feed ticked and showing what it found](reviews/2026-12-23-round-18-analyze-then-curate.html)
+- [Round 19, 24 Dec 2026: a menu that stays still (KIV-7, KIV-3): the Tools menu fixed on the right, one preview on its left that changes size; new facts about the feed, quick starts for Curate](reviews/2026-12-24-round-19-still-menu.html)
+- [Round 20, 24 Dec 2026: little stories, and what removing does (KIV-7, KIV-3): three ways to tell what the feed says (stories, a map, four finds), and Curate to the end: pick, what it will do, removing, undo](reviews/2026-12-24-round-20-stories-and-consequences.html)
+- [Round 21, 24 Dec 2026: the map, and an undo that always works (KIV-7, KIV-3): round 20’s B picked, with 15 ways to light the map; a new Check sheet; removed videos go at once, and YouTube is told 8 seconds later](reviews/2026-12-24-round-21-map-and-undo.html)
+- [Round 22, 25 Dec 2026: curate your way (KIV-7, KIV-3): eight map views with one-line titles, names that never get cut, a list that answers at once; Curate shows everything you can pick, and lets you see less, stop suggestions or unsubscribe; an Undo clock that really waits](reviews/2026-12-25-round-22-curate-your-way.html)
+- [Round 23, 25 Dec 2026: List view in place of Hide thumbnails (KIV-68), four ways (Byline, Ledger, Reading column, Quiet still), and calm titles (KIV-69) in two styles, with the popup rows](reviews/2026-12-25-round-23-list-view.html)
+- [Round 24, 25 Dec 2026: Ledger picked for List view (KIV-68); the picture three ways or none, watched marks four ways, and the loading rows](reviews/2026-12-25-round-24-ledger-pictures-and-watched.html)
+- [Round 25, 25 Dec 2026: sorting the list (KIV-80), by column names or from a menu in the channel bar; picture in the row and time left picked (KIV-68)](reviews/2026-12-25-round-25-sorting.html)
+- [Round 26, 25 Dec 2026: sorting the normal grid (KIV-80): names above the grid, names in the channel bar, or a menu; column names picked for the list](reviews/2026-12-25-round-26-sorting-the-grid.html)
+- [Round 27, 25 Dec 2026: one Sort menu for grid and list with a dot when sorted (KIV-80); three ways for the videos to move, and how sorting works with the other settings](reviews/2026-12-25-round-27-sort-menu-and-motion.html)
+- [Round 25, 25 Dec 2026: the feed loads in its card (KIV-7): play and stop in the Analyze card, the map’s blocks arrive as the videos load, then become the map; three ways for them to arrive. Rounds 23 and 24 are the list view’s](reviews/2026-12-25-round-25-loading-in-the-card.html)
 - [Round 29, 25 Dec 2026: BYTE's page at byte.avgweb.dev (KIV-94): three banners (the film, the popup, before and after), two home page tiles and two link cards](reviews/2026-12-25-round-29-byte-page.html)
 - [Round 31, 25 Dec 2026: try BYTE on byte.avgweb.dev (KIV-94): a playground with BYTE's real popup on a made-up feed, three places for the install button, three logos for the home page tile, the corrected link card](reviews/2026-12-25-round-31-byte-playground.html)
 - [Round 32, 25 Dec 2026: the logo on the portfolio's wide BYTE tile (KIV-94): six new versions next to the five from rounds 29 and 31, each viewable on the home page](reviews/2026-12-25-round-32-tile-logo.html)
 - [Round 33, 25 Dec 2026: the top of byte.avgweb.dev (KIV-96): three headers (big words, big logo, big window) with one smooth arrival, and the playground opening with BYTE already on](reviews/2026-12-25-round-33-byte-header.html)
 - [Round 34, 25 Dec 2026: byte.avgweb.dev built from BYTE's own parts (KIV-96), after round 33 was turned down: hold to compare as the whole page, a feed whose Shorts you bite (picked), and the popup as the page](reviews/2026-12-25-round-34-built-from-byte.html)
+- [Round 35, 27 Dec 2026: new videos waiting in a sorted feed, as a count or a colour (KIV-80); Curate with only two kinds of thing, videos and channels, three ways to pick them, and what happens to each said on every screen (KIV-104). Tried first on people new to BYTE (stand-ins: agents who saw only the screens)](reviews/2026-12-27-round-35-clear-sort-and-curate.html) Picked: Sort B (built).
+- [Round 36, 27 Dec 2026: Curate around YouTube's two choices by name, "Not interested" and "Don't recommend channel", each with its own icon and colour on every screen; both on the card, or choose first (KIV-104). Picked: A, both on the card](reviews/2026-12-27-round-36-two-named-choices.html)
+- [Round 37, 28 Dec 2026: the part under the feed map (KIV-110): little maps, one at a time, or a list with numbers. Picked: A, little maps; a click stays](reviews/2026-12-28-round-37-under-the-map.html)
+- [Round 38, 28 Dec 2026: Curate's card in Tools, wide, with both choices as one set (KIV-115): side by side, two lines, or on a video](reviews/2026-12-28-round-38-curate-card.html). Picked: **A**, side by side
+- [Round 39, 28 Dec 2026: several channels on one video (KIV-118), and what the panel does after you remove (KIV-120)](reviews/2026-12-28-round-39-several-channels-and-the-last-card.html). Picked: 1A (one box, a button per channel) and 2B (the round clock)
+- [Round 40, 28 Dec 2026: a calm row for each channel in Curate's review (KIV-126): one line each, more when you ask, or pictures](reviews/2026-12-28-round-40-a-calm-row-for-each-channel.html). Picked: **A**, one line each
+- [Round 41, 29 Dec 2026: UX flow polish across Curate, Analyze, and the Channel bar (bottom-scrim card overlay, partial Analyze map with visible Stop, discovery vs cleanup lens CTAs, List view Review rows, and aligned Sort/Tools surfaces)](reviews/2026-12-29-round-41-ux-flow-polish.html)

@@ -51,6 +51,7 @@ test('every setting has an install default', () => {
   const defaults = installDefaults();
   for (const key of Object.values(Core.STORAGE)) {
     if (key === Core.STORAGE.FEED_MEMORY) continue; // not a setting: written by content.js
+    if (key === Core.STORAGE.HIDE_THUMBS) continue; // List view's old key: only read
     assert.ok(key in defaults, `no install default for ${key}`);
   }
 });
@@ -63,8 +64,15 @@ test('install defaults match what content.js assumes for missing keys', () => {
 
 test('manifest loads lib/core.js and lib/mark.js (the notice’s mark) before content.js, dev mode last', () => {
   const [cs] = manifest.content_scripts;
-  assert.deepEqual(cs.js, ['lib/core.js', 'lib/mark.js', 'content.js', 'dev/dev-core.js', 'dev/dev.js']);
+  assert.deepEqual(cs.js, ['lib/core.js', 'lib/titles.js', 'lib/mark.js', 'content.js', 'dev/dev-core.js', 'dev/dev.js']);
   assert.equal(cs.run_at, 'document_start');
+});
+
+test('one small file runs in the page\u2019s own world, and nothing else does', () => {
+  const [, page, ...rest] = manifest.content_scripts;
+  assert.deepEqual(page, { matches: ['*://*.youtube.com/*'], js: ['lib/page.js'], run_at: 'document_start', all_frames: false, world: 'MAIN' });
+  assert.deepEqual(rest, []);
+  assert.doesNotMatch(read('lib/page.js'), /chrome\.|browser\.|cookie|localStorage|SAPISID/i, 'it reads no login and has no extension powers');
 });
 
 test('background runs in Chrome (service_worker) and Firefox (scripts)', () => {
@@ -120,11 +128,14 @@ test('toolbar icon uses the chosen accent', async () => {
     assert.ok(i < d.length, `size ${px} has lit pixels`);
     assert.deepEqual([d[i], d[i + 1], d[i + 2]], [61, 90, 254]);
   }
-  // A change to another key does nothing; a change to the accent re-draws.
-  listeners.changed({ byte_paused: {} }, 'local');
+  // A change to an unrelated key does nothing; accent and pause re-draw.
+  listeners.changed({ byte_hide_shorts: {} }, 'local');
   listeners.changed({ byte_accent: {} }, 'local');
   await new Promise(r => setImmediate(r));
   assert.equal(calls.length, 2);
+  listeners.changed({ byte_paused: {} }, 'local');
+  await new Promise(r => setImmediate(r));
+  assert.equal(calls.length, 3);
 });
 
 test('every file the manifest references exists', () => {
@@ -388,19 +399,23 @@ test('a page-load reset never lands after a failure the new page reported meanwh
   assert.deepEqual({ ...bg.titles.at(-1) }, { tabId: 7, title: 'BYTE · Channel bar paused on this page' });
 });
 
-// PRIVACY.md promises that BYTE sends nothing anywhere. Shipped code must not
-// gain a network call or a remote script; the only links out are ones the
-// user clicks (the GitHub report links, opened in a new tab). The one request
-// BYTE can cause is an image load PRIVACY.md describes: the channel bar's
-// <img> for a channel photo, at an address taken from YouTube's own page
-// (card images or ytInitialData), which may not have loaded yet.
-test('shipped code makes no network requests (PRIVACY.md stays true)', () => {
+// PRIVACY.md promises that BYTE talks to nobody but YouTube, and says when it does:
+//   - Curate, for a channel you picked that YouTube's menu has no button for: BYTE
+//     loads that channel's page and a few of its videos' pages (loadPage), and
+//     YouTube's own code sends the choice (lib/page.js).
+//   - <img> for a picture at an address taken from YouTube's own page.
+// Shipped code must not gain another network call or a remote script; the only
+// links out are ones the user clicks (the GitHub report links, in a new tab).
+test('shipped code talks to nobody but YouTube, in one place (PRIVACY.md stays true)', () => {
   const shipped = [
-    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js',
+    'background.js', 'content.js', 'lib/core.js', 'lib/mark.js', 'lib/page.js', 'lib/titles.js',
     ...fs.readdirSync(path.join(ROOT, 'popup')).map(f => `popup/${f}`),
   ];
   const banned = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|\bWebSocket\b|\bEventSource\b|importScripts\s*\(\s*['"]https?:|<script[^>]+src=["']https?:|<link[^>]+href=["']https?:|@import\s+(url\()?["']?https?:/;
-  for (const f of shipped) assert.doesNotMatch(read(f), banned, f);
+  const only = 'await fetch(location.origin + path, {', content = read('content.js');
+  assert.equal(content.split(only).length, 2, 'the one request, to the site you are on');
+  assert.deepEqual([...content.matchAll(/loadPage\((`[^`]*`)/g)].map(m => m[1]), ['`/channel/${id}/videos`', '`/watch?v=${video}`']);
+  for (const f of shipped) assert.doesNotMatch(f === 'content.js' ? content.replace(only, '') : read(f), banned, f);
 });
 
 test('targetManifest builds clean Chrome and Firefox manifests from the shared root manifest', () => {
@@ -425,7 +440,7 @@ test('store builds contain no dev mode', t => {
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     stageTarget(target, dir);
     const staged = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-    assert.deepEqual(staged.content_scripts[0].js, ['lib/core.js', 'lib/mark.js', 'content.js']);
+    assert.deepEqual(staged.content_scripts[0].js, ['lib/core.js', 'lib/titles.js', 'lib/mark.js', 'content.js']);
     assert.equal(fs.existsSync(path.join(dir, 'dev')), false);
     for (const f of fs.readdirSync(dir, { recursive: true }).map(String)) {
       if (!/\.(js|json|html|css)$/.test(f)) continue;

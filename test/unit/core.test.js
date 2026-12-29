@@ -6,7 +6,7 @@ const Core = require('../../lib/core.js');
 
 test('readSettings defaults', () => {
   assert.deepEqual(Core.readSettings({}), { hideShorts: true, paused: false, channelBar: true, accent: 'lime', theme: 'system',
-    gridColumns: 3, hideThumbs: false, hidePromos: true, miniplayer: true });
+    gridColumns: 3, listView: false, calmTitles: false, hidePromos: true, miniplayer: true });
   assert.deepEqual(Core.readSettings(undefined), Core.readSettings({}));
 });
 
@@ -18,12 +18,13 @@ test('readSettings: stored values win over defaults', () => {
     [Core.STORAGE.ACCENT]: 'violet',
     [Core.STORAGE.THEME]: 'dark',
     [Core.STORAGE.GRID]: 6,
-    [Core.STORAGE.HIDE_THUMBS]: true,
+    [Core.STORAGE.LIST_VIEW]: true,
+    [Core.STORAGE.CALM_TITLES]: true,
     [Core.STORAGE.HIDE_PROMOS]: false,
     [Core.STORAGE.MINIPLAYER]: false,
   });
   assert.deepEqual(s, { hideShorts: false, paused: true, channelBar: false, accent: 'violet', theme: 'dark',
-    gridColumns: 6, hideThumbs: true, hidePromos: false, miniplayer: false });
+    gridColumns: 6, listView: true, calmTitles: true, hidePromos: false, miniplayer: false });
 });
 
 test('readSettings ignores corrupt values', () => {
@@ -80,7 +81,7 @@ test('PALETTES holds the twelve accents', () => {
 
 test('effectiveState: paused turns everything off, including the mini player', () => {
   const e = Core.effectiveState(Core.readSettings({ byte_paused: true }));
-  assert.deepEqual(e, { hideShorts: false, hidePromos: false, hideThumbs: false, channelBar: false, gridColumns: null, miniplayer: false });
+  assert.deepEqual(e, { hideShorts: false, hidePromos: false, listView: false, hideThumbs: false, calmTitles: false, channelBar: false, gridColumns: null, miniplayer: false });
 });
 
 test('effectiveState: comparing turns visuals off but keeps the mini player', () => {
@@ -94,10 +95,26 @@ test('effectiveState: switches are independent', () => {
   assert.equal(e.gridColumns, 3);
 });
 
-test('readSettings: only an explicit true turns hide-thumbnails on', () => {
+test('readSettings: only an explicit true turns List view and Calm titles on', () => {
   for (const v of [undefined, null, 1, 'true', false]) {
-    assert.equal(Core.readSettings({ [Core.STORAGE.HIDE_THUMBS]: v }).hideThumbs, false, JSON.stringify(v));
+    assert.equal(Core.readSettings({ byte_list_view: v }).listView, false, JSON.stringify(v));
+    assert.equal(Core.readSettings({ byte_calm_titles: v }).calmTitles, false, JSON.stringify(v));
   }
+});
+
+test('readSettings: Hide thumbnails turned on before the update becomes List view, until the user chooses', () => {
+  assert.equal(Core.readSettings({ byte_hide_thumbs: true }).listView, true);
+  assert.equal(Core.readSettings({ byte_hide_thumbs: false }).listView, false);
+  assert.equal(Core.readSettings({ byte_hide_thumbs: true, byte_list_view: false }).listView, false);
+  assert.equal(Core.readSettings({ byte_hide_thumbs: false, byte_list_view: true }).listView, true);
+});
+
+test('effectiveState: List view hides the pictures and has no videos per row; the saved number is kept', () => {
+  const s = Core.readSettings({ byte_list_view: true, byte_grid_columns: 6 });
+  const e = Core.effectiveState(s);
+  assert.deepEqual([e.listView, e.hideThumbs, e.gridColumns], [true, true, null]);
+  assert.equal(s.gridColumns, 6);
+  assert.equal(Core.effectiveState({ ...s, listView: false }).gridColumns, 6);
 });
 
 test('readSettings: grid columns must be an integer >= GRID_MIN', () => {
@@ -417,13 +434,13 @@ test('buildInsightHTML: past STRIP_SEGMENTS, the other channels share the quiet 
   assert.deepEqual(segs.at(-1), { cls: 'byte-c-else', grow: 145, tip: '122 more channels · 145 videos' });
   assert.equal(segs.reduce((a, s) => a + s.grow, 0), 208);
 });
-test('buildInsightHTML: the panel ranks every repeat channel: rank, avatar, name, count; loop rows ringed', () => {
+test('buildInsightHTML: the panel ranks every repeat channel: avatar, name, count; loop rows ringed', () => {
   const { rest } = parts(insight([10, 9, 6, 5, 5, 5, 4, 2, 2, 1, 1]));
   assert.match(rest, /^<div class="byte-ib-rest" id="byte-insight-rest"><div class="byte-ib-rank">/);
   assert.equal(count(rest, /<a class="byte-rk[ "]/g), 9);
   assert.equal(count(rest, /<a class="byte-rk is-loop"/g), 3);
-  assert.match(rest, /<a class="byte-rk is-loop" href="\/@ch0" aria-label="1\. Channel 0, 10 videos"><span class="byte-rk-n">1<\/span><span class="byte-av is-loop"><img class="byte-av-img" loading="lazy" decoding="async" src="https:\/\/yt3.example\/0.jpg" alt=""><\/span><span class="byte-rk-name" data-byte-tip="Channel 0" data-byte-tip-clip>Channel 0<\/span><span class="byte-rk-c">10<\/span><\/a>/);
-  assert.match(rest, /<a class="byte-rk" href="\/@ch8" aria-label="9\. Channel 8, 2 videos"><span class="byte-rk-n">9<\/span><span class="byte-av">/);
+  assert.match(rest, /<a class="byte-rk is-loop" href="\/@ch0" aria-label="Channel 0, 10 videos"><span class="byte-av is-loop"><img class="byte-av-img" loading="lazy" decoding="async" src="https:\/\/yt3.example\/0.jpg" alt=""><\/span><span class="byte-rk-name" data-byte-tip="Channel 0" data-byte-tip-clip>Channel 0<\/span><span class="byte-rk-c">10<\/span><\/a>/);
+  assert.match(rest, /<a class="byte-rk" href="\/@ch8" aria-label="Channel 8, 2 videos"><span class="byte-av">/);
   // One-video channels are not ranked.
   assert.doesNotMatch(rest, /href="\/@ch9" aria-label/);
 });
@@ -469,7 +486,7 @@ test('buildInsightHTML: one-video channels: a toggle that unfolds a names-only l
 test('buildInsightHTML: singular copy', () => {
   const html = insight([1]);
   assert.match(html, /<strong>1<\/strong> channel · 1 video</);
-  assert.match(insight([2]), /aria-label="1\. Channel 0, 2 videos"/);
+  assert.match(insight([2]), /aria-label="Channel 0, 2 videos"/);
 });
 test('buildInsightHTML: escapes every value and never uses inline style', () => {
   const evil = '"><img src=x onerror=alert(1)><b title="x';
@@ -687,15 +704,15 @@ test('feedCopy: varied floor survives float error (29/100 is 29%)', () => {
   assert.equal(Core.feedCopy(stat)[1], '40 channels across 100 videos; your top 3 fill 29%');
 });
 
-test('FEATURES lists the six features in popup order', () => {
+test('FEATURES lists the features in popup order', () => {
   assert.deepEqual(Core.FEATURES.map(f => f.id),
-    ['shorts', 'grid', 'promos', 'thumbs', 'miniplayer', 'channelBar']);
+    ['shorts', 'list', 'grid', 'titles', 'promos', 'miniplayer', 'channelBar']);
   assert.ok(Core.FEATURES.every(f => f.label && f.caption));
 });
 
 test('buildHighlightCSS outlines the feature and never hides anything', () => {
-  const css = Core.buildHighlightCSS('thumbs', '#C6F135');
-  assert.ok(css.includes('a.ytLockupViewModelContentImage'));
+  const css = Core.buildHighlightCSS('titles', '#C6F135');
+  assert.ok(css.includes('a.ytLockupMetadataViewModelTitle'));
   assert.ok(css.includes('2px dashed #C6F135'));
   assert.ok(!css.includes('display'));
   assert.equal(Core.buildHighlightCSS('miniplayer', '#C6F135'), '');
@@ -709,9 +726,11 @@ test('compareSummary: the defaults', () => {
 test('compareSummary: paused changes nothing', () => {
   assert.deepEqual(Core.compareSummary(Core.readSettings({ byte_paused: true })), []);
 });
-test('compareSummary: all three hidden', () => {
-  const parts = Core.compareSummary(Core.readSettings({ byte_hide_thumbs: true }));
-  assert.equal(parts[0], 'hides Shorts, promos and thumbnails');
+test('compareSummary: List view and Calm titles, and a page whose list failed', () => {
+  const s = Core.readSettings({ byte_list_view: true, byte_calm_titles: true });
+  assert.deepEqual(Core.compareSummary(s), ['hides Shorts and promos', 'shows videos as a list', 'calms titles', 'adds the channel bar']);
+  assert.deepEqual(Core.compareSummary(s, { health: [{ feature: 'list', check: 'one-per-line' }] }),
+    ['hides Shorts, promos and thumbnails', 'calms titles', 'adds the channel bar']);
 });
 test('compareSummary: what the health mask paused on this page is not claimed', () => {
   const s = Core.readSettings({});
@@ -724,6 +743,10 @@ test('compareSummary: what the health mask paused on this page is not claimed', 
     ['hides Shorts and promos', '3 videos per row', 'adds the channel bar']);
   // Junk in the list changes nothing.
   assert.deepEqual(Core.compareSummary(s, { health: [null, { feature: 'nope' }, 'grid'] }), Core.compareSummary(s));
+  // Page-specific filtering: watch and search don't claim grid or channel bar.
+  assert.deepEqual(Core.compareSummary(s, { page: 'watch' }), ['hides Shorts']);
+  assert.deepEqual(Core.compareSummary(s, { page: 'search' }), ['hides Shorts']);
+  assert.deepEqual(Core.compareSummary(s, { page: 'channel' }), ['hides Shorts', '3 videos per row']);
 });
 
 test('pageKind covers every kind', () => {
@@ -936,4 +959,75 @@ test('pageCopy: receipt wording', () => {
   const none = h('other', { shorts: 0, promos: 0 });
   assert.deepEqual([none.headline, none.sub, none.where], ['Nothing to hide here', 'BYTE is on and keeps watching as the page loads.', '']);
   assert.equal(copy({ page: 'other' }).headline, 'Nothing to hide here');
+});
+
+// ── List view, sorting (KIV-68, KIV-80) ───────────────────
+
+test('timeLeft: what the length column says for a video you started', () => {
+  assert.equal(Core.timeLeft(1491, 62), '9m left');
+  assert.equal(Core.timeLeft(7200, 10), '1h 48m left');
+  assert.equal(Core.timeLeft(40, 50), '1m left');
+  assert.equal(Core.timeLeft(552, 100), 'Watched');
+  assert.equal(Core.timeLeft(552, 95), 'Watched');
+  for (const [s, p] of [[552, 0], [null, 40], [0, 40], [552, NaN], [552, null]]) assert.equal(Core.timeLeft(s, p), null);
+});
+
+test('parseLength, parseViews, ageMinutes read what a card says, long or short', () => {
+  assert.deepEqual(['9:12', '1:31:15', 'LIVE', '11 episodes', ''].map(Core.parseLength), [552, 5475, null, null, null]);
+  assert.deepEqual(['4.1M views', '803 views', '6.4 million views', 'No views', '1.2K watching', '4.1M'].map(Core.parseViews), [4100000, 803, 6400000, 0, null, null]);
+  const age = Core.ageMinutes;
+  assert.ok(age('30 minutes ago') < age('5h ago') && age('5h ago') < age('1 day ago') && age('6 days ago') < age('1 week ago'));
+  assert.ok(age('4 weeks ago') < age('1mo ago') && age('11 months ago') < age('1y ago'));
+  assert.equal(age('Streamed 3 days ago'), age('3d ago'));
+  for (const t of ['Premieres 27 Dec', '1.2K watching', '', null, '3 constructor ago']) assert.equal(age(t), null, String(t));
+});
+
+test('sortPlaces: every order, unknowns last both ways, ties in YouTube’s order', () => {
+  const facts = [
+    { age: 10, length: 300, views: 5, channel: 'beta' },
+    { age: null, length: null, views: null, channel: null },
+    { age: 5, length: 100, views: 50, channel: 'Alpha' },
+    { age: 10, length: 200, views: 5, channel: 'alpha' },
+  ];
+  const seen = id => { const p = Core.sortPlaces(facts, id); return facts.map((_, i) => i).sort((a, b) => p[a] - p[b]); };
+  assert.deepEqual(seen(''), [0, 1, 2, 3]);
+  assert.deepEqual(seen('newest'), [2, 0, 3, 1]);
+  assert.deepEqual(seen('oldest'), [0, 3, 2, 1]);
+  assert.deepEqual(seen('shortest'), [2, 3, 0, 1]);
+  assert.deepEqual(seen('longest'), [0, 3, 2, 1]);
+  assert.deepEqual(seen('views'), [2, 0, 3, 1]);
+  assert.deepEqual(seen('channel'), [2, 3, 0, 1]);
+  assert.deepEqual(seen('nope'), [0, 1, 2, 3]);
+});
+
+test('the list and sort styles: every list rule is !important, and a sort alone hides nothing', () => {
+  const list = Core.buildListCSS();
+  for (const body of list.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\{([^{}]*)\}/g)) {
+    for (const d of body[1].split(';').map(x => x.trim()).filter(Boolean)) assert.match(d, /!important$/, d);
+  }
+  assert.doesNotMatch(Core.buildSortCSS({}), /display: none/);
+  const lateCSS = Core.buildSortCSS({ late: '3 new videos' });
+  assert.match(lateCSS, /order: 8999/);
+  assert.ok(lateCSS.indexOf('@supports not (anchor-name: --a)') > lateCSS.indexOf('#byte-sort-late { position: absolute'), 'anchor fallback comes after base rule');
+});
+
+test('listCell: views and age as short as they go; anything else stays YouTube\u2019s', () => {
+  const rows = { '2d ago': '2d', '13 days ago': '13d', 'Streamed 3 weeks ago': '3w', '11 months ago': '11mo', '5 minutes ago': '5m',
+    'Updated today': 'Today', 'Updated yesterday': 'Yesterday', '1.2M views': '1.2M', '803 views': '803', '1 view': '1', '1.2K watching': '1.2K' };
+  for (const [from, to] of Object.entries(rows)) assert.equal(Core.listCell(from), to, from);
+  for (const t of ['4.1M', 'Premieres 27 Dec', 'hace 2 días', 'No views', '', null]) assert.equal(Core.listCell(t), null, String(t));
+});
+
+test('the stuck row is on one sheet of glass: YouTube\'s own, or one of the same make', () => {
+  const theirs = Core.buildGlassCSS({ high: 164 }), ours = Core.buildGlassCSS({ high: 108, colour: 'rgba(15, 15, 15, 0.8)', blur: 'blur(48px)' });
+  assert.match(theirs, /#frosted-glass\.ytd-app\.with-chipbar \{ height: 164px !important; \}/);
+  assert.doesNotMatch(theirs, /backdrop-filter|visibility/);
+  assert.match(ours, /#background\.ytd-masthead \{ visibility: hidden !important; \}/);
+  assert.match(ours, /height: 108px; background: rgba\(15, 15, 15, 0\.8\);.* backdrop-filter: blur\(48px\)/);
+  for (const css of [theirs, ours]) assert.match(css, /> \.byte-ib-row::before, .*> \.byte-ib-rest \{ background: none; box-shadow: none; \}/);
+});
+
+test('videos waiting below a sort: one or more', () => {
+  assert.equal(Core.sortWaiting(1), '1 new video is at the bottom');
+  assert.equal(Core.sortWaiting(12), '12 new videos are at the bottom');
 });

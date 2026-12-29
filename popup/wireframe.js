@@ -63,7 +63,8 @@
     return {
       shorts: state.hideShorts,
       promos: state.hidePromos,
-      thumbs: state.hideThumbs,
+      list:   state.listView,
+      calm:   state.calmTitles,
       bar:    state.channelBar,
       mini:   false,
       cols:   state.gridColumns ?? YOUTUBE_COLS,
@@ -73,9 +74,9 @@
   // The picture before and after one feature, with everything else as it is.
   function previewViews(featureId, state) {
     const now = view(state);
-    const field = { shorts: 'shorts', promos: 'promos', thumbs: 'thumbs', channelBar: 'bar', miniplayer: 'mini' }[featureId];
+    const field = { shorts: 'shorts', promos: 'promos', list: 'list', titles: 'calm', channelBar: 'bar', miniplayer: 'mini' }[featureId];
     if (field) return [{ ...now, [field]: false }, { ...now, [field]: true }];
-    if (featureId === 'grid') return [{ ...now, cols: FEWER_COLS }, now];
+    if (featureId === 'grid' && !now.list) return [{ ...now, cols: FEWER_COLS }, now];
     return [now, now];
   }
 
@@ -95,7 +96,8 @@
     function apply(v) {
       el.classList.toggle('no-shorts', v.shorts);
       el.classList.toggle('no-promos', v.promos);
-      el.classList.toggle('no-thumbs', v.thumbs);
+      el.classList.toggle('list', v.list);
+      el.classList.toggle('calm', v.calm);
       el.classList.toggle('plain', !v.bar);
       el.classList.toggle('mini', v.mini);
       el.style.setProperty('--cols', String(displayCols(v.cols)));
@@ -115,7 +117,8 @@
     function preview(featureId, state) {
       stop();
       const [before, after] = previewViews(featureId, state);
-      if (root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const same = Object.keys(before).every(k => before[k] === after[k]);
+      if (same || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         apply(after);
         return;
       }

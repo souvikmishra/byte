@@ -213,7 +213,7 @@ test('a feature that stepped back: its row says “Paused on this page”, the s
   await expect(page.locator('#toggle-channelBar')).toHaveAttribute('aria-describedby', 'note-channelBar');
   // The label's name stays the feature's name; the line is its description.
   await expect(page.getByRole('switch', { name: 'Channel bar', exact: true })).toBeVisible();
-  for (const id of ['shorts', 'grid', 'promos', 'thumbs', 'miniplayer']) await expect(note(page, id)).toBeHidden();
+  for (const id of ['shorts', 'list', 'grid', 'titles', 'promos', 'miniplayer']) await expect(note(page, id)).toBeHidden();
   await expect(suggest(page)).toHaveText('Report a problem on this page');
   const href = await suggest(page).getAttribute('href');
   const u = new URL(href);
@@ -350,4 +350,33 @@ test('hold to compare: the label sits beside the pressed button, uncovered, and 
   // Then the mirror comes back and the label goes.
   await expect(label).toHaveCSS('opacity', '0');
   await expect(page.locator('#window')).not.toHaveClass(/show-pic/);
+});
+
+test('List view on: Videos per row is off, says why, and keeps its number', async ({ page }) => {
+  await page.addInitScript(installChrome, { status: { page: 'home' }, data: { byte_list_view: true, byte_grid_columns: 5 } });
+  await page.goto(POPUP);
+  await expect(page.locator('#toggle-list')).toBeChecked();
+  await expect(page.locator('.row[data-feature=grid] .note')).toHaveText('Off in List view');
+  await expect(page.locator('#grid-dec')).toBeDisabled();
+  await expect(page.locator('#grid-inc')).toBeDisabled();
+  await expect(page.locator('#grid-count')).toHaveText('5');
+  await page.locator('label:has(#toggle-list), #toggle-list').first().click();
+  await expect(page.locator('.row[data-feature=grid] .note')).toBeHidden();
+  await expect(page.locator('#grid-inc')).toBeEnabled();
+});
+
+test('the switches are in the approved order', async ({ page }) => {
+  await page.addInitScript(installChrome, { status: { page: 'home' }, data: {} });
+  await page.goto(POPUP);
+  expect(await page.locator('.row[data-feature]').evaluateAll(els => els.map(e => e.dataset.feature)))
+    .toEqual(['shorts', 'list', 'grid', 'titles', 'promos', 'miniplayer', 'channelBar']);
+});
+
+test('the popup fits Chrome’s 600px with every line showing', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.addInitScript(installChrome, { status: { page: 'home', channelCounts: VARIED, health: [{ feature: 'channelBar', check: 'grid-found' }] }, data: { byte_list_view: true } });
+  await page.goto(POPUP);
+  await expect(page.locator('.row[data-feature=channelBar] .note')).toBeVisible();
+  await expect(page.locator('.row[data-feature=grid] .note')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(600);
 });

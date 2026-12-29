@@ -30,7 +30,8 @@
   const SWITCHES = {
     shorts:     { key: S.HIDE_SHORTS, field: 'hideShorts' },
     promos:     { key: S.HIDE_PROMOS, field: 'hidePromos' },
-    thumbs:     { key: S.HIDE_THUMBS, field: 'hideThumbs' },
+    list:       { key: S.LIST_VIEW,   field: 'listView' },
+    titles:     { key: S.CALM_TITLES, field: 'calmTitles' },
     miniplayer: { key: S.MINIPLAYER,  field: 'miniplayer' },
     channelBar: { key: S.CHANNEL_BAR, field: 'channelBar' },
   };
@@ -133,8 +134,15 @@
       if (switchInputs[id]) switchInputs[id].checked = settings[field];
     }
     gridCount.textContent = String(settings.gridColumns);
-    gridDec.disabled = settings.gridColumns <= Core.GRID_MIN;
-    gridInc.disabled = settings.gridColumns >= Core.GRID_MAX;
+    // A list has one video per line; the number waits for the grid.
+    gridDec.disabled = settings.listView || settings.gridColumns <= Core.GRID_MIN;
+    gridInc.disabled = settings.listView || settings.gridColumns >= Core.GRID_MAX;
+    const gridRow = gridDec.closest('.row');
+    gridRow.classList.toggle('off', settings.listView);
+    // Keep the row reachable by keyboard when List view disables both stepper buttons.
+    const stepper = gridDec.parentElement;
+    if (settings.listView) stepper.tabIndex = 0;
+    else stepper.removeAttribute('tabindex');
 
     const paused = settings.paused;
     document.body.classList.toggle('paused', paused);
@@ -182,7 +190,7 @@
     Object.assign(written, changes);
     if (!loaded) Object.keys(changes).forEach(k => savedBeforeLoad.add(k));
     if (store) store.set(changes);
-    refreshStatus();
+    if (Object.keys(changes).some(k => k !== S.THEME && k !== S.ACCENT)) refreshStatus();
   }
 
   // ── Controls ──────────────────────────────────────────
@@ -318,7 +326,7 @@
     whereEl.hidden = !c.where;
     renderHealth();
 
-    compareBtn.disabled = !port || settings.paused;
+    compareBtn.disabled = !port || settings.paused || status.kind === 'loading';
     if (holding && compareBtn.disabled) endCompare();
     if (settings.paused && hovered) hoverRow(null); // rows are inert while paused
     // A setting changed under the hovered row: show the preview with it.
@@ -339,15 +347,18 @@
     try { return chrome.runtime.getManifest().version; } catch (_) { return ''; }
   }
 
+  // Also the line under Videos per row while List view is on.
   // Popup 2's row line, and popup 3's footer link while anything failed.
   function renderHealth() {
     const failed = failures();
     for (const [id, note] of Object.entries(rowNotes)) {
-      const on = failed.some(h => h.feature === id);
+      // "Paused on this page"; Shorts isn't paused (BYTE keeps hiding what it can).
+      const text = id === 'grid' && settings.listView ? 'Off in List view'
+        : failed.some(h => h.feature === id) ? Core.HEALTH_CHECKS[id].rowNote : '';
+      const on = !!text;
       const row = note.closest('.row');
       note.hidden = !on;
-      // "Paused on this page"; Shorts isn't paused (BYTE keeps hiding what it can).
-      if (on) note.textContent = Core.HEALTH_CHECKS[id].rowNote;
+      if (on) note.textContent = text;
       row.classList.toggle('two', on);
       // A hidden element named by aria-describedby is still read: only while shown.
       const control = row.querySelector('[role="switch"], [role="group"]');
@@ -366,7 +377,7 @@
     clearTimeout(backTimer);
     winEl.classList.remove('returning');
     previewKey = stateKey();
-    captionEl.textContent = captions[hovered] || '';
+    captionEl.textContent = hovered === 'grid' && settings.listView ? 'Turn List view off to use this.' : captions[hovered] || '';
     wireframe.preview(hovered, Core.effectiveState(settings));
     winEl.classList.add('show-pic');
   }
@@ -380,7 +391,7 @@
   function hoverRow(id) {
     if (id === hovered) return;
     hovered = id;
-    send({ type: 'HIGHLIGHT', feature: id });
+    send({ type: 'HIGHLIGHT', feature: id === 'grid' && settings.listView ? null : id });
     if (holding) return;
     if (id) showPreview(); else showMirror();
   }
@@ -421,6 +432,7 @@
       return;
     }
     // Show BYTE's version coming back, then return to the mirror.
+    summaryEl.textContent = 'Back to BYTE.';
     setCompareLabel('on', 'With BYTE');
     wireframe.render(Core.effectiveState(settings));
     winEl.classList.add('returning'); // keep the button while "With BYTE" shows
@@ -448,8 +460,8 @@
   }
   window.addEventListener('blur', endCompare);
   const isHoldKey = e => e.key === ' ' || e.key === 'Enter';
-  compareBtn.addEventListener('keydown', e => { if (isHoldKey(e) && !e.repeat) startCompare(); });
-  compareBtn.addEventListener('keyup', e => { if (isHoldKey(e)) endCompare(); });
+  compareBtn.addEventListener('keydown', e => { if (isHoldKey(e)) { e.preventDefault(); if (!e.repeat) startCompare(); } });
+  compareBtn.addEventListener('keyup', e => { if (isHoldKey(e)) { e.preventDefault(); endCompare(); } });
 
   // ── Active tab ────────────────────────────────────────
 
@@ -599,6 +611,6 @@
     if (!Object.keys(values).length) return;
     update(values);
     // The count and the feed memory change on their own; they don't change the page.
-    if (Object.keys(values).some(k => k !== S.COUNT && k !== S.FEED_MEMORY)) refreshStatus();
+    if (Object.keys(values).some(k => k !== S.COUNT && k !== S.FEED_MEMORY && k !== S.THEME && k !== S.ACCENT)) refreshStatus();
   });
 })();

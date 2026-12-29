@@ -23,7 +23,8 @@ test.describe('Popup', () => {
     await expect(page.locator('#toggle-promos')).toBeChecked();
     await expect(page.locator('#toggle-miniplayer')).toBeChecked();
     await expect(page.locator('#toggle-channelBar')).toBeChecked();
-    await expect(page.locator('#toggle-thumbs')).not.toBeChecked();
+    await expect(page.locator('#toggle-list')).not.toBeChecked();
+    await expect(page.locator('#toggle-titles')).not.toBeChecked();
     await expect(page.locator('#grid-count')).toHaveText('3');
     await expect(page.locator('#grid-dec')).toBeDisabled();
     await expect(page.locator('[data-accent="lime"]')).toHaveAttribute('aria-selected', 'true');
@@ -117,21 +118,26 @@ test.describe('Popup', () => {
     await expect(root).not.toHaveAttribute('data-theme', /.*/);
   });
 
-  test('Hide thumbnails switch hides thumbnails and adds durations', async ({ page, extension }) => {
+  test('List view switch: one video per row, and the grid again', async ({ page, extension }) => {
     await yt.gotoYouTube(page, GRID_PAGE);
-    const thumbs = page.locator(`${yt.SEL.gridItem} ${yt.SEL.lockupThumbnail}`);
+    const thumbs = page.locator(`${yt.SEL.gridItem} ${yt.SEL.lockupThumbnail} .ytThumbnailViewModelImage`);
     await expect(thumbs.first()).toBeVisible();
 
     const popup = await extension.openPopup(page);
-    await popup.locator('#toggle-thumbs').click();
+    const perRow = () => page.locator(yt.SEL.gridItem).evaluateAll(els => {
+      const tops = els.slice(0, 8).map(e => Math.round(e.getBoundingClientRect().top));
+      return tops.filter(t => t === tops[0]).length;
+    });
+    await popup.locator('#toggle-list').click();
     await expect(thumbs.first()).toBeHidden();
-    await expect(page.locator(`${yt.SEL.gridItem} .byte-injected`).first()).toBeVisible();
-    expect((await extension.storageIn(popup)).byte_hide_thumbs).toBe(true);
+    await expect.poll(perRow).toBe(1);
+    await expect(page.locator(`${yt.SEL.gridItem} .ytBadgeShapeText`).first()).toBeVisible();
+    expect((await extension.storageIn(popup)).byte_list_view).toBe(true);
 
-    await popup.locator('#toggle-thumbs').click();
+    await popup.locator('#toggle-list').click();
     await expect(thumbs.first()).toBeVisible();
-    await expect(page.locator('.byte-injected')).toHaveCount(0);
-    expect((await extension.storageIn(popup)).byte_hide_thumbs).toBe(false);
+    await expect.poll(perRow).toBe(3);
+    expect((await extension.storageIn(popup)).byte_list_view).toBe(false);
   });
 
   test('Hide promos switch adds and removes the promo style', async ({ page, extension }) => {

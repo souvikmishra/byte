@@ -6,26 +6,33 @@ if (typeof importScripts === 'function') importScripts('lib/core.js', 'lib/mark.
 const ICON_SIZES = [16, 32];
 const imageSet = pixels => Object.fromEntries(ICON_SIZES.map(px => [px, new ImageData(pixels(px), px, px)]));
 
-async function accentHex() {
-  const key = ByteCore.STORAGE.ACCENT;
-  const stored = await chrome.storage.local.get(key);
-  return ByteCore.paletteFor(stored[key]).accent;
+async function accentState() {
+  const { ACCENT, PAUSED } = ByteCore.STORAGE;
+  const stored = await chrome.storage.local.get([ACCENT, PAUSED]);
+  return { accent: ByteCore.paletteFor(stored[ACCENT]).accent, paused: stored[PAUSED] === true };
 }
 
 async function syncToolbarIcon() {
   try {
-    const accent = await accentHex();
-    await chrome.action.setIcon({ imageData: imageSet(px => ByteMark.markPixels(px, accent)) });
+    const { accent, paused } = await accentState();
+    const pixels = paused
+      ? px => ByteMark.markOutlinePixels(px, ByteMark.OUTLINE_HEX)
+      : px => ByteMark.markPixels(px, accent);
+    await chrome.action.setIcon({ imageData: imageSet(pixels) });
+    await chrome.action.setTitle?.({ title: paused ? 'BYTE (Paused)' : 'BYTE' });
   } catch (e) {
     console.warn('BYTE: could not update the toolbar icon', e);
   }
   // Tabs BYTE gave their own accent tile (after a health failure) follow too.
   queueIcons(async () => {
     const icons = await loadTabIcons();
-    const accent = await accentHex();
+    const { accent, paused } = await accentState();
     for (const [tabId, kind] of icons) {
       if (kind !== 'accent') continue;
-      try { await setTabIcon(tabId, 'accent', accent); } catch (_) { icons.delete(tabId); } // closed meanwhile
+      try {
+        await setTabIcon(tabId, paused ? 'outline' : 'accent', accent);
+        await chrome.action.setTitle?.({ tabId, title: paused ? 'BYTE (Paused)' : 'BYTE' });
+      } catch (_) { icons.delete(tabId); } // closed meanwhile
     }
     await saveTabIcons();
   });
@@ -70,11 +77,12 @@ async function setTabIcon(tabId, kind, accent) {
 // Unqueued: call it only from inside a queueIcons job.
 async function applyTabHealth(tabId, health) {
   const icons = await loadTabIcons();
+  const { accent, paused } = await accentState();
   const kind = health.length ? 'outline' : 'accent';
   icons.set(tabId, kind);
   await saveTabIcons();
-  await setTabIcon(tabId, kind, kind === 'accent' ? await accentHex() : null); // rejects if the tab closed meanwhile
-  await chrome.action.setTitle?.({ tabId, title: ByteCore.healthTitle(health) });
+  await setTabIcon(tabId, paused || kind === 'outline' ? 'outline' : 'accent', accent); // rejects if the tab closed meanwhile
+  await chrome.action.setTitle?.({ tabId, title: paused ? 'BYTE (Paused)' : ByteCore.healthTitle(health) });
 }
 
 function setTabHealth(tabId, health) {
@@ -113,7 +121,8 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
     byte_theme: 'system',
     byte_count: 0,
     byte_grid_columns: 3,
-    byte_hide_thumbs: false,
+    byte_list_view: false,
+    byte_calm_titles: false,
     byte_hide_promos: true,
     byte_miniplayer: true,
   });
@@ -126,5 +135,5 @@ syncToolbarIcon();
 chrome.runtime.onStartup.addListener(syncToolbarIcon);
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && ByteCore.STORAGE.ACCENT in changes) syncToolbarIcon();
+  if (area === 'local' && (ByteCore.STORAGE.ACCENT in changes || ByteCore.STORAGE.PAUSED in changes)) syncToolbarIcon();
 });

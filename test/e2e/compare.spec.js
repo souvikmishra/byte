@@ -39,14 +39,14 @@ test.describe('popup port', () => {
     await expect.poll(() => yt.visibleShortsLinkCount(page)).toBe(0);
   });
 
-  test('highlight outlines visible thumbnails only', async ({ page, context, extension }) => {
+  test('highlight outlines the titles Calm titles works on, and only while asked', async ({ page, context, extension }) => {
     await yt.gotoYouTube(page, '/@YouTube/videos');
-    const thumb = page.locator('a.ytLockupViewModelContentImage').first();
-    await expect(thumb).toBeVisible();
+    const title = page.locator('a.ytLockupMetadataViewModelTitle').first();
+    await expect(title).toBeVisible();
 
     const ext = await connect(extension, context);
-    await send(ext, { type: 'HIGHLIGHT', feature: 'thumbs' });
-    await expect.poll(() => thumb.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('dashed');
+    await send(ext, { type: 'HIGHLIGHT', feature: 'titles' });
+    await expect.poll(() => title.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('dashed');
 
     await send(ext, { type: 'HIGHLIGHT', feature: null });
     await expect(page.locator('style#byte-highlight')).not.toBeAttached();

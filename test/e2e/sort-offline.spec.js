@@ -84,6 +84,8 @@ test('an open menu survives the bar being drawn again', async ({ page }) => {
   await page.evaluate(h => window.__more(h), MORE.map(lockup).join(''));
   await expect(page.locator('#byte-insight .byte-ib-toggle')).toContainText('10');
   await expect(page.locator('.byte-sort-menu')).toBeVisible();
+  const [sb, sm] = [await sortButton(page).boundingBox(), await page.locator('.byte-sort-menu').boundingBox()];
+  expect(Math.abs((sm.x + sm.width) - (sb.x + sb.width))).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.activeElement.textContent)).toBe('Newest first');
 });
 

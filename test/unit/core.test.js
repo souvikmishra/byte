@@ -743,6 +743,10 @@ test('compareSummary: what the health mask paused on this page is not claimed', 
     ['hides Shorts and promos', '3 videos per row', 'adds the channel bar']);
   // Junk in the list changes nothing.
   assert.deepEqual(Core.compareSummary(s, { health: [null, { feature: 'nope' }, 'grid'] }), Core.compareSummary(s));
+  // Page-specific filtering: watch and search don't claim grid or channel bar.
+  assert.deepEqual(Core.compareSummary(s, { page: 'watch' }), ['hides Shorts']);
+  assert.deepEqual(Core.compareSummary(s, { page: 'search' }), ['hides Shorts']);
+  assert.deepEqual(Core.compareSummary(s, { page: 'channel' }), ['hides Shorts', '3 videos per row']);
 });
 
 test('pageKind covers every kind', () => {

@@ -153,7 +153,7 @@ test('the map shows the feed as it is seen: sorted, with calm titles, and goes t
   expect(await blocks.evaluateAll(els => els.map(e => e.getAttribute('aria-label').split(',')[0]))).toEqual(now.map(titleOf));
   // First look lights what is on the first screen.
   const top = await page.evaluate(() => [...document.querySelectorAll('ytd-rich-item-renderer')].filter(c => { const r = c.getBoundingClientRect(); return r.height && r.top + r.height / 2 < innerHeight; }).length);
-  const lit = await blocks.evaluateAll(els => els.map(e => Number(e.style.getPropertyValue('--a')) > 0));
+  const lit = await blocks.evaluateAll(els => els.map(e => e.classList.contains('b1') || e.classList.contains('b2')));
   expect(lit).toEqual(lit.map((_, i) => i < top));
   await blocks.nth(20).click();
   await expect(page.locator(`[data-id="${now[20]}"] h3 a`)).toBeFocused();

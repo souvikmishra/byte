@@ -16,7 +16,7 @@ test('views: every way YouTube writes them in English, and nothing guessed', () 
   assert.deepEqual(['312 watching', '7,7 M de vistas', 'View full podcast', 'Desk Theory', ''].map(Core.parseViews), [null, null, null, null, null]);
 });
 test('age, in days', () => {
-  assert.deepEqual(['3 hours ago', '1 day ago', '2 weeks ago', '5 months ago', 'Streamed 14 years ago', 'Updated today', 'hace 3 días'].map(Core.parseAge), [0, 1, 14, 150, 5110, null, null]);
+  assert.deepEqual(['3 hours ago', '1 day ago', '2 weeks ago', '5 months ago', 'Streamed 14 years ago', '14y ago', '4mo ago', '2w ago', 'Updated today', 'hace 3 días'].map(Core.parseAge), [0, 1, 14, 150, 5110, 5110, 120, 14, null, null]);
 });
 test('the Analyze entry says where the feed is', () => {
   const at = (phase, more, ms) => Core.analyzeItem(phase, { videos: 1200, more, ms });
@@ -103,4 +103,22 @@ test('a channel is stopped from a video of its own, when there is one', () => {
   const v = (id, channel, several) => ({ id, channel, several });
   const plan = Core.curatePlan([v('a', '/@x', true), v('b', '/@x'), v('c', '/@x', true), v('d', '/@x')], new Set(), new Set(['/@x']));
   assert.deepEqual(plan, [{ act: 'stop', channel: '/@x', ids: ['a', 'b', 'c', 'd'], press: ['b', 'd', 'a', 'c'] }]);
+});
+
+test('unpickChannel keeps co-authors of a shared collab video picked', () => {
+  const collab = { id: 'v1', channel: '/@alpha', owners: ['/@alpha', '/@beta'], several: true };
+  const soloA = { id: 'v2', channel: '/@alpha', owners: ['/@alpha'] };
+  const feed = [collab, soloA];
+  const picks = Core.curatePicks();
+  Core.pickChannel(picks, '/@alpha', feed);
+  Core.pickChannel(picks, '/@beta', feed);
+  Core.unpickChannel(picks, '/@alpha', [collab, soloA]);
+  assert.equal(picks.channels.has('/@alpha'), false);
+  assert.equal(picks.channels.has('/@beta'), true);
+  assert.equal(Core.isPicked(picks, soloA), false);
+  assert.equal(Core.isPicked(picks, collab), true);
+  assert.equal(Core.pickedAs(picks, collab), 'stop');
+  Core.unpickChannel(picks, '/@beta', [collab]);
+  assert.equal(picks.channels.has('/@beta'), false);
+  assert.equal(Core.isPicked(picks, collab), false);
 });

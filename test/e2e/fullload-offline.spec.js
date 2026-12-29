@@ -79,7 +79,7 @@ test('Analyze feed loads the feed to its end in its card, which becomes the map'
   expect(errors).toEqual([]);
 });
 
-test('the button is on the card, moves to its corner, and shows when you point at it', async ({ page }) => {
+test('the button is on the card, moves to its corner, and stays visible as Stop while loading', async ({ page }) => {
   await feed(page, { total: 100000, batch: 6 });
   await openMenu(page);
   await expect(page.locator('.byte-tools-list .byte-go'), 'not in the list').toHaveCount(0);
@@ -94,12 +94,10 @@ test('the button is on the card, moves to its corner, and shows when you point a
   expect(now.x + now.width - b.x - b.width).toBeLessThan(16);
   expect(b.y - now.y).toBeLessThan(20);
   await page.mouse.move(200, 700);
-  await expect(go(page)).toHaveCSS('opacity', '0');
-  await say(page).hover();
   await expect(go(page)).toHaveCSS('opacity', '1');
 });
 
-test('Stop stops it, the same button goes on', async ({ page }) => {
+test('Stop stops it and opens the map so far; Load more keeps going', async ({ page }) => {
   const errors = await feed(page, { total: 100000, batch: 6 });
   await begin(page);
   await expect.poll(() => cards(page)).toBeGreaterThan(48);
@@ -108,11 +106,9 @@ test('Stop stops it, the same button goes on', async ({ page }) => {
   await expect(pinned(page)).toHaveCount(0);
   await expect.poll(async () => { const a = await cards(page); await page.evaluate(() => new Promise(r => setTimeout(r, 300))); return (await cards(page)) - a; }).toBe(0);
   const stopped = await cards(page);
-  await expect(say(page)).toHaveText(`Stopped. ${stopped} so far.`);
-  await expect(blocks(page)).toHaveCount(stopped);
-  await page.mouse.move(200, 700);
-  await expect(go(page), 'it stays in sight now').toHaveCSS('opacity', '1');
-  await page.getByRole('button', { name: 'Keep going' }).click();
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-partial')).toContainText(`Stopped. ${stopped} so far.`);
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-cells i')).toHaveCount(stopped);
+  await page.locator('.byte-face:not([inert])').getByRole('button', { name: 'Keep going' }).click();
   await expect.poll(() => cards(page)).toBeGreaterThan(stopped);
   await expect.poll(() => blocks(page).count()).toBeGreaterThan(stopped);
   expect(errors).toEqual([]);
@@ -156,20 +152,21 @@ test('from the keyboard: start, stop, go on, and end on the map', async ({ page 
   await busy(page);
   await expect(go(page), 'seen while it has the focus').toHaveCSS('opacity', '1');
   await page.keyboard.press('Enter');
-  await expect(say(page)).toContainText('Stopped.');
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-partial')).toContainText('Stopped.');
   await page.keyboard.press('Enter');
   await busy(page);
-  await expect(page.locator('.byte-map-ways')).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('.byte-map-cells')).toBeFocused();
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-ways:not(.byte-ghosts)')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-cells')).toBeFocused();
   expect(errors).toEqual([]);
 });
 
-test('pauses at 1,000 videos and asks', async ({ page }) => {
+test('pauses at 1,000 videos, shows the map so far, and offers Load more', async ({ page }) => {
   const errors = await feed(page, { total: 5000, batch: 200 });
   await begin(page);
-  await expect(say(page)).toContainText('Paused at 1,', { timeout: 15000 });
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-partial')).toContainText('Paused at 1,', { timeout: 15000 });
+  await expect(button(page)).toHaveAttribute('data-paused', '');
   const n = await cards(page);
-  await go(page).click();
+  await page.locator('.byte-face:not([inert])').getByRole('button', { name: 'Keep going' }).click();
   await expect.poll(() => cards(page)).toBeGreaterThan(n);
   expect(errors).toEqual([]);
 });
@@ -190,11 +187,11 @@ test('another page, or the bar turned off, ends it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('YouTube stops answering: it gives up and offers to go on', async ({ page }) => {
+test('YouTube stops answering: it shows the map so far and offers to try again', async ({ page }) => {
   await feed(page, { total: 100000, answer: false });
   await begin(page);
-  await expect(say(page)).toHaveText('YouTube stopped at 24.', { timeout: 16000 });
-  await expect(go(page)).toHaveAttribute('aria-label', 'Keep going');
+  await expect(page.locator('.byte-face:not([inert]) .byte-map-partial')).toContainText('YouTube stopped at 24.', { timeout: 16000 });
+  await expect(page.getByRole('button', { name: 'Keep going' })).toBeVisible();
   await expect(pinned(page)).toHaveCount(0);
 });
 
@@ -223,29 +220,44 @@ test('reduced motion: the same steps, nothing moves', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-// KIV-131: the card jumped open when the map came, and its blocks grew.
-test('from the first block to the map the card keeps its size, and nothing on it moves', async ({ page }) => {
-  const errors = await feed(page, { total: 240, batch: 30 });
+// Blocks keep one size while loading and into the map, with no dead gap under them;
+// once loaded, the card keeps its size as the map fades in over the placeholders.
+test('blocks keep one size into the map, with no dead gap, and the finish stays in place', async ({ page }) => {
+  const errors = await feed(page, { total: 173, batch: 30 });
   await begin(page);
   await still(page);
   await page.evaluate(() => {
-    const seen = window.__sizes = { card: new Set(), block: new Set(), choices: new Set() };
+    const seen = window.__sizes = { block: new Set(), finishChoices: new Set() };
     (function look() {
-      const see = document.querySelector('.byte-see').getBoundingClientRect(), face = document.querySelector('.byte-see > .byte-face:not([inert])'), at = sel => face.querySelector(sel).getBoundingClientRect();
-      seen.card.add(`${see.width} ${see.height}`);
-      seen.block.add(`${face.querySelector('.byte-map-cells i').offsetWidth} ${face.querySelector('.byte-map-cells i').offsetHeight}`);
-      seen.choices.add(Math.round(at('.byte-map-ways > *').top - see.top));
+      const see = document.querySelector('.byte-see')?.getBoundingClientRect(), face = document.querySelector('.byte-see > .byte-face:not([inert])');
+      if (!see || !face) return;
+      const cell = face.querySelector('.byte-map-cells i');
+      if (cell) seen.block.add(`${cell.offsetWidth} ${cell.offsetHeight}`);
+      if (face.hasAttribute('data-done') || !face.classList.contains('byte-load')) {
+        const firstChoice = face.querySelector('.byte-map-ways > *');
+        if (firstChoice) seen.finishChoices.add(Math.round(firstChoice.getBoundingClientRect().top - see.top));
+      }
       requestAnimationFrame(look);
     })();
   });
   await expect(page.locator('.byte-load .byte-ghosts')).toHaveAttribute('aria-hidden', 'true');
+  // No dead 108px empty void while only a few rows have loaded.
+  const earlyCellsH = await page.locator('.byte-load .byte-map-cells').evaluate(el => el.offsetHeight);
+  expect(earlyCellsH).toBeLessThan(80);
   await expect(page.locator('.byte-map:not(.byte-load)')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.byte-ghosts'), 'the places give way to the choices').toHaveCount(0);
   await expect(page.locator('.byte-map-pick')).toBeVisible();
   const sizes = await page.evaluate(() => Object.fromEntries(Object.entries(window.__sizes).map(([k, v]) => [k, [...v]])));
   for (const [what, all] of Object.entries(sizes)) expect(all, what).toHaveLength(1);
-  // All of it is inside the card.
-  expect(await page.evaluate(() => { const see = document.querySelector('.byte-see').getBoundingClientRect(); return document.querySelector('.byte-map-pick').getBoundingClientRect().bottom <= see.bottom - 10; })).toBe(true);
+  // Closing and reopening Tools renders the exact same card height (no snap).
+  await still(page);
+  const beforeClose = await page.locator('.byte-see').evaluate(el => Math.round(el.getBoundingClientRect().height));
+  await page.keyboard.press('Escape');
+  await button(page).click();
+  await expect(page.locator('.byte-map:not(.byte-load)')).toBeVisible();
+  await still(page);
+  const afterReopen = await page.locator('.byte-see').evaluate(el => Math.round(el.getBoundingClientRect().height));
+  expect(afterReopen).toBe(beforeClose);
   expect(errors).toEqual([]);
 });
 

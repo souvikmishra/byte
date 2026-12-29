@@ -33,6 +33,7 @@ const still = page => page.waitForFunction(() => !document.getAnimations().some(
 test('with the whole feed there, Tools shows its map, and pointing changes it at once', async ({ page }) => {
   const errors = await home(page);
   await button(page).click();
+  await still(page);
   await expect(page.locator('#byte-tool-analyze')).toContainText('Feed analyzed');
   await expect(page.locator('#byte-tool-analyze')).toContainText('Everything is loaded.');
   await expect(page.locator('.byte-map-cells i')).toHaveCount(60);
@@ -79,7 +80,7 @@ test('a click on a choice stays: looking at others, at the map or coming back la
   const errors = await home(page);
   await button(page).click();
   await still(page);
-  const pick = page.locator('.byte-map-pick'), HIDDEN = 'One has 312 views. Be number 313.', lit = () => page.locator('.byte-map-cells i').evaluateAll(b => b.map((c, i) => (Number(c.style.getPropertyValue('--a')) > 0 ? i : -1)).filter(i => i >= 0));
+  const pick = page.locator('.byte-map-pick'), HIDDEN = 'One has 312 views. Be number 313.', lit = () => page.locator('.byte-map-cells i').evaluateAll(b => b.map((c, i) => (c.classList.contains('b1') || c.classList.contains('b2') ? i : -1)).filter(i => i >= 0));
   await expect(way(page, 'First look')).toHaveAttribute('aria-pressed', 'true');
   const first = await pick.textContent();
   // Only looking: the map shows it, the button stays with the chosen one.
@@ -94,7 +95,8 @@ test('a click on a choice stays: looking at others, at the map or coming back la
   await way(page, 'Hidden').click();
   await expect(way(page, 'Hidden')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.byte-map-ways [aria-pressed="true"]')).toHaveCount(1);
-  await expect(pick).toHaveText('Curate it');
+  await expect(pick).toHaveText('See hidden gem');
+  await expect(page.locator('.byte-map-curate')).toBeVisible();
   await way(page, 'Oldest').hover();
   await expect(say(page)).toHaveText('One has waited 14 years for you.');
   await page.locator('.byte-map-cells i').nth(9).hover();
@@ -112,6 +114,7 @@ test('a click on a choice stays: looking at others, at the map or coming back la
 test('a block shows its whole title and goes to its video', async ({ page }) => {
   const errors = await home(page);
   await button(page).click();
+  await still(page);
   const foot = page.locator('.byte-map-foot');
   await page.locator('.byte-map-cells i').nth(4).hover();
   await expect(foot).toContainText(LONG);
@@ -208,7 +211,8 @@ test('all of it works from the keyboard', async ({ page }) => {
   await expect(way(page, 'Short ones')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.byte-map-pick').focus();
   await expect(say(page)).toHaveText('All 6 fit into 15 minutes.');
-  await expect(page.locator('.byte-map-pick')).toHaveText('Curate these 6');
+  await expect(page.locator('.byte-map-pick')).toHaveText('Jump to first match');
+  await expect(page.locator('.byte-map-curate')).toHaveText('Curate\u2026');
   await page.locator('.byte-map-ways button').first().focus();
   await page.keyboard.press('Shift+Tab');
   await focused('.byte-map-cells');

@@ -144,7 +144,7 @@ test('channel bar: the row is one button; it unfolds the ranked list, and the on
   await ones.click();
   await expect(ones).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#byte-insight-ones')).toBeVisible();
-  await expect(page.locator('#byte-insight-ones a')).toHaveText(ONES);
+  await expect(page.locator('#byte-insight-ones li > a')).toHaveText(ONES);
   await ones.click();
   await expect(ones).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#byte-insight-ones')).toBeHidden();
@@ -284,7 +284,7 @@ test('channel bar: keyboard focus on a ranked or one-video link survives a re-re
   await bar.locator('.byte-ib-ones-btn').click();
   await expect(page.locator('#byte-insight-ones')).toBeVisible();
   await page.keyboard.press('Tab'); // from the one-video toggle to the first name
-  const gamma = bar.locator('#byte-insight-ones a[href="/@gamma"]');
+  const gamma = bar.locator('#byte-insight-ones li > a[href="/@gamma"]');
   await expect(gamma).toBeFocused();
   await addCard('iota');
   await expect(bar.locator('.byte-ib-summary')).toContainText('9 channels');
@@ -307,7 +307,7 @@ test('channel bar: a focused one-video link keeps focus when its channel moves t
   await bar.locator('.byte-ib-ones-btn').click();
   await expect(page.locator('#byte-insight-ones')).toBeVisible();
   await page.keyboard.press('Tab'); // from the one-video toggle to the first name
-  await expect(bar.locator('#byte-insight-ones a[href="/@gamma"]')).toBeFocused();
+  await expect(bar.locator('#byte-insight-ones li > a[href="/@gamma"]')).toBeFocused();
   // A second gamma video: gamma leaves the one-video names for the ranked list.
   await page.evaluate(html => document.querySelector('#contents').insertAdjacentHTML('beforeend', html), card('gamma'));
   const ranked = bar.locator('.byte-rk[href="/@gamma"]');

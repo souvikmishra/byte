@@ -140,7 +140,7 @@ test('a channel with one video can be picked too', async ({ page }) => {
   await expect(page.locator('[data-byte-pick="stop"]')).toHaveCount(1);
 });
 
-test('removing hides them at once; Undo brings all of it back and YouTube hears nothing', async ({ page }) => {
+test('removing hides them at once; Undo brings all of it back into Review and YouTube hears nothing', async ({ page }) => {
   const errors = await home(page);
   const before = await page.locator('#byte-insight').textContent();
   await pick(page, 0, 3);
@@ -148,7 +148,8 @@ test('removing hides them at once; Undo brings all of it back and YouTube hears 
   await expect.poll(() => hidden(page)).toEqual([0, 3]);
   await expect(page.locator('#byte-insight')).toContainText('34 videos');
   await undo(page).click();
-  await expect(dock(page)).toHaveCount(0);
+  await expect(face(page, 'check')).toBeVisible();
+  await expect(yes(page)).toHaveText('Hold to remove 2 videos from Home');
   expect(await hidden(page)).toEqual([]);
   await expect.poll(() => page.locator('#byte-insight').textContent(), 'the bar counts them again').toContain('36 videos');
   expect(before).toContain('36 videos');
@@ -284,14 +285,16 @@ test('the review: a box per choice, and Keep on Home for each', async ({ page })
   await next(page).click();
   const review = face(page, 'check'), box = act => review.locator(`.byte-grp[data-act="${act}"]`);
   await expect(review.getByRole('heading', { level: 2 })).toHaveText('Review your picks');
-  await expect(box('less')).toContainText('Not interestedOnly these videos go. Their channels stay.');
-  await expect(box('stop')).toContainText('Don’t recommend channelThe channels leave Home. Subscriptions stay.');
+  await expect(box('less')).toContainText('Not interested (2)Only these videos go. Their channels stay.');
+  await expect(box('stop')).toContainText('Don’t recommend channel (2)The channels leave Home. Subscriptions stay.');
   await expect(yes(page)).toHaveText('Hold to remove 2 videos and 2 channels from Home');
   await expect(review.locator('> small a'), 'the only way to take it back later').toHaveAttribute('href', 'https://myactivity.google.com/');
-  // BYTE says you stay subscribed where it knows, and nothing where it doesn't.
-  await expect(dockRow(page, 'Channel ch1')).toContainText('You stay subscribed');
-  await expect(dockRow(page, 'Channel ch2')).toHaveText(/^\W*(C2|\w{0,2})Channel ch2\d+ videos on Home nowKeep on Home$/);
+  // Every channel row uses consistent Home count wording; header states Subscriptions stay.
+  await expect(dockRow(page, 'Channel ch1')).toContainText('on Home now');
+  await expect(dockRow(page, 'Channel ch2')).toHaveText(/^\W*(C2|\w{0,2})Channel ch2\d+ videos on Home nowKeep$/);
   await expect(dockRow(page, 'Channel ch1').getByRole('link', { name: 'Open channel: Channel ch1' })).toHaveAttribute('href', '/@ch1');
+  // Channel bar checkboxes are not active during Review.
+  await expect(page.locator('#byte-insight [role="checkbox"]')).toHaveCount(0);
   // Two edges: signs and pictures on one, words on the other; one line and one button per channel (KIV-126).
   const edges = sel => box('stop').locator(sel).evaluateAll(ns => [...new Set(ns.map(n => Math.round(n.getBoundingClientRect().left)))]);
   expect(await edges('.byte-sign, .byte-row > :first-child')).toHaveLength(1);
@@ -301,8 +304,8 @@ test('the review: a box per choice, and Keep on Home for each', async ({ page })
   await expect(yes(page)).toHaveText('Hold to remove 1 video and 2 channels from Home');
   await dockRow(page, 'Channel ch2').getByRole('button', { name: 'Keep on Home' }).click();
   await expect(yes(page)).toHaveText('Hold to remove 1 video and 1 channel from Home');
-  await expect(channel(page, 'ch2')).toHaveAttribute('aria-checked', 'false');
   await dock(page).getByRole('button', { name: 'Back' }).click();
+  await expect(channel(page, 'ch2')).toHaveAttribute('aria-checked', 'false');
   await expect(count(page, 'less')).toHaveText('1 video');
   await expect(count(page, 'stop')).toHaveText('1 channel');
   await next(page).click();
@@ -371,9 +374,10 @@ test('all of it works from the keyboard', async ({ page }) => {
   await page.keyboard.up('Enter');
   await expect(face(page, 'hold'), 'the same press does not undo it').toBeVisible();
   await key('Enter');
-  await expect(dock(page)).toHaveCount(0);
+  await expect(face(page, 'check'), 'Undo returns to Review with picks kept').toBeVisible();
   expect(await hidden(page)).toEqual([]);
-  await pick(page);
+  await key('Escape');
+  await expect(face(page, 'pick')).toBeVisible();
   await key('Escape');
   await expect(dock(page)).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -396,7 +400,7 @@ test('with more to load it offers Analyze first', async ({ page }) => {
   await expect(tools(page)).toHaveAttribute('data-busy', '');
 });
 
-test('the map’s chosen group starts it; Curate’s own card has no groups', async ({ page }) => {
+test('the map’s chosen group starts it; Top channels picks channels; discovery lenses keep Curate secondary', async ({ page }) => {
   await home(page);
   await tools(page).click();
   await still(page); // a scroll while the menu opens would move the row from under the pointer
@@ -404,8 +408,18 @@ test('the map’s chosen group starts it; Curate’s own card has no groups', as
   await expect(page.locator('.byte-face:not([inert]) button')).toHaveText(['Start picking']);
   await page.locator('#byte-tool-analyze').hover();
   await page.locator('.byte-map-ways button', { hasText: 'Short ones' }).click();
-  await page.locator('.byte-map-pick').click();
+  await expect(page.locator('.byte-map-pick')).toHaveText('Jump to first match');
+  await page.locator('.byte-map-curate').click();
   await expect(count(page, 'less')).toHaveText('4 videos');
+  await dock(page).getByRole('button', { name: 'Cancel' }).click();
+  // Top channels hands off the 3 channels as Don't recommend channel, not 28 videos.
+  await tools(page).click();
+  await still(page);
+  await page.locator('.byte-map-ways button', { hasText: 'Top channels' }).click();
+  await expect(page.locator('.byte-map-pick')).toHaveText('Curate these 3 channels');
+  await page.locator('.byte-map-pick').click();
+  await expect(count(page, 'stop')).toHaveText('3 channels');
+  await expect(count(page, 'less')).toHaveText('');
 });
 
 test('with less motion nothing falls or slides, and it works the same', async ({ page }) => {
@@ -667,43 +681,48 @@ test('Tell now skips the wait; the last card is a tick that leaves in 3 seconds 
   expect(errors).toEqual([]);
 });
 
-test('the cross closes the card at once and BYTE goes on; it comes back only with news (KIV-120)', async ({ page }) => {
+test('hold keeps Undo visible (no cross); work can minimize to Tools and returns on failure', async ({ page }) => {
   test.setTimeout(60000);
   await home(page);
   await pick(page, 0, 1);
   await remove(page);
-  const close = dock(page).locator('.byte-dk:not([inert])').getByRole('button', { name: 'Close. BYTE goes on without it' }), t0 = Date.now();
-  await close.click();
+  await expect(face(page, 'hold').locator('.byte-x')).toHaveCount(0);
+  // During sending (work), minimizing hides the dock and lights up Tools.
+  await page.evaluate(() => { window.__menu.delay = 400; });
+  await dock(page).getByRole('button', { name: 'Tell now' }).click();
+  await expect(face(page, 'work')).toBeVisible();
+  const min = face(page, 'work').getByRole('button', { name: 'Minimize. BYTE keeps telling YouTube' });
+  await min.click();
   await expect(dock(page)).toBeHidden();
+  await expect(tools(page)).toHaveAttribute('data-curating', '');
   await expect.poll(async () => (await pressed(page)).map(p => p[0]), { timeout: 15000 }).toEqual([id(0), id(1)]);
-  expect(Date.now() - t0, 'closing the card does not cut the undo time short').toBeGreaterThan(6000);
   await expect(dock(page)).toHaveCount(0);
   expect(await hidden(page)).toEqual([0, 1]);
-  // Now YouTube's menu has no such entry: the videos come back, and BYTE says so.
-  await page.evaluate(() => { window.__menu.labels = { stop: window.__menu.labels.stop }; });
+  // Failure brings the minimized dock back with Retry.
+  await page.evaluate(() => { window.__menu.labels = { stop: window.__menu.labels.stop }; window.__menu.delay = 60; });
   await pick(page, 3);
   await remove(page);
   await dock(page).getByRole('button', { name: 'Tell now' }).click();
-  await close.click();
-  await expect(dock(page)).toBeHidden();
   await expect(face(page, 'done')).toBeVisible({ timeout: 20000 });
   await expect(face(page, 'done')).toContainText('YouTube didn\u2019t take 1 video. It\u2019s back.');
+  await expect(face(page, 'done').getByRole('button', { name: 'Retry' })).toBeVisible();
   await expect(card(page, 3)).toBeVisible();
 });
 
-test('closed by mistake: Curate brings the card back, and Undo still works (KIV-120)', async ({ page }) => {
+test('minimized during work: Tools shows Show progress and restores the dock', async ({ page }) => {
   await home(page);
-  await pick(page, 0);
+  await page.evaluate(() => { window.__menu.delay = 800; });
+  await pick(page, 0, 1);
   await remove(page);
-  await dock(page).getByRole('button', { name: 'Close. BYTE goes on without it' }).click();
+  await dock(page).getByRole('button', { name: 'Tell now' }).click();
+  await expect(face(page, 'work')).toBeVisible();
+  await face(page, 'work').getByRole('button', { name: 'Minimize. BYTE keeps telling YouTube' }).click();
   await expect(dock(page)).toBeHidden();
   await tools(page).click();
   await tab(page).click();
+  await expect(page.locator('.byte-cta')).toHaveText('Show progress');
   await page.locator('.byte-cta').click();
-  await expect(undo(page)).toBeVisible();
-  await undo(page).click();
-  await expect(card(page, 0)).toBeVisible();
-  expect(await pressed(page)).toEqual([]);
+  await expect(dock(page)).toBeVisible();
 });
 
 // KIV-118: each channel of a video by itself. The first is YouTube's to press; the others are only
@@ -739,6 +758,29 @@ test('a video made by several channels has a button for each, and each is chosen
   for (const name of ['Harbor Lane', 'Copper Studio', 'Channel ch4']) { await page.keyboard.press('ArrowDown'); await expect(chip(page, name)).toBeFocused(); }
   await page.keyboard.press('ArrowDown');
   await expect(ask(page, 'less')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('keeping one co-author of a collab video in Review preserves the other co-author', async ({ page }) => {
+  const errors = await home(page, { special: { 5: 'Harbor Lane and 2 more' } });
+  await several(page, CREW);
+  await pick(page);
+  await pointAt(page, card(page, 5));
+  await chip(page, 'Harbor Lane').click();
+  await chip(page, 'Copper Studio').click();
+  await expect(count(page, 'stop')).toHaveText('2 channels');
+  await next(page).click();
+  await expect(dockRow(page, 'Harbor Lane')).toBeVisible();
+  await expect(dockRow(page, 'Copper Studio')).toBeVisible();
+  await dockRow(page, 'Harbor Lane').getByRole('button', { name: 'Keep on Home' }).click();
+  await expect(face(page, 'check')).toBeVisible();
+  await expect(dockRow(page, 'Harbor Lane')).toHaveCount(0);
+  await expect(dockRow(page, 'Copper Studio')).toBeVisible();
+  await expect(yes(page)).toHaveText('Hold to remove 1 channel from Home');
+  await expect(card(page, 5)).toHaveAttribute('data-byte-pick', 'stop');
+  await dockRow(page, 'Copper Studio').getByRole('button', { name: 'Keep on Home' }).click();
+  await expect(face(page, 'pick')).toContainText('Point at a video to choose.');
+  await expect(card(page, 5)).not.toHaveAttribute('data-byte-pick');
   expect(errors).toEqual([]);
 });
 
@@ -848,15 +890,15 @@ test('Undo and Stop hold for a guest channel too: nothing is sent (KIV-118)', as
   await chip(page, 'Copper Studio').click();
   await remove(page);
   await undo(page).click();
+  await expect(face(page, 'check')).toBeVisible();
   await expect(card(page, 5)).toBeVisible();
   expect(loads).toEqual([]);
-  // Stop while a page is loading.
+  // Stop while a page is loading (pick is still preserved in Review after Undo).
   let open; const held = new Promise(r => { open = r; });
   await page.route('**/watch?v=copper00001', async r => { await held; await r.fulfill({ contentType: 'text/html', body: '' }).catch(() => {}); });
-  await pick(page);
-  await pointAt(page, card(page, 5));
-  await chip(page, 'Copper Studio').click();
-  await remove(page);
+  await agree(page);
+  await away(page);
+  await expect(face(page, 'hold')).toBeVisible();
   await dock(page).getByRole('button', { name: 'Tell now' }).click();
   await expect.poll(() => loads.length).toBe(1);
   await dock(page).getByRole('button', { name: 'Stop' }).click();
@@ -866,7 +908,7 @@ test('Undo and Stop hold for a guest channel too: nothing is sent (KIV-118)', as
   expect(await page.evaluate(() => window.__codes)).toEqual([]);
 });
 
-test('after Remove, the keyboard and a screen reader: each step is said, Escape is the cross, and focus goes back to Tools (KIV-120)', async ({ page }) => {
+test('after Remove, Escape during hold triggers Undo safely; after done, Escape closes and returns focus to Tools', async ({ page }) => {
   const errors = await home(page);
   await pick(page, 0);
   const said = dock(page).locator('.byte-heard');
@@ -878,15 +920,12 @@ test('after Remove, the keyboard and a screen reader: each step is said, Escape 
   await page.keyboard.up('Enter');
   await expect(said).toHaveText('1 video gone. YouTube isn\u2019t told yet. You have 8 seconds to undo');
   await expect(undo(page)).toBeFocused();
+  // Escape in hold safely undoes back to Review (never commits invisibly).
   await page.keyboard.press('Escape');
-  await expect(dock(page)).toBeHidden();
-  await expect(tools(page)).toBeFocused();
-  await expect(page.locator('.byte-tools'), 'focus alone opens nothing').toHaveCount(0);
-  await expect.poll(() => pressed(page), { timeout: 15000 }).toEqual([[id(0), LABELS.less]]);
-  // To the end: the last card is said, and Escape leaves it.
-  await expect(dock(page)).toHaveCount(0);
-  await pick(page, 1);
-  await next(page).click();
+  await expect(face(page, 'check')).toBeVisible();
+  await expect(card(page, 0)).toBeVisible();
+  expect(await pressed(page)).toEqual([]);
+  // Hold again and Tell now -> done -> Escape leaves and returns focus to Tools.
   await yes(page).focus();
   await page.keyboard.down('Enter');
   await expect(face(page, 'hold')).toBeVisible();
@@ -898,6 +937,22 @@ test('after Remove, the keyboard and a screen reader: each step is said, Escape 
   await page.keyboard.press('Escape');
   await expect(dock(page)).toHaveCount(0);
   await expect(tools(page)).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('List view Review hides thumbnails, and Pause preserves active Curate picks', async ({ page }) => {
+  const errors = await home(page, { stored: { byte_list_view: true } });
+  await pick(page, 0, 1);
+  // Pausing BYTE suspends Curate visually without wiping picks.
+  await page.evaluate(() => window.__change({ byte_paused: true }));
+  await expect(dock(page)).toBeHidden();
+  await expect(page.locator('#byte-insight')).toHaveCount(0);
+  await page.evaluate(() => window.__change({ byte_paused: false }));
+  await expect(dock(page)).toBeVisible();
+  await expect(count(page, 'less')).toHaveText('2 videos');
+  await next(page).click();
+  await expect(face(page, 'check').locator('.byte-row-vid')).toHaveCount(2);
+  await expect(face(page, 'check').locator('.byte-grp[data-act="less"] img')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

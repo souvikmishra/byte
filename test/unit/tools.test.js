@@ -61,9 +61,10 @@ test('facts most cards did not give are left out, and an empty feed says nothing
 });
 test('a long feed gets a finer map, not a taller one', () => {
   const height = n => { const c = Core.mapColumns(n); return Math.ceil(n / c) * 12 * Core.FEED_MAP.COLUMNS / c; };
-  assert.equal(Core.mapColumns(241), Core.FEED_MAP.COLUMNS, 'a whole Home');
-  assert.equal(Core.mapColumns(310), Core.mapColumns(600), 'in steps: a batch does not shuffle the blocks');
-  for (const n of [241, 264, 265, 303, 500, 608, 1000, 2900]) assert.ok(height(n) < 160, `${n}: ${height(n)}`);
+  assert.equal(Core.mapColumns(60), Core.FEED_MAP.COLUMNS);
+  for (const n of [241, 321, 384]) assert.equal(Core.mapColumns(n), Core.loadColumns(1), `a whole Home of ${n}: the blocks it loaded with (KIV-131)`);
+  assert.equal(Core.mapColumns(385), Core.mapColumns(600), 'in steps: a batch does not shuffle the blocks');
+  for (const n of [241, 264, 265, 303, 500, 608, 1000, 2900]) assert.ok(height(n) <= Core.FEED_MAP.ROOM, `${n}: ${height(n)}`);
 });
 
 test('loading: the blocks come as one even stream, whatever way the videos arrive', () => {
@@ -82,7 +83,7 @@ test('loading: the blocks come as one even stream, whatever way the videos arriv
     assert.ok(Math.max(...gaps) <= most, `${name}: longest pause ${Math.max(...gaps)}`);
     assert.ok(last - arrive.at(-1)[0] < 2600, `${name}: never far behind (${last - arrive.at(-1)[0]})`);
   }
-  assert.equal(Core.loadColumns(34), Core.loadColumns(600), 'and no block moves to another place');
+  assert.equal(Core.loadColumns(34), Core.loadColumns(384), 'and no block moves to another place');
 });
 
 test('whose video a card made by several channels is', () => {

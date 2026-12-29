@@ -1785,9 +1785,19 @@
     .byte-map-cells:focus-visible { outline: 2px solid var(--byte-ink); outline-offset: 4px; border-radius: 4px; }
     @media (forced-colors: active) { .byte-map-cells { forced-color-adjust: none; } }
     .byte-load .byte-map-say { display: flex; align-items: center; padding-right: 34px; white-space: pre; }
-    .byte-load .byte-map-cells { align-content: start; min-height: 132px; cursor: default; } /* 11 rows: about a whole Home */
+    /* While loading the card has the size it will have: room for the blocks, and the
+       places of the choices and the button under them (KIV-131). */
+    .byte-room .byte-map-cells { align-content: start; min-height: ${Core.FEED_MAP.ROOM}px; }
+    .byte-room .byte-map-foot { display: flex; flex-direction: column; }
+    .byte-room .byte-map-pick { flex: none; margin-top: auto; }
+    .byte-load .byte-map-cells { cursor: default; }
+    .byte-ghosts > span { padding: 9px 8px 7px; }
+    .byte-ghosts i { display: block; border-radius: 5px; background: var(--byte-tint); }
+    .byte-ghosts i:first-child { height: 30px; }
+    .byte-ghosts i:last-child { width: 56%; height: 7px; margin: 12px 0 5px; }
+    .byte-map-foot > .byte-ghosts:not(:only-of-type, :first-child) { position: absolute; inset: 0 0 auto; pointer-events: none; } /* leaving, over the choices */
     .byte-load .byte-map-cells i { pointer-events: none; }
-    .byte-load-note { height: 17px; margin: 12px 0 4px; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
+    .byte-load-note { display: grid; place-items: center; height: 34px; margin: 12px 0 0; text-align: center; text-wrap: balance; font: 400 12.5px/17px -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, sans-serif; color: var(--byte-ink2); }
     .byte-ok { flex: none; box-sizing: border-box; width: 20px; height: 20px; margin-right: 8px; padding: 3px; border-radius: 50%; background: var(--byte-ring); fill: none; stroke: var(--byte-on, #000); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
     /* Under the map: a little map for each choice, and the button. The video you
        point at takes their place, so nothing moves. */
@@ -1795,7 +1805,7 @@
     .byte-map-foot[data-at] > :not(.byte-map-info) { opacity: 0; }
     .byte-map-ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 -6px; }
     .byte-map-ways button { padding: 9px 8px 7px; border-radius: 10px; color: var(--byte-ink2); font-weight: 500; font-size: 12.5px; line-height: 17px; text-align: left; white-space: nowrap; }
-    .byte-map-ways svg { display: block; width: 100%; height: auto; margin-bottom: 7px; }
+    .byte-map-ways svg { display: block; width: 100%; height: 30px; margin-bottom: 7px; }
     .byte-map-ways .byte-off { fill: color-mix(in srgb, var(--byte-ink2) 26%, var(--byte-pop)); }
     .byte-map-ways .byte-on { fill: color-mix(in srgb, var(--byte-ink) 82%, var(--byte-pop)); }
     .byte-map-ways button[data-look] { background: var(--byte-tint); color: var(--byte-ink); }
@@ -2116,17 +2126,20 @@
   // ── The loading screen ──
   function setColumns(cells, columns) {
     cells.style.setProperty('grid-template-columns', `repeat(${columns}, 1fr)`);
-    cells.style.setProperty('--byte-cell', `${(12 * Core.FEED_MAP.COLUMNS / columns).toFixed(2)}px`);
+    cells.style.setProperty('--byte-cell', `${Core.mapCell(columns).toFixed(2)}px`);
   }
 
   function loadFace() {
     tools.cells = el('div', { class: 'byte-map-cells', 'aria-hidden': 'true' });
-    return el('div', { class: 'byte-map byte-load' }, [el('p', { class: 'byte-map-say' }), tools.cells, el('p', { class: 'byte-load-note' })]);
+    return el('div', { class: 'byte-map byte-load byte-room' }, [el('p', { class: 'byte-map-say' }), tools.cells, el('div', { class: 'byte-map-foot' }, [
+      el('div', { class: 'byte-map-ways byte-ghosts', 'aria-hidden': 'true' }, Array.from({ length: Core.FEED_MAP.WAYS }, () => el('span', null, [el('i'), el('i')]))),
+      el('p', { class: 'byte-load-note' }),
+    ])]);
   }
 
   // `still`: the videos that were there already, so their blocks just are too.
   function tellLoad(still) {
-    const { phase } = load, view = loadView(), face = tools.cells.parentNode, [say, , note] = face.children;
+    const { phase } = load, view = loadView(), face = tools.cells.parentNode, say = face.firstChild, note = face.querySelector('.byte-load-note');
     layBlocks(barTotals.videos, still);
     setStart(phase === 'busy' || phase === 'done' ? phase : 'stopped');
     const words = view.lead.join('');
@@ -2142,8 +2155,6 @@
         // One wave of colour through every block, from the top left corner, once the last has come.
         const wait = hurryBlocks(), { columns } = tools.flow, ring = { backgroundColor: 'var(--byte-ring)' };
         [...tools.cells.children].forEach((c, k) => move(c, [{}, ring], { duration: 300, delay: wait + Math.min(900, (k % columns) * 14 + Math.floor(k / columns) * 22), fill: 'forwards' }));
-        // The map's blocks may be larger: these fade, and come back as those.
-        if (Core.mapColumns(barTotals.videos) !== columns) move(tools.cells, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: L.DONE_MS - 170, fill: 'forwards' });
       }
     }
   }
@@ -2183,10 +2194,13 @@
     return left / rate;
   }
 
-  // The same blocks become the map: they never leave, the rest arrives around them.
+  // The same blocks become the map: they never leave or change size, and neither does
+  // the card. The choices and the button fade in where their places were (KIV-131).
   function becomeMap() {
-    const { see } = tools, was = tools.cells.parentNode, h = see.offsetHeight, have = [...tools.cells.children], columns = Core.mapColumns(have.length), resized = columns !== tools.flow.columns;
-    const face = mapFace(have);
+    const { see } = tools, was = tools.cells.parentNode, h = see.offsetHeight, have = [...tools.cells.children], { columns } = tools.flow, ghosts = was.querySelector('.byte-ghosts');
+    const face = mapFace(have, columns), foot = face.querySelector('.byte-map-foot'), some = !!foot.querySelector('.byte-map-ways');
+    face.classList.toggle('byte-room', some); // with nothing to choose there is nothing to keep room for
+    if (some) foot.style.setProperty('min-height', `${ghosts.parentNode.offsetHeight}px`);
     tools.cells = null;
     face.classList.add('byte-face');
     face.style.setProperty('width', `${tools.width}px`);
@@ -2197,9 +2211,12 @@
       for (const a of c.getAnimations()) a.cancel();
       if (c.style.getPropertyValue('--a') !== '1') move(c, [{ backgroundColor: 'var(--byte-ring)' }, {}], { duration: 420, delay: (k % columns) * 7, easing: 'ease-out' });
     }
-    if (resized) move(face.querySelector('.byte-map-cells'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
-    move(see, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 420 });
-    [['say', 0], ['foot', 140]].forEach(([part, delay]) => move(face.querySelector(`.byte-map-${part}`), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }));
+    if (h !== face.offsetHeight) move(see, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 420 });
+    move(face.querySelector('.byte-map-say'), [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+    if (!some) return;
+    [...foot.querySelectorAll('.byte-map-ways > *, .byte-map-pick')].forEach((n, i) => move(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 60 + i * 30 }));
+    foot.append(ghosts);
+    if (move(ghosts, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: 60, fill: 'both' })) setTimeout(() => ghosts.remove(), 380); else ghosts.remove();
   }
 
   const cardId = card => /[?&]v=([\w-]{1,20})/.exec(card.querySelector(Core.CARD_FACTS.link)?.getAttribute('href') || '')?.[1] || '';
@@ -2260,21 +2277,21 @@
 
   // One of the map's choices as a small picture: its videos where they are in the feed.
   function littleMap(lit) {
-    const n = lit.length, columns = n < 120 ? Math.ceil(Math.sqrt(n * 1.9)) : Core.mapColumns(n), of = new Map(); // strength -> its blocks
+    const n = lit.length, columns = Math.ceil(Math.sqrt(n * 1.9)), of = new Map(); // strength -> its blocks
     lit.forEach((a, i) => of.set(a, `${of.get(a) || ''}M${(i % columns) * 17 + 1.6} ${Math.floor(i / columns) * 12 + 1.4}h13.8v9.2h-13.8z`));
-    const svg = svgEl('svg', { viewBox: `0 0 ${columns * 17} ${Math.ceil(n / columns) * 12}`, 'aria-hidden': 'true' });
+    const svg = svgEl('svg', { viewBox: `0 0 ${columns * 17} ${Math.ceil(n / columns) * 12}`, preserveAspectRatio: 'xMinYMin', 'aria-hidden': 'true' });
     for (const [a, d] of of) svg.append(svgEl('path', { class: a ? 'byte-on' : 'byte-off', d, ...(a ? { opacity: Math.max(a, 0.55) } : {}) }));
     return svg;
   }
 
   let mapWay = ''; // the choice last clicked: it is there again next time
 
-  // `have`: the loading screen's blocks, which become the map's.
-  function mapFace(have = []) {
+  // `have`: the loading screen's blocks, which become the map's, in its columns.
+  function mapFace(have = [], laid = 0) {
     const feed = readFeed();
     const above = feed.filter(v => { const r = v.card.getBoundingClientRect(); return r.height > 0 && r.top + scrollY + r.height / 2 < innerHeight; }).length;
     const ways = Core.feedLenses(feed, above);
-    const columns = Core.mapColumns(feed.length), say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
+    const columns = laid || Core.mapColumns(feed.length), say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
     // One stop for Tab; the arrows move from block to block, Enter goes to the video.
     const cells = el('div', { class: 'byte-map-cells', role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' }, feed.map((v, i) => {
       const block = have[i] || el('i');

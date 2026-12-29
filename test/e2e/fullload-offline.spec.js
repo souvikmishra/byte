@@ -223,6 +223,32 @@ test('reduced motion: the same steps, nothing moves', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+// KIV-131: the card jumped open when the map came, and its blocks grew.
+test('from the first block to the map the card keeps its size, and nothing on it moves', async ({ page }) => {
+  const errors = await feed(page, { total: 240, batch: 30 });
+  await begin(page);
+  await still(page);
+  await page.evaluate(() => {
+    const seen = window.__sizes = { card: new Set(), block: new Set(), choices: new Set() };
+    (function look() {
+      const see = document.querySelector('.byte-see').getBoundingClientRect(), face = document.querySelector('.byte-see > .byte-face:not([inert])'), at = sel => face.querySelector(sel).getBoundingClientRect();
+      seen.card.add(`${see.width} ${see.height}`);
+      seen.block.add(`${face.querySelector('.byte-map-cells i').offsetWidth} ${face.querySelector('.byte-map-cells i').offsetHeight}`);
+      seen.choices.add(Math.round(at('.byte-map-ways > *').top - see.top));
+      requestAnimationFrame(look);
+    })();
+  });
+  await expect(page.locator('.byte-load .byte-ghosts')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.byte-map:not(.byte-load)')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.byte-ghosts'), 'the places give way to the choices').toHaveCount(0);
+  await expect(page.locator('.byte-map-pick')).toBeVisible();
+  const sizes = await page.evaluate(() => Object.fromEntries(Object.entries(window.__sizes).map(([k, v]) => [k, [...v]])));
+  for (const [what, all] of Object.entries(sizes)) expect(all, what).toHaveLength(1);
+  // All of it is inside the card.
+  expect(await page.evaluate(() => { const see = document.querySelector('.byte-see').getBoundingClientRect(); return document.querySelector('.byte-map-pick').getBoundingClientRect().bottom <= see.bottom - 10; })).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 // KIV-114: the blocks came in fits and starts, some before earlier ones.
 test('the blocks come in order, one after the other, and stay where they are', async ({ page }) => {
   await feed(page, { total: 200, batch: 24 });

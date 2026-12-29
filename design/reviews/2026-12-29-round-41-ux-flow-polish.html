@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 41, 29 Dec 2026: UX flow polish across Curate, Analyze, and the Channel bar</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #0b0b0c;
+  --page-ink: #ececef;
+  --page-ink2: #9c9ca4;
+  --page-line: #26262b;
+  --accent: #C6F135;
+  --on-accent: #141414;
+  --ring: #C6F135;
+  --pop: #1f1f23;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+body[data-theme="light"] {
+  color-scheme: light;
+  --page: #f4f4f5;
+  --page-ink: #18181b;
+  --page-ink2: #5c5c66;
+  --page-line: #dcdce0;
+  --ring: color-mix(in srgb, var(--accent) 82%, #000);
+  --pop: #ffffff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--page-ink);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+main { max-width: 1440px; margin: 0 auto; padding: 36px 28px 96px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 10px; text-wrap: balance; }
+h2 { font-size: 20px; margin: 48px 0 6px; }
+h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; color: var(--page-ink); }
+p.lead { margin: 0 0 12px; max-width: 78ch; color: var(--page-ink2); text-wrap: pretty; }
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ring) 20%, transparent);
+  color: var(--page-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.switches {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  padding: 12px 0;
+  margin-top: 16px;
+  background: var(--page);
+  border-bottom: 1px solid var(--page-line);
+}
+.sw { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--page-ink2); }
+.seg { display: inline-flex; border: 1px solid var(--page-line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--page-ink); font: inherit; padding: 5px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--page-ink); color: var(--page); }
+.dots { display: inline-flex; gap: 6px; }
+.dots button {
+  width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent;
+  background-clip: padding-box; cursor: pointer; padding: 0;
+}
+.dots button[aria-pressed="true"] { border-color: var(--page-ink); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 20px; margin-top: 14px; }
+.panel {
+  border: 1px solid var(--page-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--yt-bg, #0f0f0f);
+  display: flex;
+  flex-direction: column;
+}
+.panel-head {
+  padding: 12px 16px;
+  background: var(--page);
+  border-bottom: 1px solid var(--page-line);
+}
+.panel-head p { margin: 2px 0 0; font-size: 13px; color: var(--page-ink2); }
+
+/* YouTube surface tokens */
+.yt {
+  --yt-bg: #0f0f0f;
+  --yt-ink: #f1f1f1;
+  --yt-ink2: #aaaaaa;
+  --yt-line: rgba(255, 255, 255, .11);
+  --yt-tint: rgba(255, 255, 255, .07);
+  --yt-tint2: rgba(255, 255, 255, .13);
+  background: var(--yt-bg);
+  color: var(--yt-ink);
+  padding: 20px;
+  flex: 1;
+  position: relative;
+}
+body[data-theme="light"] .yt {
+  --yt-bg: #ffffff;
+  --yt-ink: #0f0f0f;
+  --yt-ink2: #606060;
+  --yt-line: rgba(0, 0, 0, .1);
+  --yt-tint: rgba(0, 0, 0, .05);
+  --yt-tint2: rgba(0, 0, 0, .09);
+}
+
+/* Mock video card */
+.cards-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { position: relative; }
+.thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #3c5749, #22303c);
+}
+.thumb.collab { background: linear-gradient(135deg, #6e5a2b, #3a3320); }
+.thumb-art {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font: 700 18px/1.2 inherit; color: rgba(255, 255, 255, .28);
+  letter-spacing: .04em;
+  user-select: none;
+}
+.meta { margin-top: 8px; font-size: 13.5px; line-height: 1.35; }
+.meta b { display: block; font-weight: 600; color: var(--yt-ink); }
+.meta span { color: var(--yt-ink2); font-size: 12.5px; }
+
+/* Section 1: Card overlay variants */
+.ask-cur {
+  position: absolute; left: 0; right: 0; top: 0;
+  padding: 8px; display: flex; flex-direction: column; gap: 6px;
+}
+.ask-btn {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 6px 12px 6px 10px; border: 0; border-radius: 12px;
+  background: rgba(20, 20, 22, .94); color: #fff; font: 600 12.5px/16px inherit;
+  text-align: left; cursor: pointer; width: 100%;
+}
+.ask-btn small { display: block; font-weight: 400; font-size: 11.5px; color: #c4c4ca; }
+.ask-btn[data-on="true"] { background: var(--ring); color: var(--on-accent); }
+.ask-btn[data-on="true"] small { color: inherit; opacity: .82; }
+.ic {
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .15);
+  font-size: 12px;
+}
+.ask-btn[data-on="true"] .ic { background: rgba(0, 0, 0, .14); }
+
+/* Variant A: Bottom scrim dock inside thumbnail */
+.ask-a {
+  position: absolute; inset: auto 0 0;
+  padding: 24px 8px 8px;
+  background: linear-gradient(to top, rgba(12, 12, 14, .92) 45%, rgba(12, 12, 14, .55) 80%, transparent);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.ask-a-row { display: flex; gap: 5px; }
+.ask-a .pill {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 10px 0 6px; border: 0; border-radius: 99px;
+  background: rgba(30, 30, 34, .92); color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14);
+  font: 600 12px/1 inherit; cursor: pointer; white-space: nowrap; overflow: hidden;
+}
+.ask-a .pill span { overflow: hidden; text-overflow: ellipsis; }
+.ask-a .pill:hover { background: #383840; }
+.ask-a .pill[data-on="true"] { background: var(--ring); color: var(--on-accent); box-shadow: none; }
+.ask-a .chips {
+  display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px;
+}
+.ask-a .chip {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: 28px; padding: 0 10px 0 4px; border: 0; border-radius: 99px;
+  background: rgba(30, 30, 34, .92); color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14);
+  font: 600 12px/1 inherit; cursor: pointer;
+}
+.ask-a .chip:hover { background: #383840; }
+.ask-a .chip[data-on="true"] { background: var(--ring); color: var(--on-accent); }
+.av {
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: #475569; color: #fff; font-size: 9px; font-weight: 700;
+}
+
+/* Variant B: Split corner toolbar */
+.ask-b {
+  position: absolute; top: 8px; right: 8px;
+  display: inline-flex; padding: 3px; gap: 3px; border-radius: 99px;
+  background: rgba(20, 20, 22, .92);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .12);
+}
+.ask-b button {
+  height: 28px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: transparent; color: #fff; font: 600 12px/1 inherit; cursor: pointer;
+}
+.ask-b button:hover { background: rgba(255, 255, 255, .14); }
+.ask-b button[data-on="true"] { background: var(--ring); color: var(--on-accent); }
+
+/* Section 2 & 3: Analyze card */
+.pop-card {
+  width: 440px; max-width: 100%;
+  border-radius: 14px; padding: 18px 18px 14px;
+  background: var(--pop); color: var(--yt-ink);
+  box-shadow: 0 0 0 1px var(--yt-line), 0 18px 44px -14px rgba(0, 0, 0, .5);
+}
+.map-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.map-say { margin: 0; font: 500 16px/22px inherit; font-variant-numeric: tabular-nums; }
+.map-say b { color: var(--ring); font-weight: 600; }
+.stop-pill {
+  height: 26px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: var(--yt-tint2); color: var(--yt-ink);
+  font: 600 12px/1 inherit; cursor: pointer;
+}
+.blocks {
+  display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin: 10px 0 12px;
+}
+.blocks i { height: 9px; border-radius: 2px; background: var(--yt-tint2); display: block; }
+.blocks i.lit { background: var(--ring); }
+.blocks i.mid { background: color-mix(in srgb, var(--ring) 55%, var(--yt-tint2)); }
+.ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ways button {
+  padding: 8px 6px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--yt-ink2); font: 500 12px/16px inherit; text-align: left; cursor: pointer;
+}
+.ways button[aria-pressed="true"] { background: var(--yt-tint2); color: var(--yt-ink); }
+.mini { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.5px; margin-bottom: 6px; }
+.mini s { height: 4px; border-radius: 1px; background: var(--yt-tint2); display: block; text-decoration: none; }
+.ways button[aria-pressed="true"] .mini s.on { background: var(--ring); }
+.mini s.on { background: var(--yt-ink); }
+.act-row { display: flex; gap: 6px; margin-top: 12px; }
+.btn-prim {
+  flex: 1; height: 34px; border: 0; border-radius: 10px;
+  background: var(--yt-tint2); color: var(--yt-ink); font: 600 13px/1 inherit; cursor: pointer;
+}
+.btn-sec {
+  height: 34px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: var(--yt-tint); color: var(--yt-ink2); font: 500 12.5px/1 inherit; cursor: pointer;
+}
+.partial-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 10px; padding: 7px 10px; border-radius: 9px;
+  background: var(--yt-tint); font-size: 12px; color: var(--yt-ink2);
+}
+.partial-strip strong { color: var(--yt-ink); }
+.partial-strip button {
+  height: 24px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: var(--ring); color: var(--on-accent); font: 600 12px/1 inherit; cursor: pointer;
+}
+
+/* Section 4: Review sheet */
+.dock {
+  width: 448px; max-width: 100%; border-radius: 22px; padding: 14px 14px 16px;
+  background: var(--pop); color: var(--yt-ink);
+  box-shadow: 0 0 0 1px var(--yt-line), 0 18px 44px -12px rgba(0, 0, 0, .5);
+}
+.dock-hd { display: flex; align-items: center; justify-content: center; position: relative; height: 30px; margin-bottom: 10px; }
+.dock-hd b { font-size: 16px; font-weight: 600; }
+.grp { padding: 12px 14px; border-radius: 16px; background: var(--yt-tint); margin-top: 10px; }
+.grp-top { display: flex; align-items: center; gap: 10px; }
+.grp-top .sign {
+  width: 30px; height: 30px; border-radius: 50%; background: var(--ring); color: var(--on-accent);
+  display: grid; place-items: center; font-weight: 700; flex: none;
+}
+.grp-top h4 { margin: 0; font-size: 14.5px; font-weight: 600; }
+.grp-top .cnt { color: var(--yt-ink2); font-weight: 500; font-size: 13px; margin-left: 4px; }
+.grp-top p { margin: 1px 0 0; font-size: 12px; color: var(--yt-ink2); }
+.film-wrap { position: relative; margin: 10px -14px 0; }
+.film-wrap::after {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 42px; pointer-events: none;
+  background: linear-gradient(to left, var(--pop), transparent);
+}
+.film { display: flex; gap: 8px; overflow-x: auto; padding: 2px 14px; scrollbar-width: none; }
+.vd { flex: none; width: 136px; }
+.vd-pic { position: relative; height: 76px; border-radius: 9px; background: linear-gradient(135deg, #6e3636, #3b2226); overflow: hidden; }
+.vd-keep {
+  position: absolute; top: 5px; right: 5px; height: 22px; padding: 0 8px; border: 0; border-radius: 99px;
+  background: rgba(0, 0, 0, .74); color: #fff; font: 600 11.5px/1 inherit; cursor: pointer;
+}
+.vd small { display: block; margin-top: 4px; font-size: 12px; color: var(--yt-ink2); line-height: 1.3; }
+.list-row {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 7px 0; border-top: 1px solid var(--yt-line);
+}
+.list-row:first-of-type { border-top: 0; margin-top: 6px; }
+.list-row .idx { font-size: 12px; color: var(--yt-ink2); text-align: center; font-variant-numeric: tabular-nums; }
+.list-row b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-row small { display: block; font-size: 12px; color: var(--yt-ink2); }
+.keep-sm {
+  height: 26px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: var(--yt-tint2); color: var(--yt-ink); font: 600 12px/1 inherit; cursor: pointer;
+}
+.hold-cta {
+  width: 100%; min-height: 42px; margin-top: 12px; padding: 10px 16px; border: 0; border-radius: 21px;
+  background: var(--yt-ink); color: var(--yt-bg); font: 600 13.5px/1.3 inherit; cursor: pointer;
+}
+.hint-line { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--yt-ink); font-weight: 500; }
+
+/* Section 5: Channel bar + Sort + Tools cohesion */
+.cbar {
+  display: flex; align-items: center; gap: 12px; height: 34px; font-size: 13px; color: var(--yt-ink2);
+  position: relative;
+}
+.cbar strong { color: var(--yt-ink); }
+.strip { flex: 1; display: flex; gap: 2px; height: 8px; }
+.strip span { border-radius: 2px; background: var(--yt-tint2); }
+.strip span.loop { background: var(--ring); }
+.bar-btn {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: var(--yt-tint); color: var(--yt-ink); font: 600 13px/1 inherit; cursor: pointer;
+}
+.curate-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--ring);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(.8); } }
+.sort-pop {
+  position: absolute; top: 38px; right: 86px; width: 196px; padding: 5px;
+  border-radius: 12px; background: var(--pop);
+  box-shadow: 0 0 0 1px var(--yt-line), 0 16px 36px -12px rgba(0, 0, 0, .55);
+}
+.sort-pop div { padding: 7px 10px; border-radius: 8px; font-size: 13px; color: var(--yt-ink); }
+.sort-pop div.active { background: var(--yt-tint2); font-weight: 600; }
+</style>
+</head>
+<body data-theme="dark">
+<main>
+  <h1>Round 41: UX flow polish across Curate, Analyze, and the Channel bar</h1>
+  <p class="lead">
+    Visual and layout variants built from our independent audit of all 36 rendered states on <code>list-view-full-load</code>.
+    Phase 1 safety and logic fixes (Undo returning to Review, Escape triggering Undo during the 8s window, non-destructive Compare/Pause, Top channels handing off channel picks, List view thumbnail-free Review) are already wired. Pick your preferred visual direction below before we apply Phase 3 styling.
+  </p>
+
+  <div class="switches">
+    <div class="sw">
+      Theme
+      <div class="seg" id="theme-sw">
+        <button type="button" data-theme="dark" aria-pressed="true">Dark</button>
+        <button type="button" data-theme="light" aria-pressed="false">Light</button>
+      </div>
+    </div>
+    <div class="sw">
+      Accent
+      <div class="dots" id="accent-sw"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 1 -->
+  <h2>1. Curate card choices (<code>.byte-ask</code>) on Grid and Collab cards</h2>
+  <p class="lead">
+    Currently, two stacked dark buttons (~114px tall) cover the top 70% of the thumbnail while you decide, and on multi-channel collab cards the chips spill over the video title. Compare Variant A (bottom scrim dock inside the thumbnail) against Variant B (split top-right pill). Click any button to test selected states.
+  </p>
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Variant A: Bottom scrim dock inside the thumbnail <span class="badge">Recommended</span></h3>
+        <p>Keeps the top 60% of the thumbnail clear, stays inside the 16:9 box so collab chips never cover the title, and clamps below the sticky header.</p>
+      </div>
+      <div class="yt">
+        <div class="cards-row">
+          <div class="card">
+            <div class="thumb">
+              <div class="thumb-art">16:9 VIDEO</div>
+              <div class="ask-a">
+                <div class="ask-a-row">
+                  <button type="button" class="pill" data-toggle><span>Not interested</span></button>
+                  <button type="button" class="pill" data-toggle><span>Hide channel</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="meta"><b>How Japan Builds Quiet Streets</b><span>Transit Notes · 412K views</span></div>
+          </div>
+          <div class="card">
+            <div class="thumb collab">
+              <div class="thumb-art">COLLAB VIDEO</div>
+              <div class="ask-a">
+                <div class="ask-a-row">
+                  <button type="button" class="pill" data-toggle><span>Not interested (only this)</span></button>
+                </div>
+                <div class="chips">
+                  <button type="button" class="chip" data-toggle><span class="av">AL</span>Alice</button>
+                  <button type="button" class="chip" data-toggle><span class="av">BO</span>Bob</button>
+                  <button type="button" class="chip" data-toggle><span class="av">CA</span>Cara</button>
+                </div>
+              </div>
+            </div>
+            <div class="meta"><b>Video number 1 (title stays 100% clear)</b><span>Alice and 2 more · 12K views</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Variant B: Compact split pill in the top-right corner</h3>
+        <p>Minimal footprint over standard cards; clicking "Channel" on a collab card expands a small channel picker.</p>
+      </div>
+      <div class="yt">
+        <div class="cards-row">
+          <div class="card">
+            <div class="thumb">
+              <div class="thumb-art">16:9 VIDEO</div>
+              <div class="ask-b">
+                <button type="button" data-toggle>Not interested</button>
+                <button type="button" data-toggle>Channel</button>
+              </div>
+            </div>
+            <div class="meta"><b>How Japan Builds Quiet Streets</b><span>Transit Notes · 412K views</span></div>
+          </div>
+          <div class="card">
+            <div class="thumb collab">
+              <div class="thumb-art">COLLAB VIDEO</div>
+              <div class="ask-b">
+                <button type="button" data-toggle>Not interested</button>
+                <button type="button" data-toggle>3 channels ▾</button>
+              </div>
+            </div>
+            <div class="meta"><b>Video number 1 (title stays 100% clear)</b><span>Alice and 2 more · 12K views</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2 & 3 -->
+  <h2>2. Analyze stopped/paused Map, visible Stop, and Lens CTA intent</h2>
+  <p class="lead">
+    When stopped early or paused at 1,000 videos, Analyze now unlocks the interactive Feed Map instead of an empty void, with a compact <code>Load more</code> bar. Discovery lenses (<code>Hidden</code>, <code>Short ones</code>, <code>First look</code>) lead with a non-destructive Jump action and keep <code>Curate…</code> secondary; <code>Top channels</code> hands off the 3 channels directly.
+  </p>
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Variant A: Visible Stop while loading + Partial Map with Load more <span class="badge">Recommended</span></h3>
+        <p>Click lenses below to see intent-matched CTAs switch between Discovery ("See hidden gem" + "Curate…") and Top channels ("Curate these 3 channels").</p>
+      </div>
+      <div class="yt">
+        <div class="pop-card" id="analyze-demo">
+          <div class="map-head">
+            <p class="map-say" id="demo-say">One has 312 views. <b>Be number 313</b>.</p>
+            <button type="button" class="stop-pill" title="Always visible during loading">Stop</button>
+          </div>
+          <div class="blocks" id="demo-blocks"></div>
+          <div class="ways" id="demo-ways">
+            <button type="button" data-lens="hidden" aria-pressed="true"><div class="mini"><s></s><s class="on"></s><s></s><s></s><s></s><s></s></div>Hidden</button>
+            <button type="button" data-lens="short" aria-pressed="false"><div class="mini"><s></s><s></s><s class="on"></s><s></s><s class="on"></s><s></s></div>Short ones</button>
+            <button type="button" data-lens="oldest" aria-pressed="false"><div class="mini"><s class="on"></s><s></s><s></s><s class="on"></s><s></s><s></s></div>Oldest</button>
+            <button type="button" data-lens="top" aria-pressed="false"><div class="mini"><s class="on"></s><s class="on"></s><s></s><s class="on"></s><s class="on"></s><s></s></div>Top channels</button>
+          </div>
+          <div class="act-row">
+            <button type="button" class="btn-prim" id="demo-prim">See hidden gem</button>
+            <button type="button" class="btn-sec" id="demo-sec">Curate…</button>
+          </div>
+          <div class="partial-strip">
+            <span><strong>Paused at 1,000.</strong> Showing map so far.</span>
+            <button type="button">Load more</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Variant B: Split equal-weight actions on discovery lenses</h3>
+        <p>Both "Jump to first" and "Mark in Curate" share equal visual weight when exploring discovery lenses.</p>
+      </div>
+      <div class="yt">
+        <div class="pop-card">
+          <div class="map-head">
+            <p class="map-say">All 6 fit into <b>14 minutes</b>.</p>
+          </div>
+          <div class="blocks" id="demo-blocks-b"></div>
+          <div class="act-row">
+            <button type="button" class="btn-prim">Jump to first match</button>
+            <button type="button" class="btn-prim">Mark 6 in Curate</button>
+          </div>
+          <div class="partial-strip">
+            <span><strong>Stopped. 120 so far.</strong> Showing map so far.</span>
+            <button type="button">Load more</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4 -->
+  <h2>3. Curate Review sheet: section counts, edge fade, List view rows, and Hold hint</h2>
+  <p class="lead">
+    Left shows Grid mode with section counts, compact corner "Keep" pills, and a right-edge fade hinting at off-screen cards. Right shows List view mode, which respects the user's no-thumbnail choice with crisp text rows. Click the Hold CTA quickly to see the gentle early-release hint.
+  </p>
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Grid mode: Section count + edge fade + compact "Keep" <span class="badge">Recommended</span></h3>
+        <p>Leaves thumbnails legible and makes off-screen picked videos obvious at a glance.</p>
+      </div>
+      <div class="yt">
+        <div class="dock">
+          <div class="dock-hd"><b>Review your picks</b></div>
+          <div class="grp">
+            <div class="grp-top">
+              <div class="sign">⊘</div>
+              <div>
+                <h4>Not interested <span class="cnt">(12)</span></h4>
+                <p>Only these videos go. Their channels stay.</p>
+              </div>
+            </div>
+            <div class="film-wrap">
+              <div class="film">
+                <div class="vd"><div class="vd-pic"><button class="vd-keep" type="button">Keep</button></div><small>Channel ch0: Video number 0</small></div>
+                <div class="vd"><div class="vd-pic"><button class="vd-keep" type="button">Keep</button></div><small>Channel ch1: Video number 1</small></div>
+                <div class="vd"><div class="vd-pic"><button class="vd-keep" type="button">Keep</button></div><small>Channel ch4: Video number 2</small></div>
+                <div class="vd"><div class="vd-pic"><button class="vd-keep" type="button">Keep</button></div><small>Channel ch2: Video number 3</small></div>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="hold-cta" data-hold-demo>Hold to remove 12 videos from Home</button>
+          <p class="hint-line" hidden>Keep holding briefly to remove.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>List view mode: Thumbnail-free video rows <span class="badge">Built in Phase 1</span></h3>
+        <p>Honors List view's zero-thumbnail promise with clean two-edge alignment matching channel rows.</p>
+      </div>
+      <div class="yt">
+        <div class="dock">
+          <div class="dock-hd"><b>Review your picks</b></div>
+          <div class="grp">
+            <div class="grp-top">
+              <div class="sign">⊘</div>
+              <div>
+                <h4>Not interested <span class="cnt">(3)</span></h4>
+                <p>Only these videos go. Their channels stay.</p>
+              </div>
+            </div>
+            <div class="list-row"><span class="idx">1</span><div><b>How Japan Builds Quiet Streets</b><small>Transit Notes</small></div><button class="keep-sm" type="button">Keep on Home</button></div>
+            <div class="list-row"><span class="idx">2</span><div><b>This Changed Everything!</b><small>Desk Theory</small></div><button class="keep-sm" type="button">Keep on Home</button></div>
+            <div class="list-row"><span class="idx">3</span><div><b>Building a Tiny Synth in 24 Hours</b><small>Pixel Sprint</small></div><button class="keep-sm" type="button">Keep on Home</button></div>
+          </div>
+          <button type="button" class="hold-cta" data-hold-demo>Hold to remove 3 videos from Home</button>
+          <p class="hint-line" hidden>Keep holding briefly to remove.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 5 -->
+  <h2>4. Channel bar, Sort menu anchoring & active Curate indicator on Tools</h2>
+  <p class="lead">
+    Anchors <code>.byte-sort-menu</code> directly under <code>Sort</code> (instead of 78px right under <code>Tools</code>), unifies dark popover surface colors to <code>#1f1f23</code>, and shows a live pulsing indicator on <code>Tools</code> whenever Curate is minimized during background sending.
+  </p>
+  <div class="panel" style="margin-top:14px;">
+    <div class="panel-head">
+      <h3>Unified surface + Sort menu aligned under Sort + Active Curate badge <span class="badge">Recommended</span></h3>
+      <p>Notice the Sort dropdown aligned cleanly beneath the Sort trigger, while Tools signals active background work.</p>
+    </div>
+    <div class="yt" style="min-height: 230px;">
+      <div class="cbar">
+        <span><strong>7</strong> channels · 36 videos</span>
+        <div class="strip">
+          <span class="loop" style="flex:10"></span>
+          <span class="loop" style="flex:9"></span>
+          <span style="flex:9"></span>
+          <span style="flex:5"></span>
+          <span style="flex:3;opacity:.5"></span>
+        </div>
+        <span><strong>Channel ch1</strong> and <strong>Channel ch4</strong> fill half your feed</span>
+        <button type="button" class="bar-btn">≡ Sort</button>
+        <button type="button" class="bar-btn"><span class="curate-dot"></span> Tools</button>
+        <div class="sort-pop">
+          <div class="active">Newest first</div>
+          <div>Oldest first</div>
+          <div>Shortest first</div>
+          <div>Longest first</div>
+          <div>Most viewed first</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const ACCENTS = [
+  ['Lime', '#C6F135', '#141414'],
+  ['Cobalt', '#3D5AFE', '#FFFFFF'],
+  ['Tangerine', '#FF7A1A', '#1A1208'],
+  ['Violet', '#8B5CF6', '#FFFFFF'],
+  ['Sky', '#38BDF8', '#0B1720'],
+  ['Mint', '#2DD4A7', '#0C1A15'],
+];
+
+const dotWrap = document.getElementById('accent-sw');
+ACCENTS.forEach(([name, hex, on], i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.title = name;
+  b.style.background = hex;
+  b.setAttribute('aria-pressed', String(i === 0));
+  b.addEventListener('click', () => {
+    document.documentElement.style.setProperty('--accent', hex);
+    document.documentElement.style.setProperty('--on-accent', on);
+    if (document.body.dataset.theme !== 'light') document.documentElement.style.setProperty('--ring', hex);
+    dotWrap.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  dotWrap.append(b);
+});
+
+document.getElementById('theme-sw').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  document.body.dataset.theme = b.dataset.theme;
+  document.querySelectorAll('#theme-sw button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+
+document.querySelectorAll('[data-toggle]').forEach(b => {
+  b.addEventListener('click', () => b.dataset.on = b.dataset.on === 'true' ? 'false' : 'true');
+});
+
+const LENSES = {
+  hidden: { say: 'One has 312 views. <b>Be number 313</b>.', prim: 'See hidden gem', sec: 'Curate…', lit: [4, 19, 31] },
+  short:  { say: 'All 6 fit into <b>14 minutes</b>.', prim: 'Jump to first match', sec: 'Curate…', lit: [2, 8, 14, 20, 29, 38] },
+  oldest: { say: 'One has waited <b>14 years</b> for you.', prim: 'Curate these 4', sec: '', lit: [0, 12, 25, 41] },
+  top:    { say: 'Three channels own <b>most</b> of your feed.', prim: 'Curate these 3 channels', sec: '', lit: [1, 2, 3, 5, 6, 7, 9, 10, 11, 15, 16, 17, 21, 22, 23, 27, 28] },
+};
+
+function drawBlocks(el, lit) {
+  el.replaceChildren(...Array.from({ length: 48 }, (_, i) => {
+    const c = document.createElement('i');
+    if (lit.includes(i)) c.className = i === lit[0] ? 'lit' : 'mid';
+    return c;
+  }));
+}
+drawBlocks(document.getElementById('demo-blocks'), LENSES.hidden.lit);
+drawBlocks(document.getElementById('demo-blocks-b'), LENSES.short.lit);
+
+document.getElementById('demo-ways').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const l = LENSES[b.dataset.lens];
+  document.querySelectorAll('#demo-ways button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('demo-say').innerHTML = l.say;
+  document.getElementById('demo-prim').textContent = l.prim;
+  const sec = document.getElementById('demo-sec');
+  sec.textContent = l.sec;
+  sec.hidden = !l.sec;
+  drawBlocks(document.getElementById('demo-blocks'), l.lit);
+});
+
+document.querySelectorAll('[data-hold-demo]').forEach(b => {
+  b.addEventListener('click', () => {
+    const h = b.nextElementSibling;
+    h.hidden = false;
+  });
+});
+</script>
+</body>
+</html>

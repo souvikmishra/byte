@@ -16,6 +16,7 @@
   const LOAD_STYLE_ID   = 'byte-fullload-style';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const LIST_STYLE_ID   = 'byte-list-style';
+  const FAR_STYLE_ID    = 'byte-far-style';
   const TITLES_STYLE_ID = 'byte-titles-style';
   const SORT_STYLE_ID   = 'byte-sort-style';
   const GLASS_STYLE_ID  = 'byte-glass-style';
@@ -217,6 +218,29 @@
   function applyTitlesStyle(on) {
     setStyle(TITLES_STYLE_ID, on ? Core.buildTitlesCSS() : null);
     if (!on) document.querySelectorAll(`[${Core.TITLE_ATTR}]`).forEach(el => el.removeAttribute(Core.TITLE_ATTR));
+  }
+
+  // ── Cards far from the screen (KIV-144) ──
+  // The browser skips them (content-visibility): a change to the page costs what is
+  // near the screen, not the whole feed. Skipped, a card stands in with the height
+  // of the ones on screen; once seen, with its own (`auto`). YouTube's highlight
+  // reaches 12px out of a card, so the edge is let out by 16 (checked live, 30 Dec
+  // 2026); browsers that can't do that are left out.
+  let farKey = '', farTimer = 0;
+  function syncFar() {
+    const key = settings.paused ? '' : [state.listView, state.gridColumns, innerWidth, location.pathname].join(' ');
+    if (key === farKey) return;
+    const soon = !farKey; // the first look: nothing is moving yet
+    farKey = key;
+    clearTimeout(farTimer);
+    if (!key) { setStyle(FAR_STYLE_ID, null); return; }
+    const css = high => setStyle(FAR_STYLE_ID, `@supports (overflow-clip-margin: 1px) { ${LIST.card} { content-visibility: auto; contain-intrinsic-height: ${high}; overflow-clip-margin: 16px; } }`);
+    // Without `auto` first: heights remembered from another layout would be wrong here.
+    css(`${state.listView ? 48 : Math.round(innerWidth * 0.48 / (state.gridColumns || 4) + 106)}px`);
+    farTimer = setTimeout(function measureFar() {
+      const high = Math.max(0, ...feedCards().filter(c => Core.inView(c.getBoundingClientRect(), innerHeight, 0)).map(c => c.offsetHeight));
+      if (high) css(`auto ${high}px`); else farKey = ''; // no cards yet: at the next tick
+    }, soon ? 60 : 600);
   }
 
   function setAttr(el, name, value) {
@@ -525,7 +549,6 @@
     #byte-insight .byte-ib-load[data-paused] .byte-tile-loose { fill: #f0b84a; }
     @keyframes byte-tile { 0%, 70%, 100% { fill: currentColor; opacity: .35; } 20%, 40% { fill: var(--byte-ring); opacity: 1; } }
     #byte-insight .byte-ib-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #byte-insight[data-loading] .byte-seg { transition: flex-grow 450ms var(--byte-ease), background-color 200ms var(--byte-ease); }
     #byte-insight[data-loading] .byte-seg:last-child { animation: byte-live 1.1s ease-in-out infinite alternate; }
     @keyframes byte-live { to { opacity: .4; } }
     #byte-insight .byte-ib-toggle:hover { background: var(--byte-tint); }
@@ -1274,6 +1297,18 @@
     return a;
   }
 
+  // The strip's slices grow and shrink to their new sizes while the feed loads: laid
+  // out once, then only transforms. Their widths moving would paint the page every frame.
+  function glideStrip(bar, update) {
+    const slices = () => (load.phase === 'busy' && canAnimate() ? [...bar.querySelectorAll('.byte-seg')].map(n => [n, n.getBoundingClientRect()]) : []), was = new Map(slices());
+    update();
+    if (!was.size) return;
+    for (const [n, b] of slices()) {
+      const a = was.get(n);
+      if (a && a.width && b.width && (Math.abs(a.left - b.left) > 0.5 || Math.abs(a.width - b.width) > 0.5)) n.animate([{ transformOrigin: '0 0', transform: `translateX(${a.left - b.left}px) scaleX(${a.width / b.width})` }, { transformOrigin: '0 0', transform: 'none' }], { id: M.ANIM_ID, duration: 450, easing: M.EASE });
+    }
+  }
+
   // Patches the panel; when it is open and on screen, its rows slide to their
   // new places, new ones fade in, and what is below the panel slides instead of jumping.
   function glideList(rest, fresh) {
@@ -1351,7 +1386,7 @@
       insightKey = key;
       listStale = !listDue;
       if (listDue) listAt = performance.now();
-      renderInsightBar(bar, model, listDue);
+      glideStrip(bar, () => renderInsightBar(bar, model, listDue));
       // The tooltip follows its target: gone with it, or with its new words.
       const tip = tipTarget;
       if (tip) { hideTip(bar); if (bar.contains(tip)) showTip(bar, tip); }
@@ -2202,12 +2237,15 @@
   // of which only the opacity moves: the compositor's work, so YouTube can't make
   // it stutter, and no block is styled, painted or given a layer of its own for it.
   // of(k): that block's colour, by its variable's name, or '' for none.
-  function tint(cells, columns, of, from = 0, to = cells.childElementCount) {
+  // `place`: where the blocks are and what their colours are (placeOf), read once:
+  // read for every tint, each would have the whole page laid out again.
+  const placeOf = cells => { const looks = getComputedStyle(cells); return { left: cells.offsetLeft, top: cells.offsetTop, ...Object.fromEntries(['--c0', '--c1', '--c2', '--c3', '--c4'].map(c => [c, looks.getPropertyValue(c).trim()])) }; };
+  function tint(cells, columns, of, from = 0, to = cells.childElementCount, place = placeOf(cells)) {
     const cell = Core.mapCell(columns), top = Math.floor(from / columns), rows = Math.ceil(to / columns) - top, wide = tools.width - 32, scale = Math.min(2, devicePixelRatio || 1);
-    const node = el('canvas', { class: 'byte-tint', 'aria-hidden': 'true' }), looks = getComputedStyle(cells);
+    const node = el('canvas', { class: 'byte-tint', 'aria-hidden': 'true' });
     node.width = Math.round(wide * scale);
     node.height = Math.round(rows * cell * scale);
-    for (const [name, v] of [['width', wide], ['height', rows * cell], ['left', cells.offsetLeft], ['top', cells.offsetTop + top * cell]]) node.style.setProperty(name, `${v}px`);
+    for (const [name, v] of [['width', wide], ['height', rows * cell], ['left', place.left], ['top', place.top + top * cell]]) node.style.setProperty(name, `${v}px`);
     node.byteDraw = (look, alpha = 1) => {
       const g = node.getContext('2d'), shapes = new Map(), w = wide / columns, edge = cell / 6;
       for (let k = from; k < to; k++) {
@@ -2218,7 +2256,7 @@
       }
       g.setTransform(scale, 0, 0, scale, 0, 0);
       g.globalAlpha = alpha;
-      for (const [c, shape] of shapes) { g.fillStyle = looks.getPropertyValue(c).trim(); g.fill(shape); }
+      for (const [c, shape] of shapes) { g.fillStyle = place[c]; g.fill(shape); }
     };
     node.byteDraw(of);
     cells.after(node);
@@ -2251,8 +2289,7 @@
   // it is from, at the pace this feed has had so far (Core.flowGap). All
   // keyframes, and how a block comes in is for the compositor alone: YouTube
   // freezes the page for ~80 ms at a time while loading, and that can't make
-  // it stutter. They come in the accent colour and cool down, a few at a time.
-  const COOL = 8; // blocks that cool down together
+  // it stutter. They come in the accent colour and cool down, a row at a time.
   function layBlocks(to, still) {
     const { cells } = tools, from = cells.childElementCount, now = performance.now();
     if (!from) tools.flow = { since: now, last: now, had: to, moves: [], cooling: new Set(), wave: [] };
@@ -2276,13 +2313,13 @@
       flow.last = Math.max(now, flow.last + gap);
       const delay = flow.last - now, k = from + i;
       flow.moves.push({ end: flow.last + 320, run: move(c, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }) });
-      if (i % COOL === COOL - 1 || i === fresh.length - 1 || (k + 1) % columns === 0) coolDown(k - Math.min(i % COOL, k % columns), k + 1, delay + 160);
+      if (i === fresh.length - 1 || (k + 1) % columns === 0) coolDown(k - Math.min(i, k % columns), k + 1, delay + 160);
     });
   }
 
   // Grey over the blocks from..to, slowly; then the blocks are grey themselves.
   function coolDown(from, to, delay) {
-    const { cells, flow } = tools, blocks = [...cells.children].slice(from, to), grey = tint(cells, flow.columns, () => '--c0', from, to);
+    const { cells, flow } = tools, blocks = [...cells.children].slice(from, to), grey = tint(cells, flow.columns, () => '--c0', from, to, flow.place ||= placeOf(cells));
     const cool = () => { clearTimeout(timer); flow.cooling.delete(cool); for (const c of blocks) c.className = ''; grey.remove(); };
     const timer = setTimeout(cool, delay + 740);
     flow.cooling.add(cool);
@@ -2318,7 +2355,7 @@
     if (!canAnimate()) return;
     const at = k => (k % columns) * 14 + Math.floor(k / columns) * 22, most = Math.max(1, at(Math.min(columns, cells.childElementCount) - 1), at(cells.childElementCount - 1)), span = Math.min(900, most);
     const step = k => Math.min(WAVE - 1, Math.floor(at(k) / most * WAVE));
-    flow.wave = Array.from({ length: WAVE }, (_, b) => tint(cells, columns, k => (step(k) === b ? '--c1' : '')));
+    flow.wave = Array.from({ length: WAVE }, (_, b) => tint(cells, columns, k => (step(k) === b ? '--c1' : ''), 0, cells.childElementCount, flow.place ||= placeOf(cells)));
     flow.wave.forEach((n, b) => fade(n, 0, 1, { duration: 300, delay: after + b * span / WAVE }));
     const mine = tools, on = f => { if (tools === mine && tools.cells === cells && load.phase === 'done') whenIdle(() => { if (tools === mine && tools.cells === cells) f(); }); };
     setTimeout(() => on(() => readFeed()), after + 60);
@@ -4538,6 +4575,7 @@
       if (cardWatch && Date.now() - cardsAt > CARDS_MS) syncCards();
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
+      syncFar();
       syncGone();
       // While the whole feed loads, lookAtLoad keeps the bar up to date.
       if (state.channelBar && load.phase !== 'busy') updateInsightBar(getChannels);
@@ -5233,6 +5271,7 @@
     setStyle(GRID_STYLE_ID, state.gridColumns === null ? null : Core.buildGridCSS(state.gridColumns));
     setStyle(THUMB_STYLE_ID, state.hideThumbs ? 'a.ytLockupViewModelContentImage { display: none !important; }' : null);
     applyListStyle(state.listView);
+    syncFar();
     if (curate) dressCurate();
     applyTitlesStyle(state.calmTitles);
     watchCards(state.listView || state.calmTitles);

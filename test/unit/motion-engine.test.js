@@ -65,6 +65,7 @@ function stubPage({ hideShorts, reduced = false }) {
     matchMedia: () => ({ matches: reduced }),
     getComputedStyle: () => ({}),
     innerHeight: 900,
+    innerWidth: 1400,
     setTimeout: (fn, ms) => { const t = { fn, ms, done: false }; timers.push(t); return t; },
     clearTimeout: t => { if (t) t.done = true; },
   });
@@ -73,8 +74,9 @@ function stubPage({ hideShorts, reduced = false }) {
 
   return {
     log, anims,
-    // Motion timers only: the health check's run (runHealth) is scheduled after every commit.
-    pending: () => timers.filter(t => !t.done && t.fn.name !== 'runHealth'),
+    // Motion timers only: the health check's run (runHealth) and the far cards' height
+    // (measureFar) are scheduled after a commit.
+    pending: () => timers.filter(t => !t.done && !['runHealth', 'measureFar'].includes(t.fn.name)),
     // Runs due timers (in order) until none is left.
     flush() {
       for (let t; (t = timers.find(x => !x.done));) { t.done = true; t.fn(); }

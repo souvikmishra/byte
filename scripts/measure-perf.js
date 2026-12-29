@@ -4,7 +4,7 @@
 // good for before and after, not for what another one will do. Run nothing else
 // meanwhile. scripts/measure-tools.js measures how the Tools rows answer the mouse.
 //   node scripts/measure-perf.js [--videos 240,1000] [--slow 4] [--runs 5]
-//     [--only "bar|undo"] [--out after.json] [--against before.json] [--trace]
+//     [--only "bar|undo"] [--out after.json] [--against before.json] [--trace] [--profile]
 const fs = require('node:fs');
 const { chromium } = require('@playwright/test');
 const { feed, lockup } = require('../test/e2e/feed');
@@ -12,7 +12,7 @@ const { cardMenu, pictures, LABELS } = require('../test/e2e/home-menu');
 
 const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
 const SIZES = String(arg('videos', '240,1000')).split(',').map(Number), SLOW = Number(arg('slow', 4)), RUNS = Number(arg('runs', 5)), ONLY = arg('only', '') && new RegExp(arg('only'), 'i');
-const OUT = arg('out', ''), AGAINST = arg('against', ''), TRACE = !!arg('trace', false);
+const OUT = arg('out', ''), AGAINST = arg('against', ''), TRACE = !!arg('trace', false), PROFILE = !!arg('profile', false);
 const LATE = 20; // ms: a frame that missed its turn at 60 a second
 
 const videos = (n, from = 0) => Array.from({ length: n }, (_, k) => { const i = k + from; return { id: `feedvid${String(i).padStart(4, '0')}`, title: `THIS IS Video number ${i}!!!`, channel: i % 6 === 2 ? `One ${i}` : `Channel ${(i * i) % 17}`, views: `${i * 37 % 900 + 1}K`, age: `${['2d', '5h', '3w', '1w', '4mo', '6d', '2y'][i % 7]} ago`, length: `${(i * 7) % 24 + 1}:10`, watched: i % 9 === 0 ? 40 : 0 }; });
@@ -115,6 +115,14 @@ const SCENARIOS = [
     await step('load it all', async () => { await page.evaluate(() => window.__arm()); await page.locator('.byte-go').click(T); await page.waitForFunction(() => document.querySelector('.byte-ib-load').hasAttribute('data-ok'), null, { timeout: 120000, polling: 100 }); }, 300);
     await step('loading becomes the map', () => page.waitForFunction(() => document.querySelector('.byte-map-ways:not(.byte-ghosts)'), null, { timeout: 20000, polling: 100 }), 700);
   } },
+  { name: 'Analyze feed, menu closed', start: 24, async steps(page, step) { // what loading costs without the blocks
+    await tools(page); await wait(page, 700);
+    await step('load it all', async () => { await page.evaluate(() => window.__arm()); await page.locator('.byte-go').click(T); await page.keyboard.press('Escape'); await page.waitForFunction(() => document.querySelector('.byte-ib-load').hasAttribute('data-ok'), null, { timeout: 120000, polling: 100 }); }, 300);
+  } },
+  { name: 'Analyze feed, reduced motion', start: 24, still: true, async steps(page, step) {
+    await tools(page); await wait(page, 700);
+    await step('load it all', async () => { await page.evaluate(() => window.__arm()); await page.locator('.byte-go').click(T); await page.waitForFunction(() => document.querySelector('.byte-ib-load').hasAttribute('data-ok'), null, { timeout: 120000, polling: 100 }); }, 300);
+  } },
   { name: 'Analyze feed, bar open', start: 24, async steps(page, step) {
     await toggle(page); await wait(page, 500); await tools(page); await wait(page, 700);
     await step('load it all', async () => { await page.evaluate(() => window.__arm()); await page.locator('.byte-go').click(T); await page.waitForFunction(() => document.querySelector('.byte-ib-load').hasAttribute('data-ok'), null, { timeout: 120000, polling: 100 }); }, 300);
@@ -147,6 +155,7 @@ const round = n => Math.round(n), median = list => { const s = [...list].sort((a
 async function run(browser, scene, n) {
   const page = await browser.newPage(), all = videos(n), out = [];
   await pictures(page);
+  if (scene.still) await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await feed(page, scene.stored || {}, { videos: scene.start ? all.slice(0, scene.start) : all });
   await page.evaluate(cardMenu, LABELS);
   if (scene.start) {
@@ -162,17 +171,33 @@ async function run(browser, scene, n) {
     await wait(page, 300);
     await page.evaluate(record);
     await wait(page, 40);
-    if (TRACE) await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] });
+    if (TRACE) await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.invalidationTracking'] });
+    if (PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
     const from = await metrics();
     let failed = '';
     try { await act(); } catch (e) { failed = e.message.split('\n')[0]; }
     await wait(page, rest);
     const to = await metrics(), r = await page.evaluate(() => { const was = window.__R; window.__R = null; return was; }), ms = k => (to[k] - from[k]) * 1000;
     out.push({ scene: scene.name, n, step: name, failed, late: r.frames.filter(f => f > LATE).length, frames: r.frames.length, worst: Math.max(0, ...r.frames), long: Math.max(0, ...r.long), style: ms('RecalcStyleDuration'), layout: ms('LayoutDuration'), layouts: to.LayoutCount - from.LayoutCount, script: ms('ScriptDuration'), busy: ms('TaskDuration') });
+    if (PROFILE) { // time in each function: its own, and with what it calls
+      const { profile } = await cdp.send('Profiler.stop'), of = new Map(profile.nodes.map(x => [x.id, x])), own = {}, all = {};
+      const title = x => `${x.callFrame.functionName || '(no name)'}:${x.callFrame.lineNumber + 1}`;
+      const up = new Map(profile.nodes.flatMap(x => (x.children || []).map(c => [c, x.id])));
+      profile.samples.forEach((id, i) => {
+        const t = profile.timeDeltas[i] / 1000, met = new Set();
+        own[title(of.get(id))] = (own[title(of.get(id))] || 0) + t;
+        for (let at = id; at; at = up.get(at)) { const k = title(of.get(at)); if (!met.has(k)) { met.add(k); all[k] = (all[k] || 0) + t; } }
+      });
+      const most = o => Object.entries(o).filter(([k]) => !/^\((root|program|idle)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => `${k} ${round(v)}`).join(', ');
+      console.log(`${scene.name} · ${name}\n  own: ${most(own)}\n  all: ${most(all)}`);
+    }
     if (TRACE) {
-      const sum = {};
-      for (const e of JSON.parse(await browser.stopTracing()).traceEvents) if (e.ph === 'X' && e.dur && !/^(RunTask|ThreadControllerImpl|v8|V8)/.test(e.name)) { const s = sum[e.name] ||= [0, 0, 0]; s[0] += e.dur / 1000; s[1]++; s[2] = Math.max(s[2], e.dur / 1000); }
-      console.log(`${scene.name} · ${name}: ${Object.entries(sum).sort((a, b) => b[1][0] - a[1][0]).slice(0, 9).map(([k, v]) => `${k} ${round(v[0])} ms in ${v[1]} (longest ${round(v[2])})`).join(', ')}`);
+      const sum = {}, events = JSON.parse(await browser.stopTracing()).traceEvents, why = {};
+      const styles = events.filter(e => e.name === 'UpdateLayoutTree' && e.dur).sort((a, b) => b.dur - a.dur).slice(0, 5).map(e => `${e.args.elementCount} elements in ${round(e.dur / 1000)} ms`);
+      for (const e of events) if (/Invalidat/.test(e.name) && e.args.data) { const d = e.args.data, k = [e.name, d.reason, d.extraData, d.changedAttribute, d.changedClass, d.changedPseudo, d.nodeName?.slice(0, 60), d.invalidationSet?.slice(0, 80), d.invalidatedSelectorId].filter(Boolean).join(' | '); why[k] = (why[k] || 0) + 1; }
+      console.log(`${scene.name} · ${name}, restyled: ${styles.join(', ')}\n${Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `   ${v} × ${k}`).join('\n')}`);
+      for (const e of events) if (e.ph === 'X' && e.dur && !/^(RunTask|ThreadControllerImpl|v8|V8)/.test(e.name)) { const s = sum[e.name] ||= [0, 0, 0]; s[0] += e.dur / 1000; s[1]++; s[2] = Math.max(s[2], e.dur / 1000); }
+      console.log(`${scene.name} · ${name}: ${Object.entries(sum).sort((a, b) => b[1][0] - a[1][0]).slice(0, 16).map(([k, v]) => `${k} ${round(v[0])} ms in ${v[1]} (longest ${round(v[2])})`).join(', ')}`);
     }
   };
   try { await scene.steps(page, step, n); } catch (e) { out.push({ scene: scene.name, n, step: 'STOPPED', failed: e.message.split('\n')[0] }); }

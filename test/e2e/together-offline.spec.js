@@ -30,6 +30,7 @@ async function sort(page, name) {
   await page.locator('.byte-sort').click();
   await still(page);
   await page.getByRole('menuitemradio', { name }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveCount(0); // it closes, then the videos glide
   await still(page);
 }
 async function pick(page, ...list) {

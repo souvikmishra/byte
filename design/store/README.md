@@ -63,3 +63,9 @@ The type is the system font, so run it on macOS to match the reviews. Run it aga
 - **The popup changed visibly:** update `popupHTML` and the `.pp` styles in both review pages to match (compare with `npm run screenshots`).
 
 This folder is dev-only: `design/` is excluded from the extension zip.
+
+## `site/`: pictures for byte.avgweb.dev
+
+`npm run site-assets` (`scripts/site-assets.js`) renders them: the same feed before and after BYTE in dark and light, a still from launch film v4, and a link card in the portfolio's style. It needs `ffmpeg` and `cwebp`. The page itself lives in the portfolio repo.
+
+`npm run playground` (`scripts/build-playground.js`) builds `playground.html`, the "try it here" window: BYTE's real `popup/` and `content.js` running on a made-up YouTube page from `design/playground/`, in one file. Run it again after changing `lib/`, `content.js` or `popup/`, and copy the result to the portfolio.

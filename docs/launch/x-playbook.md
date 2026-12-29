@@ -25,7 +25,7 @@ Decided 18 Dec 2026 (KIV-15, KIV-31): **launch with Chrome only.** The Chrome We
 
 1. **The Chrome listing is live**, and installing from it works: Shorts hidden, Keep playing works, the channel bar loads.
 2. **The film plays well muted on your phone.** Upload it to an X draft and preview it. Use `design/store/film/byte-launch-v4-1080p60.mp4` (approved 18 Dec; 60 fps, 18.4 s). Its end card says "For Chrome, Edge and Brave. Firefox coming soon.", which matches Reply 1.
-3. **The share link unfurls.** Paste `https://souvikmishra.github.io/byte/` into the composer and wait for the preview card.
+3. **The share link unfurls.** Paste `https://byte.avgweb.dev` into the composer and wait for the preview card.
 4. **X goes first** (moved 18 Dec: posting Friday 18 Dec, the evening before Product Hunt). Reply 1 has no Product Hunt link, and the Product Hunt reply goes under the root post on Saturday, once that launch is live (from 1:31 PM IST).
 5. **You've checked the YouTube fact in Reply 2.** On your phone, check that YouTube's own Shorts limit (the 0-minute setting) exists as described. It's from 9to5Google and Engadget, April 2026. (As posted on 18 Dec, Reply 2 has no Send feedback line, so the in-app feedback step is no longer needed.)
 
@@ -58,7 +58,7 @@ Free, open source, no tracking.
 
 ### Reply 1 (right after the root)
 ```text
-Get it here (Chrome, Brave, Edge): https://souvikmishra.github.io/byte/
+Get it here (Chrome, Brave, Edge): https://byte.avgweb.dev
 Code: https://github.com/souvikmishra/byte
 
 Firefox is in review.

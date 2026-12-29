@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BYTE playground</title>
+<style>
+:root{--bar:#232326;--url:#18181b;--ink:#a1a1aa;--dot:#4a4a50;--line:rgba(255,255,255,.1);--hov:rgba(255,255,255,.1);--view:#0f0f0f;color-scheme:dark}
+:root[data-theme=light]{--bar:#eceef1;--url:#fff;--ink:#5f636a;--dot:#c9ccd1;--line:rgba(0,0,0,.12);--hov:rgba(0,0,0,.08);--view:#fff;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent}
+body{font:13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+#win{position:relative;border-radius:16px;overflow:hidden;background:var(--bar);border:1px solid var(--line)}
+#bar{display:flex;align-items:center;gap:16px;height:48px;padding:0 12px 0 18px;color:var(--ink)}
+#dots{display:flex;gap:8px}#dots i{width:11px;height:11px;border-radius:50%;background:var(--dot)}
+#url{flex:1;max-width:520px;margin:0 auto;height:30px;padding:0 14px;display:flex;align-items:center;border-radius:15px;background:var(--url);white-space:nowrap;overflow:hidden}
+#byte{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:none;cursor:pointer}
+#byte:hover,#byte[aria-expanded=true]{background:var(--hov)}
+#byte svg{display:block}
+#byte:focus-visible{outline:2px solid currentColor;outline-offset:-2px;color:var(--ink)}
+#view{position:relative;height:620px;overflow:hidden;background:var(--view)}
+#page{display:block;border:0;transform-origin:0 0}
+#pop{position:absolute;right:12px;top:52px;width:320px;max-height:608px;overflow:auto;border-radius:12px;box-shadow:0 0 0 1px var(--line),0 24px 60px -12px rgba(0,0,0,.6)}
+#pop iframe{display:block;border:0;width:320px;height:557px}
+#pop iframe.next{position:absolute;visibility:hidden}
+#win.tall #view{height:340px}
+#win.tall #pop{position:static;width:auto;max-height:none;border-radius:0;box-shadow:none;border-top:1px solid var(--line)}
+#win.tall #pop iframe{width:100%}
+</style>
+</head>
+<body>
+<div id="win">
+  <div id="bar"><span id="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="url">youtube.com</span><button id="byte" aria-expanded="false" aria-controls="pop"></button></div>
+  <div id="view"><iframe id="page" title="A made-up YouTube page with BYTE running on it"></iframe></div>
+  <div id="pop" hidden></div>
+</div>
+<script>__CORE__</script>
+<script>__MARK__</script>
+<script>const FRAMES = __FRAMES__, VERSION = '__VERSION__';</script>
+<script>__WINDOW__</script>
+</body>
+</html>

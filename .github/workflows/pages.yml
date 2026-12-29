@@ -1,7 +1,7 @@
 name: Share page
 
-# Publishes site/ to https://souvikmishra.github.io/byte/, the link to share in
-# chats: it has a preview card, then forwards to the Chrome Web Store.
+# Publishes site/ to https://souvikmishra.github.io/byte/, the old share link:
+# it has a preview card, then forwards to BYTE's page, https://byte.avgweb.dev.
 
 on:
   push:

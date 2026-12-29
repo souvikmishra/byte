@@ -3855,17 +3855,14 @@
 
   function retryUntold(mine) {
     if (curate !== mine) return;
-    const left = mine.jobs.filter(j => !j.told);
-    if (!left.length) { endCurate(); return; }
-    const ids = [...new Set(left.flatMap(j => j.ids))];
-    mine.jobs = left;
-    mine.ids = ids;
+    if (!mine.jobs.some(j => !j.told)) { endCurate(); return; }
+    const back = Core.curateBack(mine.jobs);
     mine.back = 0;
     mine.menuBack = 0;
     mine.missed = undefined;
     mine.stop = false;
     mine.away = true;
-    setGone(ids, true);
+    if (back.length) setGone(back, true);
     tellYouTube(mine);
   }
 
@@ -3876,14 +3873,16 @@
   let touched = 0; // your last click or key while BYTE works
   async function tellYouTube(mine) {
     setStage('work');
-    setClock(dockFace, 0, String(mine.jobs.length));
+    let bad = 0, told = mine.jobs.filter(j => j.told).length;
+    setClock(dockFace, told / mine.jobs.length, String(mine.jobs.length - told));
+    if (told && dockFace) dockFace.querySelector('p')?.replaceChildren(...boldly(Core.curateSay('work', { told, jobs: mine.jobs.length })));
     const off = new AbortController();
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, e => { if (e.isTrusted) touched = performance.now(); }, { capture: true, signal: off.signal });
-    let bad = 0, told = 0;
     try {
       while (curate === mine && !mine.away) await sleep(40); // told at once: the cards are still falling to dust
       for (let ji = 0; ji < mine.jobs.length; ji++) {
         const job = mine.jobs[ji];
+        if (job.told) continue;
         if (mine.stop || bad >= C.GIVE_UP) break;
         while (curate === mine && !mine.stop && mine.suspended) await sleep(100);
         if (curate !== mine || mine.stop) break;
@@ -5301,13 +5300,15 @@
     }
 
     if (prevList !== null && prevList !== !!state.listView && (sortId === 'shortest' || sortId === 'longest') && state.channelBar) {
-      const cards = feedCards();
-      const places = Core.sortPlaces(cards.map(cardFacts), sortId);
-      sorted.clear();
-      cards.forEach((card, i) => {
-        sorted.set(card, { place: places[i], video: cardId(card) });
-        card.style.setProperty(Core.ORDER_PROP, String(places[i]));
-      });
+      const cards = feedCards().filter(c => sorted.has(c));
+      if (cards.length) {
+        const places = Core.sortPlaces(cards.map(cardFacts), sortId);
+        sorted.clear();
+        cards.forEach((card, i) => {
+          sorted.set(card, { place: places[i], video: cardId(card) });
+          card.style.setProperty(Core.ORDER_PROP, String(places[i]));
+        });
+      }
     }
     applySort();
     syncNotices();

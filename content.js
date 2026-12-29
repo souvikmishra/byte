@@ -332,6 +332,9 @@
 
   // ── Channel insight bar ───────────────────────────────
 
+  // An icon as a mask, so that a list of a hundred rows gets no nodes for it.
+  const wayIcon = d => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")`;
+
   // One quiet row (counts, share strip, callout, hairline chevron) that is a
   // single button, and a panel with the ranked list. Colours come from
   // YouTube's own theme variables (dark fallbacks), so the bar matches both of
@@ -717,8 +720,8 @@
     #byte-insight:not([data-ones]) .byte-ib-ones-cols { display: none; }
     #byte-insight .byte-ib-ones-cols { margin: 0 -8px; padding: 8px 8px 2px; }
     #byte-insight .byte-ib-ones-cols ul { list-style: none; margin: 0; padding: 0; column-width: 168px; column-gap: 28px; }
-    #byte-insight .byte-ib-ones-cols li { font-size: 12.5px; line-height: 24px; break-inside: avoid; }
-    #byte-insight .byte-ib-ones-cols a {
+    #byte-insight .byte-ib-ones-cols li { position: relative; height: 24px; margin: 0 -8px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; line-height: 24px; break-inside: avoid; }
+    #byte-insight .byte-ib-ones-cols li > a {
       display: inline-block;
       max-width: 100%;
       vertical-align: top;
@@ -730,8 +733,22 @@
       text-decoration: none;
       outline: none;
     }
-    #byte-insight .byte-ib-ones-cols a:hover { color: var(--byte-ink); }
-    #byte-insight .byte-ib-ones-cols a:focus-visible { box-shadow: 0 0 0 1.5px var(--byte-ink); }
+    #byte-insight .byte-ib-ones-cols li:hover { background: var(--byte-raised); }
+    #byte-insight .byte-ib-ones-cols li:hover > a { color: var(--byte-ink); }
+    #byte-insight .byte-ib-ones-cols li > a:focus-visible { box-shadow: 0 0 0 1.5px var(--byte-ink); }
+    /* A row's two ways out, there while you are on it: the channel, and its video in
+       this feed. A long name ends earlier meanwhile; its start stays put. Not while
+       picking in Curate: there a click on a channel picks it. */
+    #byte-insight .byte-ways { position: absolute; right: 0; top: 0; display: flex; opacity: 0; } /* see-through, not hidden: Tab would skip what appears only once it is there */
+    #byte-insight .byte-ib-ones-cols li:is(:hover, :has(:focus-visible)) > .byte-ways { opacity: 1; }
+    html[data-byte-curate] #byte-insight .byte-ways { display: none; }
+    html:not([data-byte-curate]) #byte-insight .byte-ib-ones-cols li:is(:hover, :has(:focus-visible)) > a { max-width: calc(100% - 46px); }
+    #byte-insight .byte-ways > * { box-sizing: border-box; width: 26px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--byte-ink2); cursor: pointer; outline: none; }
+    #byte-insight .byte-ways > *::before { content: ''; display: block; width: 16px; height: 16px; margin: auto; background: currentColor; mask: var(--byte-way) 50% / contain no-repeat; }
+    #byte-insight .byte-ways > a { display: grid; --byte-way: ${wayIcon('M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7.2a2.9 2.9 0 1 0 0 5.8a2.9 2.9 0 0 0 0-5.8M6.4 18.6c.8-2.2 2.9-3.3 5.6-3.3s4.8 1.1 5.6 3.3')}; }
+    #byte-insight .byte-ways > button { --byte-way: ${wayIcon('M5.5 5h13a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-13a2.5 2.5 0 0 1-2.5-2.5v-9a2.5 2.5 0 0 1 2.5-2.5zM10.3 9.2v5.6l4.6-2.8z')}; }
+    #byte-insight .byte-ways > :is(:hover, :focus-visible) { background: var(--byte-tint2); color: var(--byte-ink); }
+    #byte-insight .byte-ways > :focus-visible { box-shadow: inset 0 0 0 1.5px var(--byte-ink); }
 
     /* The one tooltip, placed by content.js inside the bar's width. */
     #byte-insight .byte-tip {
@@ -897,12 +914,24 @@
     const bar = e.currentTarget;
     if (e.target.closest('.byte-tools')) return; // its own listeners
     if (e.target.closest('.byte-ib-load')) { toggleTools(); return; }
+    const way = e.target.closest('.byte-ways > button');
+    if (way) { goToVideoOf(bar, way.closest('li').firstElementChild.getAttribute('href')); return; }
     for (const part of Object.keys(BAR_PARTS)) {
       if (!e.target.closest(BAR_PARTS[part].toggle)) continue;
       if (peeks(part)) setPeek(bar, !barPeek);
       else if (isOpen(part)) foldInsight(bar, part); else unfoldInsight(bar, part);
       return;
     }
+  }
+
+  // To the one video a channel has in this feed, as from the map.
+  function goToVideoOf(bar, href) {
+    const cards = [...activePage().querySelectorAll(L.CARD)], owners = cardOwners(cards);
+    const card = cards.find(c => owners.get(c)?.href === href && c.getClientRects().length);
+    if (!card) return;
+    hideTip(bar);
+    if (barPeek) setPeek(bar, false); // the list hangs over the feed
+    goToCard(card);
   }
 
   // ── The row stays in reach ──
@@ -1081,7 +1110,7 @@
   // Links in the panel that keep keyboard focus across a re-render, by href.
   // A channel can move from one list to the other (a second video), so the
   // link is found again in either.
-  const BAR_LINKS = Object.freeze(['.byte-rk', '.byte-ib-ones-cols a']);
+  const BAR_LINKS = Object.freeze(['.byte-rk', '.byte-ib-ones-cols li > a']);
 
   // The bar's toggle or panel link that has keyboard focus (:focus-visible),
   // as a selector that finds it again in the new markup.
@@ -1220,7 +1249,12 @@
       ]));
       rest.appendChild(el('div', { class: 'byte-ib-ones-cols', id: 'byte-insight-ones' }, [
         el('ul', null, model.ones.map(ch => el('li', null, [
-          el('a', { href: safeChannelHref(ch.href) }, [ch.name]),
+          el('a', { href: safeChannelHref(ch.href), 'data-byte-tip': ch.name, 'data-byte-tip-clip': '' }, [ch.name]),
+          el('span', { class: 'byte-ways' }, [
+            // The name is the same link: one is enough for Tab and screen readers.
+            el('a', { href: safeChannelHref(ch.href), 'data-byte-tip': 'Open channel', tabindex: '-1', 'aria-hidden': 'true' }),
+            el('button', { type: 'button', 'data-byte-tip': 'Show its video in the feed', 'aria-label': `Show the video from ${ch.name} in the feed` }),
+          ]),
         ]))),
       ]));
     }

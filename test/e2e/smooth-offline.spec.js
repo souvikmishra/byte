@@ -248,13 +248,75 @@ test('one-video channels: the mark is left of the name, and no name moves', asyn
   await open(page);
   await page.locator('.byte-ib-toggle').click();
   await page.locator('.byte-ib-ones-btn').click();
-  const words = () => page.locator('.byte-ib-ones-cols a').evaluateAll(all => all.slice(0, 12).map(a => { const r = document.createRange(); r.selectNodeContents(a); return Math.round(r.getBoundingClientRect().left); }));
+  const words = () => page.locator('.byte-ib-ones-cols li > a').evaluateAll(all => all.slice(0, 12).map(a => { const r = document.createRange(); r.selectNodeContents(a); return Math.round(r.getBoundingClientRect().left); }));
   await expect.poll(() => running(page)).toBe(0);
   const was = await words();
   await curate(page);
   expect(await words()).toEqual(was);
   const mark = await page.locator('.byte-ib-ones-cols a').first().evaluate(a => a.getBoundingClientRect().left + parseFloat(getComputedStyle(a, '::before').left) + parseFloat(getComputedStyle(a, '::before').width));
   expect(mark).toBeLessThan(was[0]);
+});
+
+test('a one-video channel has two ways out while you are on it: its page, and its video here (KIV-132)', async ({ page }) => {
+  const errors = await open(page);
+  await page.locator('.byte-ib-toggle').click();
+  await page.locator('.byte-ib-ones-btn').click();
+  await expect.poll(() => running(page)).toBe(0);
+  const li = page.locator('.byte-ib-ones-cols li', { hasText: 'One 122' }), channel = li.locator('.byte-ways a'), video = li.getByRole('button'), ways = li.locator('.byte-ways');
+  const places = () => page.locator('#byte-insight').evaluate(bar => [...bar.querySelectorAll('li')].map(n => { const r = n.getBoundingClientRect(), w = document.createRange(); w.selectNodeContents(n.firstElementChild); return [r.x, r.y, r.width, r.height, w.getBoundingClientRect().x].map(Math.round).join(); }).join(' ') + bar.offsetHeight);
+  const was = await places();
+  await expect(ways).toHaveCSS('opacity', '0');
+  await li.hover();
+  await expect(ways).toHaveCSS('opacity', '1');
+  expect(await places(), 'nothing moves').toBe(was);
+  await expect(channel).toHaveAttribute('href', '/@One122');
+  const [a, b, name] = [await channel.boundingBox(), await video.boundingBox(), await li.locator('> a').boundingBox()];
+  expect(Math.min(a.width, a.height, b.width, b.height)).toBeGreaterThanOrEqual(24);
+  expect(name.x + name.width, 'the name is not under them').toBeLessThanOrEqual(a.x);
+  await channel.hover();
+  await expect(page.locator('.byte-tip')).toHaveText('Open channel');
+  await video.hover();
+  await expect(page.locator('.byte-tip')).toHaveText('Show its video in the feed');
+  await video.click();
+  const card = page.locator('ytd-rich-item-renderer[data-id="feedvideo122"]');
+  await expect(card).toBeInViewport({ ratio: 0.9 });
+  await expect(card.locator('h3 a')).toBeFocused();
+  await expect(page.locator('.byte-tip')).toHaveCount(0);
+  // From the list that hangs under the stuck row: it folds, and the video is not behind it.
+  await page.locator('.byte-ib-toggle').click();
+  await expect(page.locator('#byte-insight')).toHaveAttribute('data-peek', '');
+  const far = page.locator('.byte-ib-ones-cols li', { hasText: 'One 20' }).first();
+  if (!await far.isVisible()) await page.locator('.byte-ib-ones-btn').click();
+  await far.hover();
+  await far.getByRole('button').click();
+  await expect(page.locator('#byte-insight[data-peek]')).toHaveCount(0);
+  await expect(page.locator('ytd-rich-item-renderer:has(h3 a:focus)')).toBeInViewport({ ratio: 0.9 });
+  expect(errors).toEqual([]);
+});
+
+test('from the keyboard: Tab goes from a one-video channel to its video button, once; while picking there are none (KIV-132)', async ({ page }) => {
+  const errors = await open(page);
+  await page.locator('.byte-ib-toggle').click();
+  await page.locator('.byte-ib-ones-btn').click();
+  const rows = page.locator('.byte-ib-ones-cols li');
+  await page.locator('.byte-ib-ones-btn').focus();
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(0).locator('> a')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(0).getByRole('button', { name: /^Show the video from One \d+ in the feed$/ })).toBeFocused();
+  await expect(rows.nth(0).locator('.byte-ways')).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(1).locator('> a')).toBeFocused();
+  await page.keyboard.press('Tab');
+  const from = (await rows.nth(1).locator('> a').textContent()).trim();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('ytd-rich-item-renderer:has(h3 a:focus)')).toContainText(from);
+  await page.evaluate(() => scrollTo(0, 0));
+  await curate(page);
+  await rows.nth(3).hover();
+  await expect(rows.nth(3).locator('.byte-ways a')).toBeHidden();
+  await expect(rows.nth(3).getByRole('checkbox')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test('no pick mark shows through the Tools menu', async ({ page }) => {

@@ -13,6 +13,7 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 
 ### Changed
 - **Channel bar:** Stays under YouTube's header while you scroll, so Sort, Tools and your channels are always in reach. It sits on the header's own glass, as one piece.
+- **Channel bar:** Point at a channel with one video for two buttons: open the channel, or go to its video in your feed.
 - **Channel bar:** The open list no longer numbers the channels. They're still in order, most videos first. The row and the buttons in it react to the pointer at once.
 
 ## [1.0.2] - Unreleased

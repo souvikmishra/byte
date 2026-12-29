@@ -135,7 +135,7 @@ test('a channel with one video can be picked too', async ({ page }) => {
   await home(page);
   await pick(page);
   await page.locator('.byte-ib-ones-t').click();
-  await page.locator('#byte-insight .byte-ib-ones-cols a').first().click();
+  await page.locator('#byte-insight .byte-ib-ones-cols li > a').first().click();
   await expect(count(page, 'stop')).toHaveText('1 channel');
   await expect(page.locator('[data-byte-pick="stop"]')).toHaveCount(1);
 });

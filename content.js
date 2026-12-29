@@ -36,6 +36,7 @@
   let insightExpanded  = false; // channel bar panel open; reset on navigation
   let onesExpanded     = false; // its one-video names open; reset on navigation
   let barBusy          = false; // the channel bar is animating: hold its re-renders
+  let barHeld          = false; // one was held
   let pageHealth       = Core.emptyHealth(); // this page visit's health checks; reset on navigation
   let shortsCssTicks   = 0;     // observer ticks since the Shorts CSS went in (the shorts check waits for one)
 
@@ -53,37 +54,21 @@
 
   // ── Shorts blocking ───────────────────────────────────
 
-  const SELECTORS = Core.SHORTS_SELECTORS;
+  // One question to the page, not one per selector: :is() also skips any a browser can't read.
+  const NEW_SHORTS = `:is(${Core.SHORTS_SELECTORS.join(',')}):not([${PROCESSED_ATTR}])`;
 
   const CSS_RULE = Core.buildShortsCSS();
 
-  function injectCSS() {
-    if (document.getElementById(STYLE_ID)) return;
-    shortsCssTicks = 0;
-    const el = document.createElement('style');
-    el.id = STYLE_ID;
-    el.textContent = CSS_RULE;
-    (document.head || document.documentElement).appendChild(el);
-  }
-
-  function removeCSS() {
-    const el = document.getElementById(STYLE_ID);
-    if (el) el.remove();
-    shortsCssTicks = 0;
+  function applyShortsStyle(on) {
+    if (on !== !!document.getElementById(STYLE_ID)) shortsCssTicks = 0;
+    setStyle(STYLE_ID, on ? CSS_RULE : null);
   }
 
   function countNewElements() {
     if (!state.hideShorts) return;
-    let newCount = 0;
-    for (const sel of SELECTORS) {
-      try {
-        document.querySelectorAll(`${sel}:not([${PROCESSED_ATTR}])`).forEach(el => {
-          el.setAttribute(PROCESSED_ATTR, '1');
-          newCount++;
-        });
-      } catch (_) {}
-    }
+    const fresh = document.querySelectorAll(NEW_SHORTS), newCount = fresh.length;
     if (newCount === 0) return;
+    for (const el of fresh) el.setAttribute(PROCESSED_ATTR, '1');
     sessionBlocked += newCount;
     chrome.storage.local.get(STORAGE.COUNT, data => {
       chrome.storage.local.set({ [STORAGE.COUNT]: (data[STORAGE.COUNT] || 0) + newCount });
@@ -92,40 +77,8 @@
 
   // ── Promo sections ────────────────────────────────────
 
-  // Hidden via CSS only and kept out of SELECTORS so they don't count as blocked.
+  // Hidden via CSS only and kept out of SHORTS_SELECTORS so they don't count as blocked.
   const PROMO_SELECTORS = Core.PROMO_SELECTORS.join(',\n');
-
-  function applyPromoStyle(enabled) {
-    let el = document.getElementById(PROMO_STYLE_ID);
-    if (!enabled) {
-      if (el) el.remove();
-      return;
-    }
-    if (!el) {
-      el = document.createElement('style');
-      el.id = PROMO_STYLE_ID;
-      el.textContent = PROMO_SELECTORS + ' { display: none !important; }';
-      (document.head || document.documentElement).appendChild(el);
-    }
-  }
-
-  // ── Grid density ──────────────────────────────────────
-
-  function removeGridStyle() {
-    const el = document.getElementById(GRID_STYLE_ID);
-    if (el) el.remove();
-  }
-
-  function applyGridStyle(n) {
-    let el = document.getElementById(GRID_STYLE_ID);
-    if (!el) {
-      el = document.createElement('style');
-      el.id = GRID_STYLE_ID;
-      (document.head || document.documentElement).appendChild(el);
-    }
-    const css = Core.buildGridCSS(n);
-    if (el.textContent !== css) el.textContent = css;
-  }
 
   // ── Load-more skeletons (KIV-11) ──────────────────────
   // The skeletons finish the grid's last row, then add one full row: BYTE's
@@ -169,17 +122,17 @@
     if (!template) return null;
 
     // Sorted, the last one on the page is not the last in YouTube's order.
-    const items = seenOrder([...cont.parentElement.children].filter(el => el !== cont && el.offsetHeight)).reverse();
-    const last = items[0];
-    let partial = 0, line = 0;
-    if (last && last.matches(S.card)) {
-      const top = last.offsetTop;
-      for (const el of items) {
-        if (!el.matches(S.card) || el.offsetTop !== top) break;
+    const items = seenOrder([...cont.parentElement.children]).reverse();
+    let last = null, partial = 0, line = 0;
+    for (const el of items) {
+      if (el === cont || !el.offsetHeight) continue;
+      if (!last) last = el;
+      if (el.matches(S.card)) {
+        if (el.offsetTop !== last.offsetTop) break;
         const cs = getComputedStyle(el);
         line = Math.max(line, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom));
         partial++;
-      }
+      } else break;
     }
     const plan = Core.ghostPlan({ partial, columns });
     if (!plan) return null;
@@ -240,14 +193,19 @@
   // List view is CSS (Core.buildListCSS); its rows only need how much of a
   // video is left. Calm titles puts its words in an attribute that CSS shows
   // (Core.buildTitlesCSS). YouTube reuses a card for another video when the
-  // topic changes, so both are worked out again before the next frame whenever
-  // the page changes: a card never shows another video's title or time.
+  // topic changes, so both are worked out again before the next frame for every
+  // card that changed: none ever shows another video's title or time.
 
   const LIST = Core.LIST_SELECTORS;
   const TITLES = Core.TITLE_LINKS.join(',');
   const calmed = new WeakMap(); // title link -> [YouTube's text, ours or null]
+  const FRAME = `${LIST.contents}, ${Core.GHOST_SELECTORS.continuation}`; // the feed around the cards
+  const UNIT = `${LIST.card}, ytd-video-renderer, yt-lockup-view-model`; // what one video's words are in
   let cardWatch = null;
   let cardFrame = 0;
+  let changed = new Set();  // cards, or whole parts of the page, to read before the next frame
+  let cardsAt = 0;          // when all of them were read
+  const CARDS_MS = 2000;
 
   function applyListStyle(on) {
     setStyle(LIST_STYLE_ID, on ? Core.buildListCSS() : null);
@@ -266,8 +224,10 @@
     else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
   }
 
-  function syncTitles() {
-    for (const link of activePage().querySelectorAll(TITLES)) {
+  const within = (root, sel) => (root.nodeType === 1 && root.matches(sel) ? [root, ...root.querySelectorAll(sel)] : root.querySelectorAll(sel));
+
+  function syncTitles(root) {
+    for (const link of within(root, TITLES)) {
       const text = link.querySelector(':scope > span, :scope > yt-formatted-string')?.textContent || '';
       let known = calmed.get(link);
       if (!known || known[0] !== text) {
@@ -298,8 +258,8 @@
     if (head.nextElementSibling !== contents) contents.before(head);
   }
 
-  function syncListCells() {
-    for (const card of activePage().querySelectorAll(LIST.card)) {
+  function syncListCells(root) {
+    for (const card of within(root, LIST.card)) {
       for (const text of card.querySelectorAll('.ytContentMetadataViewModelMetadataText')) {
         setAttr(text, Core.CELL_ATTR, text.querySelector('a') ? null : Core.listCell(text.textContent));
       }
@@ -312,21 +272,42 @@
     }
   }
 
-  function syncCards() {
+  // All cards, or only the parts that changed.
+  function syncCards(parts) {
     if (cardFrame) cancelAnimationFrame(cardFrame);
     cardFrame = 0;
+    changed = new Set();
+    if (!parts) cardsAt = Date.now();
     try {
-      if (state.calmTitles) syncTitles();
-      if (state.listView) { syncListHead(); syncListCells(); syncGhostCards(); }
-      feedAt++;
+      for (const root of parts || [activePage()]) {
+        if (!root.isConnected || (parts && root.matches(FRAME))) continue;
+        if (state.calmTitles) syncTitles(root);
+        if (state.listView) syncListCells(root);
+      }
+      if (state.listView && (!parts || [...parts].some(root => !root.matches(UNIT) || root.matches(LIST.card)))) { syncListHead(); syncGhostCards(); }
+      if (parts) feedAt++;
     } catch (_) { /* fail safe: YouTube's own titles and lengths */ }
+  }
+
+  // Which cards the page's changes are about: the one something changed in, or
+  // whatever was added outside of one.
+  function noteCards(records) {
+    for (const r of records) {
+      if (ownRecord(r)) continue;
+      const at = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      const unit = at && (at.closest(LIST.card) || at.closest(UNIT) || at.closest(TITLES));
+      if (unit) { changed.add(unit); continue; }
+      for (const n of r.addedNodes) if (n.nodeType === 1 && (n.matches(UNIT) || n.querySelector(UNIT))) changed.add(n);
+      if (at && at.closest(FRAME)) changed.add(at); // only for the list's header and the loading rows
+    }
+    if (changed.size && !cardFrame) cardFrame = requestAnimationFrame(() => syncCards(changed));
   }
 
   function watchCards(on) {
     if (on === !!cardWatch) return;
-    if (!on) { cardWatch.disconnect(); cardWatch = null; if (cardFrame) cancelAnimationFrame(cardFrame); cardFrame = 0; return; }
+    if (!on) { cardWatch.disconnect(); cardWatch = null; if (cardFrame) cancelAnimationFrame(cardFrame); cardFrame = 0; changed = new Set(); return; }
     // At most once a frame, before it is painted. Attributes aren't watched, so our own writes don't count.
-    cardWatch = new MutationObserver(records => { if (!cardFrame && !records.every(ownRecord)) cardFrame = requestAnimationFrame(syncCards); });
+    cardWatch = new MutationObserver(noteCards);
     cardWatch.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
   }
 
@@ -348,7 +329,6 @@
       --byte-line: var(--yt-sys-color-baseline--outline, rgba(255,255,255,.1));
       --byte-bg: var(--yt-sys-color-baseline--base-background, #0f0f0f);
       --byte-raised: var(--yt-sys-color-baseline--additive-background, rgba(255,255,255,.1));
-      --byte-ink3: color-mix(in srgb, var(--byte-ink2) 70%, var(--byte-bg));
       --byte-tint: color-mix(in srgb, var(--byte-ink) 7%, transparent);
       --byte-tint2: color-mix(in srgb, var(--byte-ink) 12%, transparent);
       --byte-ring: var(--byte-accent);
@@ -778,14 +758,6 @@
     }
   `;
 
-  function injectInsightCSS() {
-    if (document.getElementById(INSIGHT_CSS_ID)) return;
-    const el = document.createElement('style');
-    el.id = INSIGHT_CSS_ID;
-    el.textContent = INSIGHT_CSS;
-    (document.head || document.documentElement).appendChild(el);
-  }
-
   function channelHandle(href) {
     const handle = href.replace(/^\/(@|channel\/)/, '');
     try { return decodeURIComponent(handle); } catch (_) { return handle; }
@@ -821,19 +793,27 @@
     return false;
   }
 
-  // Not Shorts, not in a hidden promo shelf, not removed with Curate.
-  const countsAsVideo = card => !card.hasAttribute(GONE) && !card.querySelector('ytm-shorts-lockup-view-model') && !(state.hidePromos && card.closest(PROMO_SELECTORS));
+  // Not Shorts, not in a hidden promo shelf, not removed with Curate. The cheap look
+  // first: only a card in a section can be in a promo.
+  const inPromo = card => state.hidePromos && !!card.closest('ytd-rich-section-renderer, ytd-rich-shelf-renderer, ytd-brand-video-shelf-renderer, ytd-brand-video-singleton-renderer') && !!card.closest(PROMO_SELECTORS);
+  const countsAsVideo = card => !card.hasAttribute(GONE) && !card.querySelector('ytm-shorts-lockup-view-model') && !inPromo(card);
 
-  // Whose card this is, or null for one the bar doesn't count.
+  // Whose card this is, or null for one the bar doesn't count. The link is found
+  // once; as long as it is there and says the same, so does the card.
+  const owned = new WeakMap(); // card -> { link, raw, text, from }
   function cardChannel(card) {
+    const had = owned.get(card);
+    if (had && card.contains(had.link) && had.link.getAttribute('href') === had.raw && had.link.textContent === had.text) return card.hasAttribute(GONE) || inPromo(card) ? null : had.from;
+    owned.delete(card);
     if (!countsAsVideo(card)) return null;
     const links = [...card.querySelectorAll(Core.CARD_OWNER.LINK)];
     if (!links.length) return null;
     // The first link may be the avatar, with no text: prefer one that has a
     // name, and fall back to the handle only when none does.
     const link = links.find(a => a.textContent.trim()) || links[0];
-    const href = link.getAttribute('href').split('?')[0];
-    return { href, name: link.textContent.trim() || channelHandle(href) };
+    const raw = link.getAttribute('href'), text = link.textContent, href = raw.split('?')[0], from = { href, name: text.trim() || channelHandle(href), pic: '' };
+    if (text.trim()) owned.set(card, { link, raw, text, from }); // without a name yet, one may still come
+    return from;
   }
 
   // Whose every card is: card -> { href, name, several }, without the ones the bar
@@ -860,10 +840,10 @@
       const from = owners.get(card);
       if (!from || !from.href) return;
       const { href, name } = from;
-      const avatarSrc = from.several ? '' : card.querySelector(AVATAR_IMG)?.src || '';
+      const avatarSrc = from.several ? '' : from.pic || card.querySelector(AVATAR_IMG)?.src || '';
       let ch = map.get(href);
       if (!ch) map.set(href, ch = { name, href, avatarSrc: '', count: 0 });
-      if (!ch.avatarSrc && /^https?:/i.test(avatarSrc)) ch.avatarSrc = avatarSrc;
+      if (/^https?:/i.test(avatarSrc)) { from.pic = avatarSrc; if (!ch.avatarSrc) ch.avatarSrc = avatarSrc; }
       ch.count++;
     });
     const channels = [...map.values()].sort((a, b) => b.count - a.count);
@@ -1295,17 +1275,17 @@
   }
 
   // Patches the panel; when it is open and on screen, its rows slide to their
-  // new places, new ones fade in and the panel grows instead of jumping.
+  // new places, new ones fade in, and what is below the panel slides instead of jumping.
   function glideList(rest, fresh) {
     const shown = (insightExpanded || barPeek) && canAnimate() && !document.hidden && rest.getClientRects().length > 0 && Core.inView(rest.getBoundingClientRect(), innerHeight, 0);
     if (!shown) { morph(rest, fresh); return; }
     const rowsOf = () => [...rest.querySelectorAll('.byte-rk, .byte-ib-ones-cols li')].filter(n => Core.inView(n.getBoundingClientRect(), innerHeight, 0)).slice(0, L.GLIDE_MAX);
     const was = new Map(rowsOf().map(n => [n, n.getBoundingClientRect()])); // as seen, mid-slide included
-    const from = rest.getBoundingClientRect().height;
+    const bar = rest.parentNode, probe = belowBar(bar, 0, 0)[0], seen = probe && probe.getBoundingClientRect().top;
     for (const a of glides) a.cancel();
     glides = [];
     morph(rest, fresh);
-    const to = rest.getBoundingClientRect().height;
+    const away = probe ? seen - probe.getBoundingClientRect().top : 0;
     const run = (n, frames, ms) => glides.push(n.animate(frames, { id: M.ANIM_ID, duration: ms, easing: M.EASE }));
     for (const n of rowsOf()) {
       const a = was.get(n), b = n.getBoundingClientRect();
@@ -1318,12 +1298,15 @@
         run(n, [{ transform: `translateY(${a.top - b.top}px)`, ...over }, { transform: 'none', ...over }], L.GLIDE_MS);
       }
     }
-    if (Math.abs(from - to) > 0.5) run(rest, [{ height: `${from}px`, boxSizing: 'border-box', overflow: 'clip' }, { height: `${to}px`, boxSizing: 'border-box', overflow: 'clip' }], L.GLIDE_MS);
+    if (Math.abs(away) < 0.5) return;
+    if (away < 0) run(rest, [{ clipPath: clipTo(-away) }, { clipPath: clipTo(0) }], L.GLIDE_MS);
+    for (const n of belowBar(bar, away, 0)) run(n, [{ transform: `translateY(${away}px)` }, { transform: 'none' }], L.GLIDE_MS);
   }
 
   // `getChannels`: the tick's memoized walk, called only once the page has a grid.
   function updateInsightBar(getChannels = collectChannelData) {
-    if (barBusy) return; // re-rendered when its animation ends (releaseBar)
+    barHeld = barBusy; // re-rendered when its animation ends (releaseBar)
+    if (barHeld) return;
     // Only show on pages that have the rich grid (homepage, subscriptions).
     const contentsEl = activePage().querySelector('ytd-rich-grid-renderer #contents');
     if (!contentsEl) {
@@ -1340,6 +1323,7 @@
     const above = contentsEl.previousElementSibling, below = above?.id === Core.LIST_HEAD_ID ? above : contentsEl;
     let bar = document.getElementById(INSIGHT_BAR_ID);
     if (!bar) {
+      setStyle(INSIGHT_CSS_ID, INSIGHT_CSS); // only where there is a bar
       bar = document.createElement('div');
       bar.id = INSIGHT_BAR_ID;
       bar.addEventListener('click', onInsightClick);
@@ -1697,12 +1681,13 @@
     unpin();
     loadSpent += performance.now() - loadBegan;
     load = { ...load, phase };
-    updateInsightBar();
+    const channels = collectChannelData();
+    updateInsightBar(() => channels);
     if (phase === 'done') loadTook = { ms: loadSpent, videos: barTotals.videos };
     load = { ...load, videos: barTotals.videos };
     syncLoad();
     syncGhostCards();
-    rememberWholeFeed();
+    rememberWholeFeed(channels);
     if (phase === 'done') loadRest = setTimeout(resetLoad, L.DONE_MS);
   }
 
@@ -1716,10 +1701,10 @@
   }
 
   // The popup's channel share gets the whole feed at once, not at the next check.
-  function rememberWholeFeed() {
+  function rememberWholeFeed(channels) {
     const kind = Core.pageKind(location.pathname);
     if (navigating || (kind !== 'home' && kind !== 'subscriptions')) return;
-    writeFeed(measureFeed(kind, collectChannelData(), Date.now()), false);
+    writeFeed(measureFeed(kind, channels, Date.now()), false);
   }
 
   const loadView = () => Core.fullLoadView(load.phase, barTotals);
@@ -1837,7 +1822,7 @@
     .byte-room .byte-map-foot { display: flex; flex-direction: column; }
     .byte-room .byte-map-actions, .byte-room .byte-map-pick { flex: none; margin-top: auto; }
     .byte-load .byte-map-cells { cursor: default; }
-    .byte-load[data-done] .byte-map-cells i { background-color: var(--c1); }
+    .byte-tint { position: absolute; pointer-events: none; opacity: 0; }
     .byte-ghosts > span { padding: 9px 8px 7px; }
     .byte-ghosts i { display: block; border-radius: 5px; background: var(--byte-tint); }
     .byte-ghosts i:first-child { height: 30px; }
@@ -1886,9 +1871,10 @@
     const { menu, off } = tools;
     tools = null;
     off.abort();
-    menu.remove();
     const bar = loadBar(), b = bar && bar.querySelector('.byte-ib-load');
-    if (bar) bar.removeAttribute('data-tools');
+    const away = () => { menu.remove(); if (bar && !tools) bar.removeAttribute('data-tools'); };
+    menu.inert = true;
+    if (bar && move(menu, [{ opacity: getComputedStyle(menu).opacity }, { opacity: 0 }], { duration: 110, fill: 'both' })) setTimeout(away, 110); else away();
     if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-controls'); }
     if (refocus && b) b.focus({ preventScroll: true });
     syncNote();
@@ -1913,12 +1899,7 @@
   // BYTE's one motion helper for the menu: nothing under reduced motion.
   const move = (node, frames, o) => (canAnimate() ? node.animate(frames, { id: M.ANIM_ID, easing: M.EASE, fill: 'backwards', ...o }) : null);
 
-  function wearTools() {
-    if (document.getElementById(TOOLS_CSS_ID)) return;
-    const css = el('style', { id: TOOLS_CSS_ID });
-    css.textContent = TOOLS_CSS;
-    (document.head || document.documentElement).appendChild(css);
-  }
+  const wearTools = () => setStyle(TOOLS_CSS_ID, TOOLS_CSS);
 
   function openTools() {
     const bar = loadBar(), row = bar && bar.querySelector(':scope > .byte-ib-row'), b = row && row.querySelector('.byte-ib-load');
@@ -1930,6 +1911,7 @@
     if (barPeek) setPeek(bar, false);
     if (load.phase === 'busy') updateInsightBar();
     warmTools();
+    row.querySelector('.byte-tools')?.remove(); // the last one, still fading
     const ids = toolIds(), tabs = ids.map(id => el('button', { type: 'button', class: 'byte-tool', role: 'tab', id: `byte-tool-${id}`, 'aria-controls': 'byte-see' }, [toolIcon(TOOL_ICONS[id]), el('span', null, [el('b', null, ['']), el('small', null, [''])])]));
     const see = el('div', { class: 'byte-see', role: 'tabpanel', id: 'byte-see' }), width = Math.min(444, row.clientWidth + 16);
     const menu = el('div', { class: 'byte-tools', role: 'group', 'aria-label': 'Tools', id: 'byte-tools' }, [el('div', { class: 'byte-tools-list', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': 'Tools' }, tabs), see]);
@@ -1975,12 +1957,13 @@
   }
 
   // What the first look at Curate needs, made while nothing else is going on.
+  const whenIdle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 60));
   function warmTools() {
-    const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
-    setTimeout(() => idle(() => {
+    setTimeout(() => whenIdle(() => {
       try {
         if (!tools || !tools.ids.includes('curate') || tools.tab === 'curate' || load.phase === 'busy') return;
         keptFace('curate', curateFace);
+        curateFeed(); // read for its start, too
       } catch (_) { /* made when it is asked for */ }
     }), 260);
   }
@@ -2039,14 +2022,14 @@
     if (want === 'demo') { putFace(keptFace('demo', demoFace), 292); setStart('idle'); }
     else if (want === 'load') {
       putFace(loadFace(), tools.width);
-      tellLoad(true);
+      tellLoad();
       if (hadPartialBtn) tools.start?.focus({ preventScroll: true });
     }
     else {
       const held = start && start === document.activeElement;
       tools.mapFeed = feedAt;
       if (face === 'load') becomeMap(partial ? phase : '');
-      else putFace(partial ? mapFace([], loadCols, phase) : keptFace('map', mapFace), tools.width);
+      else putFace(partial ? mapFace({ partialPhase: phase }) : keptFace('map', mapFace), tools.width);
       setStart(null);
       if (held) (partial ? tools.see.querySelector('.byte-map-partial button') : tools.see.querySelector('.byte-map-cells'))?.focus({ preventScroll: true });
     }
@@ -2207,21 +2190,45 @@
 
   function loadFace() {
     tools.cells = el('div', { class: 'byte-map-cells', 'aria-hidden': 'true' });
+    layBlocks(barTotals.videos, true); // the videos that are there already
     return el('div', { class: 'byte-map byte-load byte-room' }, [el('p', { class: 'byte-map-say' }), tools.cells, el('div', { class: 'byte-map-foot' }, [
       el('div', { class: 'byte-map-ways byte-ghosts', 'aria-hidden': 'true' }, Array.from({ length: Core.FEED_MAP.WAYS }, () => el('span', null, [el('i'), el('i')]))),
       el('p', { class: 'byte-load-note' }),
     ])]);
   }
 
-  // `still`: the videos that were there already, so their blocks just are too.
-  function tellLoad(still) {
+  // ── Colour over the blocks (KIV-146) ──
+  // A colour that comes or goes over many blocks is a picture of them laid on top,
+  // of which only the opacity moves: the compositor's work, so YouTube can't make
+  // it stutter, and no block is styled, painted or given a layer of its own for it.
+  // of(k): that block's colour, by its variable's name, or '' for none.
+  function tint(cells, columns, of, from = 0, to = cells.childElementCount) {
+    const cell = Core.mapCell(columns), top = Math.floor(from / columns), rows = Math.ceil(to / columns) - top, wide = tools.width - 32, scale = Math.min(2, devicePixelRatio || 1);
+    const node = el('canvas', { class: 'byte-tint', 'aria-hidden': 'true' }), looks = getComputedStyle(cells);
+    node.width = Math.round(wide * scale);
+    node.height = Math.round(rows * cell * scale);
+    for (const [name, v] of [['width', wide], ['height', rows * cell], ['left', cells.offsetLeft], ['top', cells.offsetTop + top * cell]]) node.style.setProperty(name, `${v}px`);
+    node.byteDraw = (look, alpha = 1) => {
+      const g = node.getContext('2d'), shapes = new Map(), w = wide / columns, edge = cell / 6;
+      for (let k = from; k < to; k++) {
+        const c = look(k);
+        if (!c) continue;
+        if (!shapes.has(c)) shapes.set(c, new Path2D());
+        shapes.get(c).roundRect((k % columns) * w + edge, (Math.floor(k / columns) - top) * cell + edge, w - 2 * edge, cell - 2 * edge, edge);
+      }
+      g.setTransform(scale, 0, 0, scale, 0, 0);
+      g.globalAlpha = alpha;
+      for (const [c, shape] of shapes) { g.fillStyle = looks.getPropertyValue(c).trim(); g.fill(shape); }
+    };
+    node.byteDraw(of);
+    cells.after(node);
+    return node;
+  }
+  const fade = (node, from, to, o) => move(node, [{ opacity: from }, { opacity: to }], { easing: 'ease-out', fill: 'both', ...o });
+
+  function tellLoad() {
     const { phase } = load, view = loadView(), face = tools.cells.parentNode, say = face.firstChild, note = face.querySelector('.byte-load-note');
-    const prevCount = tools.cells.childElementCount;
-    layBlocks(barTotals.videos, still);
-    if (tools.cells.childElementCount !== prevCount || still) {
-      const h = face.offsetHeight;
-      if (h && Math.round(parseFloat(tools.see.style.height)) !== h) tools.see.style.setProperty('height', `${h}px`);
-    }
+    layBlocks(barTotals.videos);
     setStart(phase === 'busy' || phase === 'done' ? phase : 'stopped');
     const words = view.lead.join('');
     if (say.textContent !== words) {
@@ -2233,8 +2240,8 @@
       if (ended) {
         const path = tick[0].appendChild(svgEl('path', { d: DONE_ICON, pathLength: 1 }));
         move(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 320, delay: 100 });
-        move(say, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
-        hurryBlocks();
+        move(say, [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
+        wave(hurryBlocks());
       }
     }
   }
@@ -2244,57 +2251,111 @@
   // it is from, at the pace this feed has had so far (Core.flowGap). All
   // keyframes, and how a block comes in is for the compositor alone: YouTube
   // freezes the page for ~80 ms at a time while loading, and that can't make
-  // it stutter. (A layer for the colour on every block cost long frames.)
+  // it stutter. They come in the accent colour and cool down, a few at a time.
+  const COOL = 8; // blocks that cool down together
   function layBlocks(to, still) {
     const { cells } = tools, from = cells.childElementCount, now = performance.now();
-    if (!from) tools.flow = { since: now, last: now, had: to };
+    if (!from) tools.flow = { since: now, last: now, had: to, moves: [], cooling: new Set(), wave: [] };
     if (to <= from) return;
     const { flow } = tools, fresh = Array.from({ length: to - from }, () => el('i')), columns = Core.loadColumns(to);
+    const live = !still && canAnimate();
+    if (live) for (const c of fresh) c.className = 'b1';
     cells.append(...fresh);
     if (columns !== flow.columns) {
       setColumns(cells, columns);
+      for (const cool of flow.cooling) cool();
       if (flow.columns) move(cells, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); // a new size, not blocks flying about
       flow.columns = columns;
       loadCols = columns;
     }
-    if (still) return;
+    growCard();
+    if (!live) return;
     const gap = Core.flowGap({ fresh: fresh.length, laid: from - flow.had, spent: now - flow.since, waiting: flow.last - now });
-    for (const c of fresh) {
+    flow.moves = flow.moves.filter(m => m.end > now);
+    fresh.forEach((c, i) => {
       flow.last = Math.max(now, flow.last + gap);
-      const delay = flow.last - now;
-      move(c, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay, fill: 'backwards' });
-    }
+      const delay = flow.last - now, k = from + i;
+      flow.moves.push({ end: flow.last + 320, run: move(c, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay }) });
+      if (i % COOL === COOL - 1 || i === fresh.length - 1 || (k + 1) % columns === 0) coolDown(k - Math.min(i % COOL, k % columns), k + 1, delay + 160);
+    });
+  }
+
+  // Grey over the blocks from..to, slowly; then the blocks are grey themselves.
+  function coolDown(from, to, delay) {
+    const { cells, flow } = tools, blocks = [...cells.children].slice(from, to), grey = tint(cells, flow.columns, () => '--c0', from, to);
+    const cool = () => { clearTimeout(timer); flow.cooling.delete(cool); for (const c of blocks) c.className = ''; grey.remove(); };
+    const timer = setTimeout(cool, delay + 740);
+    flow.cooling.add(cool);
+    fade(grey, 0, 1, { duration: 700, delay });
+  }
+
+  // The card is as high as what's in it: another row pushes the rest down, gently.
+  function growCard() {
+    const { cells, flow, see } = tools, face = cells.parentNode;
+    if (!face) return;
+    const rows = Math.ceil(cells.childElementCount / flow.columns) * Core.mapCell(flow.columns);
+    if (flow.rest === undefined) flow.rest = face.offsetHeight - cells.offsetHeight;
+    const h = Math.round(flow.rest + rows), was = parseFloat(see.style.height) || h;
+    if (h === Math.round(was)) return;
+    see.style.setProperty('height', `${h}px`);
+    move(see, [{ height: `${was}px` }, { height: `${h}px` }], { duration: 260 });
+    move(face.querySelector('.byte-map-foot'), [{ transform: `translateY(${was - h}px)` }, { transform: 'none' }], { duration: 260 });
   }
 
   // Loading ended: the blocks still to come hurry. Returns how long they take.
   function hurryBlocks() {
-    const left = Math.max(0, tools.flow.last - performance.now()), rate = Math.max(1, left / 300);
-    if (rate > 1) for (const c of tools.cells.children) for (const a of c.getAnimations()) if (a.id === M.ANIM_ID) a.updatePlaybackRate(rate);
-    tools.flow.last = performance.now() + left / rate;
+    const { flow } = tools, now = performance.now(), left = Math.max(0, flow.last - now), rate = Math.max(1, left / 300);
+    if (rate > 1) for (const m of flow.moves) if (m.end > now && m.run) m.run.updatePlaybackRate(rate);
+    flow.last = now + left / rate;
     return left / rate;
+  }
+
+  // All blocks there: the colour goes over them from the top left corner. Under it
+  // they are made the map, which then only has to be uncovered (becomeMap).
+  const WAVE = 8; // steps
+  function wave(after) {
+    const { cells, flow } = tools, { columns } = flow;
+    if (!canAnimate()) return;
+    const at = k => (k % columns) * 14 + Math.floor(k / columns) * 22, most = Math.max(1, at(Math.min(columns, cells.childElementCount) - 1), at(cells.childElementCount - 1)), span = Math.min(900, most);
+    const step = k => Math.min(WAVE - 1, Math.floor(at(k) / most * WAVE));
+    flow.wave = Array.from({ length: WAVE }, (_, b) => tint(cells, columns, k => (step(k) === b ? '--c1' : '')));
+    flow.wave.forEach((n, b) => fade(n, 0, 1, { duration: 300, delay: after + b * span / WAVE }));
+    const mine = tools, on = f => { if (tools === mine && tools.cells === cells && load.phase === 'done') whenIdle(() => { if (tools === mine && tools.cells === cells) f(); }); };
+    setTimeout(() => on(() => readFeed()), after + 60);
+    setTimeout(() => on(() => { for (const cool of flow.cooling) cool(); mine.next = { feed: feedAt, parts: mapParts({ cells, columns }) }; }), after + span + 320);
   }
 
   // The same blocks become the map: they never leave or change size, and neither does
   // the card. The choices and the button fade in where their places were.
   function becomeMap(partialPhase = '') {
-    const { see } = tools, was = tools.cells.parentNode, h = see.offsetHeight, have = [...tools.cells.children], { columns } = tools.flow, ghosts = was.querySelector('.byte-ghosts');
-    const face = mapFace(have, columns, partialPhase), foot = face.querySelector('.byte-map-foot'), some = !!foot.querySelector('.byte-map-ways');
-    const sameRows = foot.querySelectorAll('.byte-map-ways > button').length > 4;
+    const { see, cells, flow, next } = tools, { columns } = flow, face = cells.parentNode, h = see.offsetHeight, was = face.querySelector('.byte-map-foot'), ghosts = was.querySelector('.byte-ghosts'), room = was.offsetHeight;
+    let covers = flow.wave, parts = !partialPhase && next && next.feed === feedAt ? next.parts : null;
+    if (!parts) {
+      if (canAnimate() && !covers.length) covers = [tint(cells, columns, k => (cells.children[k].className ? '--c1' : '--c0'))]; // as they are now
+      for (const cool of flow.cooling) cool();
+      parts = mapParts({ cells, columns, partialPhase });
+    }
+    const { say, foot } = parts, some = !!foot.querySelector('.byte-map-ways'), sameRows = foot.querySelectorAll('.byte-map-ways > button').length > 4;
+    for (const m of flow.moves) m.run?.cancel();
+    face.firstChild.replaceWith(say);
+    was.replaceWith(foot);
+    face.classList.remove('byte-load');
+    face.removeAttribute('data-done');
     face.classList.toggle('byte-room', some && sameRows);
-    if (some && sameRows) foot.style.setProperty('min-height', `${ghosts.parentNode.offsetHeight}px`);
-    tools.cells = null;
-    face.classList.add('byte-face');
-    face.style.setProperty('width', `${tools.width}px`);
-    was.replaceWith(face);
+    cells.removeAttribute('aria-hidden');
+    if (some && sameRows) foot.style.setProperty('min-height', `${room}px`);
+    tools.cells = tools.next = null;
     if (!partialPhase) tools.kept.set('map', { node: face, feed: feedAt });
-    see.style.setProperty('height', `${face.offsetHeight}px`);
-    for (const c of have) for (const a of c.getAnimations()) a.cancel();
-    if (h !== face.offsetHeight) move(see, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 280 });
-    move(face.querySelector('.byte-map-say'), [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+    const high = face.offsetHeight;
+    see.style.setProperty('height', `${high}px`);
+    if (h !== high) move(see, [{ height: `${h}px` }, { height: `${high}px` }], { duration: 280 });
+    // The colour settles into the map's, in the order it came.
+    covers.forEach((n, b) => { fade(n, 1, 0, { duration: 420, delay: b * 24 }); setTimeout(() => n.remove(), 440 + b * 24); });
+    fade(say, 0, 1, { duration: 220 });
     if (!some) return;
-    [...foot.querySelectorAll('.byte-map-ways > *, .byte-map-actions, .byte-map-partial')].forEach((n, i) => move(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 280, delay: 50 + i * 25 }));
+    [...foot.querySelectorAll('.byte-map-ways > *, .byte-map-actions, .byte-map-partial')].forEach((n, i) => fade(n, 0, 1, { duration: 300, delay: 60 + i * 30, fill: 'backwards' }));
     foot.append(ghosts);
-    if (move(ghosts, [{ opacity: 1 }, { opacity: 0 }], { duration: 280, delay: 50, fill: 'both' })) setTimeout(() => ghosts.remove(), 340); else ghosts.remove();
+    if (fade(ghosts, 1, 0, { duration: 320, delay: 60 })) setTimeout(() => ghosts.remove(), 400); else ghosts.remove();
   }
 
   const cardId = card => /[?&]v=([\w-]{1,20})/.exec(card.querySelector(Core.CARD_FACTS.link)?.getAttribute('href') || '')?.[1] || '';
@@ -2364,19 +2425,26 @@
 
   let mapWay = ''; // the choice last clicked: it is there again next time
 
-  // `have`: the loading screen's blocks, which become the map's, in its columns.
+  // The map's three parts, one under the other. `cells`, `columns`: the loading screen's
+  // blocks, which become the map's where they are.
   // `partialPhase`: 'stopped' | 'paused' | 'stalled' when showing loaded videos so far.
-  function mapFace(have = [], laid = 0, partialPhase = '') {
-    const feed = readFeed();
+  function mapFace(o) {
+    const { say, cells, foot } = mapParts(o);
+    return el('div', { class: 'byte-map' }, [say, cells, foot]);
+  }
+
+  function mapParts({ cells = el('div', { class: 'byte-map-cells' }), columns = 0, partialPhase = '' } = {}) {
+    const feed = readFeed(), had = cells.childElementCount;
     const above = feed.filter(v => { const r = v.card.getBoundingClientRect(); return r.height > 0 && r.top + scrollY + r.height / 2 < innerHeight; }).length;
     const ways = Core.feedLenses(feed, above);
-    const columns = laid || loadCols || Core.mapColumns(feed.length), say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
+    columns = columns || loadCols || Core.mapColumns(feed.length);
+    const say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
     // One stop for Tab; the arrows move from block to block, Enter goes to the video.
-    const cells = el('div', { class: 'byte-map-cells', role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' }, feed.map((v, i) => {
-      const block = have[i] || el('i');
-      for (const [k, x] of Object.entries({ role: 'option', id: `byte-map-${i}`, 'aria-selected': 'false', 'aria-label': [v.title, v.rest].filter(Boolean).join(', ') })) block.setAttribute(k, x);
-      return block;
-    }));
+    for (const [k, x] of Object.entries({ role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' })) cells.setAttribute(k, x);
+    while (cells.childElementCount > feed.length) cells.lastChild.remove();
+    if (had < feed.length) cells.append(...Array.from({ length: feed.length - had }, () => el('i')));
+    const blocks = [...cells.children];
+    feed.forEach((v, i) => { for (const [k, x] of Object.entries({ role: 'option', id: `byte-map-${i}`, 'aria-selected': 'false', 'aria-label': [v.title, v.rest].filter(Boolean).join(', ') })) blocks[i].setAttribute(k, x); });
     const info = el('div', { class: 'byte-map-info', 'aria-hidden': 'true' });
     const canPick = toolIds().includes('curate');
     const curateLens = (w, keys) => {
@@ -2411,16 +2479,24 @@
       return el('div', { class: 'byte-map-partial' }, [el('span', null, [el('strong', null, [v.lead.join('')]), ' Showing map so far.']), resume]);
     })() : null;
     const foot = el('div', { class: 'byte-map-foot' }, [...(ways.length ? [choices] : []), ...(ways.length ? [actions] : []), ...(partialBar ? [partialBar] : []), info]);
-    const face = el('div', { class: 'byte-map' }, [say, cells, foot]);
     setColumns(cells, columns);
-    const blocks = [...cells.children];
     // Pointing at a choice is a look; a click makes it stay. After a look, the
     // map is the chosen one's again. The button is always for the chosen one.
-    let now = null, chosen = null;
+    let now = null, chosen = null, veil = null;
+    const look = a => (a >= 0.85 ? '--c1' : a > 0 ? '--c2' : '--c0');
+    // The colours before, over the new ones, fading. In the middle of a fade: as seen.
+    const soften = before => {
+      if (!canAnimate() || !tools || !cells.offsetWidth) return;
+      if (!veil) veil = tint(cells, columns, k => look(before.lit[k]));
+      else veil.byteDraw(k => look(before.lit[k]), 1 - Number(getComputedStyle(veil).opacity));
+      for (const a of veil.getAnimations()) a.cancel();
+      fade(veil, 1, 0, { duration: 200 });
+    };
     const show = w => {
       if (!w || w === now) return;
       const before = now;
       now = w;
+      if (before) soften(before);
       buttons.forEach((b, k) => b.toggleAttribute('data-look', ways[k] === w));
       choices.toggleAttribute('data-peeking', !!chosen && w !== chosen);
       say.replaceChildren(w.say[0], el('b', null, [w.say[1]]), w.say[2]);
@@ -2489,7 +2565,7 @@
       if (to === undefined) visit(here); else if (feed[to]) stand(to);
     });
     if (ways.length) choose(ways.find(w => w.id === mapWay) || ways[0]); else say.append('Every video in this feed, one block each.');
-    return face;
+    return { say, cells, foot };
   }
 
   // Brings a card to the middle of the screen and rings it for a moment.
@@ -2533,11 +2609,12 @@
   const curateCSS = (accent, list) => `
     :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-pick-ink: color-mix(in srgb, ${accent.accent} 94%, #000); /* under words: violet alone is too light for its white */ --byte-stop-sign: ${signCSS('stop', accent.onAccent)}; }
     ${Core.buildGoneCSS(GONE)}
-    [data-byte-dust] { visibility: hidden; }
+    [data-byte-dust] ${list ? '> *' : ':is(a.ytLockupViewModelContentImage, ytd-thumbnail)'} { visibility: hidden; } /* it falls to dust; the words fade */
 
     /* Picking: what's inside a card (links, hover previews) rests. A picked card says what for. */
-    html[data-byte-curate] ${CARD} { position: relative; cursor: default; }
-    html[data-byte-curate] ${CARD} > ${INSIDE} { pointer-events: none; transition: opacity 150ms; }
+    ${CARD}[${PICK}] { position: relative; }
+    html[data-byte-curate] ${CARD} > ${INSIDE} { pointer-events: none; }
+    ${CARD} > ${INSIDE} { transition: opacity 150ms; }
     html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; background: var(--byte-pick-ink) 9px 50% / 16px no-repeat; color: var(--byte-pick-on); font: 600 12.5px/16px ${FONT}; pointer-events: none; }
     html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background-image: ${signCSS('less', accent.onAccent)}; }
     html[data-byte-curate] ${CARD}[${PICK}="stop"]::before { content: ${Core.cssString(actName('stop'))}; background-image: var(--byte-stop-sign); }
@@ -2618,7 +2695,7 @@
     .byte-dock {
       --sh: #1f1f23; --i1: #f4f4f5; --i2: #a9a9b0; --ln: rgba(255, 255, 255, .12); --bt: rgba(255, 255, 255, .1); --ring: color-mix(in srgb, var(--byte-pick) 94%, #000); --on: var(--byte-pick-on); --warn: #f0b84a; --tip: #2c2c30; --ease: cubic-bezier(.2, .8, .2, 1);
       position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 2019; /* under YouTube's header and menus */
-      width: min(460px, calc(100vw - 24px)); translate: -50% 0;
+      width: min(460px, calc(100vw - 24px)); translate: -50% 0; transition: opacity 160ms ease-out, transform 160ms ease-out;
     }
     html:not([dark]) .byte-dock { --sh: #fff; --i1: #18181b; --i2: #62626b; --ln: rgba(0, 0, 0, .1); --bt: rgba(0, 0, 0, .07); --warn: #8f5a00; --tip: #fff; --ring: color-mix(in srgb, var(--byte-pick) 82%, #000); }
     .byte-dock * { box-sizing: border-box; }
@@ -2650,6 +2727,7 @@
     .byte-clock circle:first-child { stroke: var(--ln); }
     .byte-clock circle:last-child { stroke: var(--ring); }
     .byte-d-work .byte-clock circle:last-child { transition: stroke-dashoffset 300ms ease-out; }
+    .byte-d-hold .byte-clock circle:last-child { transition: stroke-dashoffset ${C.UNDO.TICK_MS}ms linear; }
     .byte-ok { border-radius: 50%; background: var(--ring); color: var(--on); }
     .byte-dk .byte-ok svg { width: 22px; height: 22px; stroke-width: 3; }
     .byte-dock[hidden] { display: none !important; }
@@ -2688,7 +2766,7 @@
     .byte-vd { flex: none; width: 138px; }
     .byte-vd > div { position: relative; height: 78px; overflow: hidden; border-radius: 9px; background: var(--bt); }
     .byte-vd img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .byte-dk .byte-vd .byte-keep { position: absolute; right: 6px; top: 6px; background: rgba(20, 20, 23, .82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); backdrop-filter: blur(6px); }
+    .byte-dk .byte-vd .byte-keep { position: absolute; right: 6px; top: 6px; background: rgba(20, 20, 23, .82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
     .byte-dk .byte-vd .byte-keep:hover { background: #fff; color: #111; box-shadow: none; }
     .byte-dk .byte-vd .byte-keep:focus-visible { box-shadow: 0 0 0 2px #fff; }
     .byte-vd small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 5px; font-size: 12px; line-height: 16px; }
@@ -2730,7 +2808,7 @@
     .byte-d-check > small { margin-top: 10px; font-size: 12px; line-height: 17px; }
     .byte-d-check > small > span { display: block; }
     .byte-d-check > small a { white-space: nowrap; }
-    @media (prefers-reduced-motion: reduce) { .byte-dock, .byte-dock *, html[data-byte-curate] ${CARD} > ${INSIDE} { transition: none !important; } .byte-big[data-held] i { transform: scaleX(.5); } }
+    @media (prefers-reduced-motion: reduce) { .byte-dock, .byte-dock *, ${CARD} > ${INSIDE} { transition: none !important; } .byte-big[data-held] i { transform: scaleX(.5); } }
   `;
 
   // While Curate is on: { stage, picks: Core.curatePicks, feed: readFeed's videos,
@@ -2755,11 +2833,12 @@
   const homeCards = () => [...activePage().querySelectorAll(L.CARD)];
   const inScreen = r => r.height > 0 && r.bottom > 0 && r.top < innerHeight;
 
+  let dressed = ''; // what the stylesheet was made for
   function dressCurate() {
-    let css = document.getElementById(CURATE_CSS_ID);
-    if (!css) (document.head || document.documentElement).appendChild(css = el('style', { id: CURATE_CSS_ID }));
-    const text = curateCSS(Core.paletteFor(settings.accent), state.listView);
-    if (css.textContent !== text) css.textContent = text;
+    const now = [settings.accent, state.listView, actName('less'), actName('stop')].join('|');
+    if (now === dressed && document.getElementById(CURATE_CSS_ID)) return;
+    dressed = now;
+    setStyle(CURATE_CSS_ID, curateCSS(Core.paletteFor(settings.accent), state.listView));
   }
 
   // Curate's screen in Tools: the two choices side by side, each with a moving
@@ -2860,16 +2939,18 @@
     const bar = loadBar();
     if (!bar || Core.pageKind(location.pathname) !== 'home') return;
     dressCurate();
+    let open = false;
     if (!curate || !curate.off) {
       endCurate();
       curate = { stage: '', picks: Core.curatePicks(), feed: curateFeed(), cards: homeCards().length, note: '', at: [0, 0], off: attachCurateListeners() };
-      if (!insightExpanded && !barStuck) unfoldInsight(bar);
+      open = !insightExpanded && !barStuck;
     }
     if (channels.length) { for (const ch of channels) if (!curate.picks.channels.has(Core.normalizeHandle(ch) || ch)) Core.pickChannel(curate.picks, ch, curate.feed); }
     else if (group) { if (!curate.picks.groups.has(group)) Core.pickGroup(curate.picks, group, ids); }
     else for (const v of curate.feed) if (ids.includes(v.id) && !isPicked(v)) Core.pickVideo(curate.picks, v);
     setStage('pick');
     markPicks();
+    if (open) unfoldInsight(bar); // last: it measures the page, once, with all of this in place
     if (keys) dockFace.querySelector('button').focus({ preventScroll: true });
   }
 
@@ -2902,9 +2983,21 @@
 
   const isPicked = v => Core.isPicked(curate.picks, v);
   const chosen = () => curate.feed.filter(isPicked);
-  const ofChannel = channel => { const k = channelKey(channel); return curate.feed.filter(v => Core.ownersOf(v).some(c => channelKey(c) === k)); };
+  // Channel -> its videos and who it is, made once per reading of the feed.
+  const books = new WeakMap();
+  function book(feed) {
+    let b = books.get(feed);
+    if (b) return b;
+    books.set(feed, b = { videos: new Map(), who: new Map() });
+    for (const v of feed) {
+      for (const k of new Set(Core.ownersOf(v).map(channelKey))) { if (!b.videos.has(k)) b.videos.set(k, []); b.videos.get(k).push(v); }
+      for (const p of v.people || []) if (!b.who.has(channelKey(p.key))) b.who.set(channelKey(p.key), p);
+    }
+    return b;
+  }
+  const ofChannel = channel => book(curate.feed).videos.get(channelKey(channel)) || [];
   // { name, id, pic } of a channel; id and pic only when YouTube's data gave them.
-  const whoIs = channel => { const k = channelKey(channel); return curate.feed.flatMap(v => v.people || []).find(p => channelKey(p.key) === k) || { name: ofChannel(k).find(v => channelKey(v.channel) === k)?.name || '', id: '', pic: '' }; };
+  const whoIs = channel => { const k = channelKey(channel); return book(curate.feed).who.get(k) || { name: ofChannel(k).find(v => channelKey(v.channel) === k)?.name || '', id: '', pic: '' }; };
   const pickedChannels = () => [...curate.picks.channels].filter(channel => ofChannel(channel).length);
 
   // What a click or a key is on: a card, a channel in the bar, or neither.
@@ -2988,6 +3081,7 @@
     tellAsk();
     followAsk();
     if (!node) document.body.appendChild(ask.node);
+    move(ask.node, [{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
   }
 
   function dropAsk() {
@@ -3002,11 +3096,13 @@
   // sticky header + stuck bar so partially scrolled cards stay clickable.
   function placeAsk() {
     if (!ask) return;
-    const r = ask.card.getBoundingClientRect();
+    const r = ask.card.getBoundingClientRect(), seen = [r.left, r.top, r.width, r.height, scrollX, scrollY, barStuck, state.listView].join(' ');
+    if (ask.seen === seen) return;
+    ask.seen = seen;
     let top = r.top + scrollY, height = r.height, shift = 0;
     if (!state.listView) {
       const bar = loadBar(), rowH = barStuck && bar ? (bar.querySelector(':scope > .byte-ib-row')?.offsetHeight || 28) + 24 : 0;
-      const floor = scrollY + headerBottom() + rowH;
+      const floor = scrollY + (stick ? stick.top : headerBottom()) + rowH;
       if (top < floor && top + height > floor + 64) {
         shift = Math.min(floor - top, Math.max(0, height - 116));
         top += shift;
@@ -3077,9 +3173,11 @@
   }
 
   // Shows what a choice would take: the cards, and its row in the dock.
-  let near = [];
+  let near = [], nearAct = '';
   function pointAt(act, videos = []) {
     const cards = videos.map(v => v.card);
+    if (act === nearAct && cards.length === near.length && cards.every((c, i) => c === near[i])) return;
+    nearAct = act;
     for (const c of near) if (!act || !cards.includes(c)) c.removeAttribute(NEAR);
     for (const c of cards) if (c.getAttribute(NEAR) !== act) c.setAttribute(NEAR, act);
     near = cards;
@@ -3090,7 +3188,12 @@
   // page has stood still for a moment, then go to the one you ended on.
   const SETTLE = 120;
   let scrolled = 0, seenY = 0, passing = null; // passing: { target, timer }
-  function onCurateScroll() { if (scrollY !== seenY) { seenY = scrollY; scrolled = performance.now(); } }
+  function onCurateScroll() {
+    if (scrollY === seenY) return;
+    seenY = scrollY;
+    scrolled = performance.now();
+    if (ask && !state.listView) followAsk(); // clear of the header, also half scrolled away
+  }
   function afterScroll() {
     const left = SETTLE - (performance.now() - scrolled);
     if (left > 0) { passing.timer = setTimeout(afterScroll, left); return; }
@@ -3161,10 +3264,10 @@
   function markChannels(bar) {
     const picking = !!(curate && curate.off && curate.stage === 'pick');
     for (const a of bar.querySelectorAll(BAR_LINKS.join(', '))) {
-      if (!picking) { for (const name of ['role', 'aria-checked', 'aria-description']) a.removeAttribute(name); continue; }
-      a.setAttribute('role', 'checkbox');
-      a.setAttribute('aria-description', actName('stop'));
-      a.setAttribute('aria-checked', String(curate.picks.channels.has(channelKey(a.getAttribute('href')))));
+      if (!picking) { for (const name of ['role', 'aria-checked', 'aria-description']) setAttr(a, name, null); continue; }
+      setAttr(a, 'role', 'checkbox');
+      setAttr(a, 'aria-description', actName('stop'));
+      setAttr(a, 'aria-checked', String(curate.picks.channels.has(channelKey(a.getAttribute('href')))));
     }
   }
 
@@ -3181,10 +3284,15 @@
   function holdable(label, run, attrs, onEarly) {
     const fill = el('i'), b = el('button', { type: 'button', ...attrs }, [fill, el('span', null, [label])]);
     let timer = 0, filling = null, startedAt = 0;
-    const drop = (early = false) => {
+    const drop = (early = false, full = false) => {
       const wasHeld = !!timer;
       clearTimeout(timer); timer = 0;
-      if (filling) filling.cancel(); filling = null;
+      if (filling && !full) { // let go: it runs back. Held to the end: it stays, and goes with the card
+        const at = getComputedStyle(fill).transform;
+        filling.cancel();
+        filling = null;
+        move(fill, [{ transform: at }, { transform: 'scaleX(0)' }], { duration: 150 });
+      }
       b.removeAttribute('data-held');
       if (early && wasHeld && onEarly && performance.now() - startedAt < C.HOLD_MS) onEarly();
     };
@@ -3194,7 +3302,7 @@
       b.setAttribute('data-held', '');
       filling = move(fill, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: C.HOLD_MS, easing: 'linear', fill: 'both' });
       timer = setTimeout(() => {
-        drop(false);
+        drop(false, true);
         if (!b.isConnected || b.closest('[inert]')) return;
         if (key) swallowKey(key); // still down: it must not press the button that comes next
         run();
@@ -3323,10 +3431,12 @@
   // `again`: the same stage with other things in it.
   function setStage(to, again) {
     dropWhy();
+    if (curate && curate.stage === to && !again) return;
+    const h = document.getElementById(DOCK_ID)?.firstChild.offsetHeight || 0; // before anything is written
     if (curate) {
-      if (curate.stage === to && !again) return;
       curate.stage = to;
-      if (curate.off) document.documentElement.setAttribute('data-byte-curate', to);
+      // Once: every write to it makes the browser style the whole feed again.
+      if (curate.off && !document.documentElement.hasAttribute('data-byte-curate')) document.documentElement.setAttribute('data-byte-curate', '');
     }
     const bar = loadBar();
     if (bar) markChannels(bar);
@@ -3344,7 +3454,7 @@
     }
     if (to !== 'pick') dropAsk();
     dressCurate();
-    const dock = getDock(), sheet = dock.firstChild, was = dockFace, h = sheet.offsetHeight, held = !!was && was.contains(document.activeElement);
+    const dock = getDock(), sheet = dock.firstChild, was = dockFace, held = !!was && was.contains(document.activeElement);
     const face = dockFace = DOCK_FACES[to]();
     face.className = `byte-dk byte-d-${to}`;
     sheet.append(face);
@@ -3356,7 +3466,8 @@
     dock.lastChild.textContent = ln
       ? `${[...ln.childNodes].map(n => n.textContent).join('. ')}${to === 'hold' ? `. You have ${C.UNDO.MS / 1000} seconds to undo` : ''}`
       : to === 'check' ? 'Review your picks.' : '';
-    sheet.style.setProperty('height', `${face.offsetHeight}px`);
+    const high = face.offsetHeight;
+    sheet.style.setProperty('height', `${high}px`);
     if (!was) { move(sheet, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 240 }); return; }
     // Someone on the keyboard goes on to the next button. After a click the face takes
     // the focus: any key would put a ring on a button, and that held the last card open.
@@ -3364,10 +3475,10 @@
       if (!byKeys) face.tabIndex = -1;
       (byKeys ? face.querySelector(to === 'check' ? '.byte-back' : '[data-first], .byte-next, .byte-x') : face).focus({ preventScroll: true });
     }
-    if (h !== face.offsetHeight) move(sheet, [{ height: `${h}px` }, { height: `${face.offsetHeight}px` }], { duration: 340 });
+    if (h !== high) move(sheet, [{ height: `${h}px` }, { height: `${high}px` }], { duration: 340 });
     if (again || !canAnimate()) { was.remove(); return; }
     was.inert = true;
-    move(was, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'both' });
+    move(was, [{ opacity: getComputedStyle(was).opacity }, { opacity: 0 }], { duration: 110, fill: 'both' });
     setTimeout(() => was.remove(), 120);
     move(face, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60 });
   }
@@ -3376,7 +3487,6 @@
   // The sidebar is the only place on Home that says who you follow, and it may
   // not list everyone: so BYTE says so for those it finds, and nothing for the rest.
   const channelKey = href => Core.normalizeHandle(href) || href;
-  const followed = channel => [...document.querySelectorAll(Core.CARD_OWNER.LINK.split(', ').map(sel => `ytd-guide-section-renderer ${sel}`).join(', '))].some(a => channelKey(a.getAttribute('href')) === channelKey(channel));
 
   // A channel's picture, or its letters.
   function channelFace(channel) {
@@ -3432,14 +3542,19 @@
     // Draws the review again after a change; the keyboard stays where it was.
     const redo = (b, run) => {
       const where = b.closest('.byte-grp')?.dataset.act === 'less' ? '.byte-grp[data-act="less"] .byte-keep' : '.byte-row .byte-keep', at = Math.max(0, [...mid.querySelectorAll(where)].indexOf(b)), held = dockFace.contains(document.activeElement);
-      curate.at = [reel.scrollLeft, mid.scrollTop];
       run();
       markPicks();
       if (!chosen().length) { setStage('pick'); return; }
-      setStage('check', true);
-      if (!held) return;
-      const left = dockFace.querySelectorAll(where);
-      (left[Math.min(at, left.length - 1)] || dockFace.querySelector('.byte-big')).focus({ preventScroll: true });
+      const draw = () => {
+        if (!curate || curate.stage !== 'check' || dockFace !== face) return;
+        curate.at = [reel.scrollLeft, mid.scrollTop];
+        setStage('check', true);
+        if (!held) return;
+        const left = dockFace.querySelectorAll(where);
+        (left[Math.min(at, left.length - 1)] || dockFace.querySelector('.byte-big')).focus({ preventScroll: true });
+      };
+      // What stays on Home fades out of the review first.
+      if (move(b.closest('.byte-vd, .byte-row, .byte-row-vid'), [{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'both' })) setTimeout(draw, 110); else draw();
     };
     const keep = (name, run) => pressable('Keep', e => redo(e.currentTarget, run), { class: 'byte-keep', 'aria-label': `Keep on Home: ${name}` });
     const group = (act, count, rest) => el('section', { class: 'byte-grp', 'data-act': act }, [actSign(act), el('h3', null, [actName(act), ' ', el('span', { class: 'byte-grp-cnt' }, [`(${count})`])]), el('p', null, [Core.curateLine(act, counts[act])]), ...rest]);
@@ -3456,7 +3571,7 @@
           keeps[i],
         ]))));
       } else {
-        reel.append(...singles.map((v, i) => el('div', { class: 'byte-vd' }, [el('div', null, [el('img', { src: thumb(v.id), alt: '', loading: 'lazy' }), keeps[i]]), el('small', null, [v.title && v.name ? `${v.name}: ${v.title}` : v.title || v.name])])));
+        reel.append(...singles.map((v, i) => el('div', { class: 'byte-vd' }, [el('div', null, [el('img', { src: thumb(v.id), alt: '', ...(i > 5 ? { loading: 'lazy' } : {}) }), keeps[i]]), el('small', null, [v.title && v.name ? `${v.name}: ${v.title}` : v.title || v.name])])));
         // One stop for Tab; the arrows go from video to video.
         keeps.forEach((b, i) => { b.tabIndex = i ? -1 : 0; b.addEventListener('focus', () => { for (const x of keeps) if (x.tabIndex !== (x === b ? 0 : -1)) x.tabIndex = x === b ? 0 : -1; }); });
         reel.addEventListener('keydown', e => {
@@ -3537,6 +3652,7 @@
 
   // Hides or brings back videos, and lets the feed close up or make room.
   // Everything that moves is measured once, changed once, and played by the browser.
+  let recount = 0;
   function setGone(ids, on) {
     // Boxes from before the first removal are yours.
     if (on && !gone.size) for (const c of homeCards()) if (c.querySelector(Core.REMOVED_BOX)) yours.add(c);
@@ -3545,10 +3661,15 @@
     const near = r => r.height > 0 && r.bottom > -300 && r.top < innerHeight + 500, cards = canAnimate() ? homeCards() : [], was = new Map();
     for (const c of cards) { const r = c.getBoundingClientRect(); if (near(r)) was.set(c, r); }
     syncGone();
-    for (const c of document.querySelectorAll('[data-byte-dust]')) c.removeAttribute('data-byte-dust');
-    if (state.channelBar && load.phase !== 'busy') updateInsightBar();
+    for (const c of document.querySelectorAll('[data-byte-dust]')) { c.removeAttribute('data-byte-dust'); for (const a of c.getAnimations()) if (a.id === M.ANIM_ID) a.cancel(); }
     syncGhostCards();
-    rememberWholeFeed();
+    // The bar's numbers and the popup's memory: once this has stopped moving.
+    clearTimeout(recount);
+    recount = setTimeout(() => whenIdle(() => {
+      const channels = collectChannelData();
+      if (state.channelBar && load.phase !== 'busy') updateInsightBar(() => channels);
+      rememberWholeFeed(channels);
+    }), canAnimate() ? 420 : 0);
     const now = cards.map(c => [c, c.getBoundingClientRect()]).filter(([, r]) => near(r));
     for (const [c, r] of now) {
       const a = was.get(c);
@@ -3583,6 +3704,7 @@
 
   // The cards on screen (their pictures, or whole rows in List view) fall to dust, on one sheet above the page, so the
   // feed can close up underneath without waiting. Pictures are only drawn, never read.
+  // They come as faint as the picked cards were, so nothing flashes.
   function dust(cards) {
     if (!canAnimate() || !cards.length) return;
     try {
@@ -3590,7 +3712,7 @@
       const pics = rows ? cards.map(c => ({ card: c, r: c.getBoundingClientRect() }))
         : cards.map(c => [...c.querySelectorAll('img')].map(img => ({ img, r: img.getBoundingClientRect() })).sort((a, b) => b.r.width - a.r.width)[0]).filter(p => p && p.r.width > 60);
       if (!pics.length) return;
-      const sheet = el('canvas', { id: 'byte-dust', 'aria-hidden': 'true' }), g = sheet.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), D = 460;
+      const sheet = el('canvas', { id: 'byte-dust', 'aria-hidden': 'true' }), g = sheet.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), D = 460, faint = rows ? 0.6 : 0.45, apart = Math.min(rows ? 20 : 45, 180 / pics.length);
       sheet.width = innerWidth * dpr;
       sheet.height = innerHeight * dpr;
       const across = Math.max(10, Math.min(26, Math.round(Math.sqrt(4500 / pics.length * 16 / 9)))), down = Math.round(across * 9 / 16), bits = [];
@@ -3599,7 +3721,7 @@
         if (rows) { // fine grains, and only where there are words
           const copy = drawRow(card, r), n = pics.length > 10 ? 6 : 4, ink = copy.getContext('2d').getImageData(0, 0, copy.width, copy.height).data;
           const inked = (x, y) => { for (let v = y; v < Math.min(y + n, copy.height); v += 2) for (let u = x; u < Math.min(x + n, copy.width); u++) if (ink[(v * copy.width + u) * 4 + 3] > 40) return true; return false; };
-          for (let y = 0; y < copy.height; y += n) for (let x = 0; x < copy.width; x += n) if (inked(x, y)) add({ copy, sx: x, sy: y, x: r.left + x, y: r.top + y, w: n, h: n }, k * 20 + x / copy.width * 120);
+          for (let y = 0; y < copy.height; y += n) for (let x = 0; x < copy.width; x += n) if (inked(x, y)) add({ copy, sx: x, sy: y, x: r.left + x, y: r.top + y, w: n, h: n }, k * apart + x / copy.width * 120);
           return;
         }
         const copy = document.createElement('canvas'), p = copy.getContext('2d');
@@ -3611,7 +3733,7 @@
         const w = r.width / across, h = r.height / down;
         for (let i = 0; i < across * down; i++) {
           const x = i % across, y = Math.floor(i / across);
-          add({ copy, sx: x * w, sy: y * h, x: r.left + x * w, y: r.top + y * h, w, h }, k * 45 + x * 7 * 26 / across);
+          add({ copy, sx: x * w, sy: y * h, x: r.left + x * w, y: r.top + y * h, w, h }, k * apart + x * 7 * 26 / across);
         }
       });
       if (!bits.length) return;
@@ -3621,11 +3743,12 @@
         if (t > end || !sheet.isConnected) { sheet.remove(); return; }
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, innerWidth, innerHeight);
+        const full = faint + (0.9 - faint) * Math.min(1, t / 240);
         for (const b of bits) {
           const p = Math.max(0, (t - b.d) / D);
           if (p >= 1) continue;
           const e = p * p, s = 1 - 0.75 * e;
-          g.globalAlpha = 1 - e;
+          g.globalAlpha = full * (1 - e);
           g.drawImage(b.copy, b.sx, b.sy, b.w, b.h, b.x + b.vx * e, b.y + b.vy * e, b.w * s + 0.4, b.h * s + 0.4);
         }
         requestAnimationFrame(frame);
@@ -3647,12 +3770,12 @@
     unpick();
     const mine = curate = { stage: curate.stage, picks: savedPicks, jobs, ids, back: 0, menuBack: 0, stop: false, suspended: false };
     dust(seen);
-    if (canAnimate()) for (const c of seen) c.setAttribute('data-byte-dust', '');
+    if (canAnimate()) for (const c of seen) { c.setAttribute('data-byte-dust', ''); move(c, [{ opacity: 0.45 }, { opacity: 0 }], { duration: 220, fill: 'both' }); }
     setStage('hold');
     holdUndo(mine);
     const hide = () => { if (curate === mine) { setGone(ids, true); mine.away = true; } };
     // Rows close up while the dust still falls; a card's picture goes first.
-    if (canAnimate() && seen.length) setTimeout(hide, state.listView ? 220 : 300 + Math.min(4, seen.length) * 45); else hide();
+    if (canAnimate() && seen.length) setTimeout(hide, state.listView ? 260 : 300 + Math.min(4, seen.length) * 45); else hide();
   }
 
   // The 8 seconds. One clock drives the ring and the sending; while the pointer
@@ -3680,6 +3803,7 @@
     if (!curate || curate.stage !== 'hold') return;
     const { ids, picks } = curate;
     clearInterval(curate.timer);
+    document.getElementById('byte-dust')?.remove();
     setGone(ids, false);
     if (picks) {
       curate = { stage: '', picks, feed: curateFeed(), cards: homeCards().length, note: '', at: [0, 0], off: attachCurateListeners() };
@@ -3747,8 +3871,7 @@
     mine.back = back.length;
     mine.menuBack = menuUntold.length ? [...new Set(menuUntold.flatMap(j => j.ids))].filter(id => back.includes(id)).length : 0;
     if (!mine.stop && guestUntold.length) mine.missed = guestUntold.map(j => j.who.name);
-    if (back.length) setGone(back, false);
-    rememberWholeFeed();
+    if (back.length) setGone(back, false); else rememberWholeFeed(collectChannelData());
     if (mine.quiet && !untold.length) { endCurate(); return; }
     if (mine.quiet) hush(false);
     setStage(mine.stop && untold.length ? 'halt' : 'done');
@@ -4244,12 +4367,7 @@
     try {
       const place = noticePlace();
       if (!place) return;
-      if (!document.getElementById(NOTICE_CSS_ID)) {
-        const css = document.createElement('style');
-        css.id = NOTICE_CSS_ID;
-        css.textContent = NOTICE_CSS;
-        (document.head || document.documentElement).appendChild(css);
-      }
+      setStyle(NOTICE_CSS_ID, NOTICE_CSS);
       const wrap = buildNotice(feature);
       const n = { wrap, mode: null, quiet: true };
       notices.set(feature, n);
@@ -4403,31 +4521,36 @@
     return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
   }
 
-  // BYTE's own menus and dock change all the time while they are used; none of it
-  // is news about the page.
-  const OWN = `#${INSIGHT_BAR_ID}, .byte-dock, .byte-ask`;
-  const ownRecord = r => { const at = r.target.nodeType === 1 ? r.target : r.target.parentElement; return !!at && !!at.closest(OWN); };
+  // BYTE's own menus and dock change all the time while they are used, and so does
+  // YouTube's player; none of it is news about the page. Neither is one of BYTE's
+  // pop-ups coming or going (the bar itself is: YouTube may have thrown it out).
+  const POPUP = '.byte-dock, .byte-ask, #byte-dust';
+  const OWN = `#${INSIGHT_BAR_ID}, ${POPUP}, .${Core.GHOST_BLOCK}, .html5-video-player, ytd-video-preview`;
+  const popups = nodes => { for (const n of nodes) if (n.nodeType !== 1 || !n.matches(POPUP)) return false; return true; };
+  const ownRecord = r => { const at = r.target.nodeType === 1 ? r.target : r.target.parentElement; return !!at && (!!at.closest(OWN) || (at === document.body && r.type === 'childList' && popups(r.addedNodes) && popups(r.removedNodes))); };
 
   function startObserver() {
     if (observer) return;
     const tick = debounce(() => {
       countNewElements();
       if (state.hideShorts && document.getElementById(STYLE_ID)) shortsCssTicks++;
+      // What no change tells of (how much was watched, a link): now and then.
+      if (cardWatch && Date.now() - cardsAt > CARDS_MS) syncCards();
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
       syncGone();
       // While the whole feed loads, lookAtLoad keeps the bar up to date.
-      if (state.channelBar && !barBusy && load.phase !== 'busy') updateInsightBar(getChannels);
+      if (state.channelBar && load.phase !== 'busy') updateInsightBar(getChannels);
       syncGhostCards();
       syncSort();
       rememberFeed(getChannels);
       if (curate && curate.stage === 'pick') markPicks();
       scheduleHealth();
     }, 120);
-    observer = new MutationObserver(records => { 
+    observer = new MutationObserver(records => {
       const news = records.filter(r => !ownRecord(r));
       if (!news.length) return;
-      if (news.some(r => r.target.nodeType === 1 && r.target.closest('ytd-rich-grid-renderer'))) feedAt++;
+      if (news.some(r => r.target.closest('ytd-rich-grid-renderer'))) feedAt++;
       tick();
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -4722,17 +4845,7 @@
   // Outline for the feature the popup is hovering. Rewrites only on change.
   function applyHighlight() {
     const css = highlight ? Core.buildHighlightCSS(highlight, Core.paletteFor(settings.accent).accent) : '';
-    let el = document.getElementById(HIGHLIGHT_STYLE_ID);
-    if (!css) {
-      if (el) el.remove();
-      return;
-    }
-    if (!el) {
-      el = document.createElement('style');
-      el.id = HIGHLIGHT_STYLE_ID;
-      (document.head || document.documentElement).appendChild(el);
-    }
-    if (el.textContent !== css) el.textContent = css;
+    setStyle(HIGHLIGHT_STYLE_ID, css || null);
   }
 
   // Applies everything from the effective state. Every step is idempotent, so
@@ -4774,7 +4887,7 @@
   // it only fades. Spec: design-detail "Task 9".
 
   const M = Core.MOTION;
-  let motion = null; // { anims, commit: fn|null, bar: bool, timer }
+  let motion = null; // { anims, commit: fn|null, bar: bool, fold: part|undefined, timer }
 
   function reducedMotion() {
     return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4803,7 +4916,7 @@
 
   function releaseBar() {
     barBusy = false;
-    try { if (state.channelBar) updateInsightBar(); } catch (_) {}
+    try { if (barHeld && state.channelBar) updateInsightBar(); } catch (_) {}
   }
 
   function startMotion(commit) {
@@ -5040,42 +5153,68 @@
     if (state !== target) commitState(target);
   }
 
-  // Channel bar folds (part: 'rest', the panel; 'ones', the one-video names):
-  // unfold expands one, fold collapses it and then hides it. The toggle flips
-  // at once; barBusy holds re-renders while the fold moves.
+  // Channel bar folds (part: 'rest', the panel; 'ones', the one-video names).
+  // The page is laid out once: the panel is uncovered with clip-path, and what is
+  // on screen below it slides with transforms (KIV-145). A fold keeps the open
+  // layout until it ends. A click halfway goes on from what is seen. The toggle
+  // flips at once; barBusy holds re-renders meanwhile.
+  const clipTo = px => `inset(0 -20px ${px}px -20px)`;
+  // How much of the bar's end a running fold still covers.
+  function covered(bar) {
+    const panel = motion?.fold && bar.querySelector(BAR_PARTS[motion.fold].panel);
+    return Number(panel && /^inset\(\S+ \S+ (-?[\d.]+)px/.exec(getComputedStyle(panel).clipPath)?.[1]) || 0;
+  }
+
+  // What is seen below the bar at some point while it moves from `from` to `to`
+  // px away from its place in the page.
+  function belowBar(bar, from, to) {
+    const out = [], up = Math.min(from, to), down = Math.max(from, to);
+    for (let n = bar.nextElementSibling; n; n = n.nextElementSibling) {
+      for (const el of n.matches(LIST.contents) ? n.children : [n]) {
+        const r = el.getBoundingClientRect();
+        if (r.top + up > innerHeight) { if (sortId || !r.height) continue; break; } // sorted: the next one may be seen
+        if (r.height && r.bottom + down > 0) out.push(el);
+      }
+    }
+    return out;
+  }
+
+  function slideFold(m, bar, part, from, to, ms) {
+    const panel = bar.querySelector(BAR_PARTS[part].panel), at = y => ({ transform: y ? `translateY(${y}px)` : 'none' });
+    const below = belowBar(bar, from, to);
+    Object.assign(m, { bar: true, fold: part });
+    play(m, panel, [{ clipPath: clipTo(Math.max(0, -from)) }, { clipPath: clipTo(Math.max(0, -to)) }], ms, 'both');
+    play(m, panel, to ? [{ opacity: 1 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], ms, 'both');
+    for (const el of below) play(m, el, [at(from), at(to)], ms, 'both');
+    endMotion(m, ms + 32);
+  }
+
+  const barHeight = bar => bar.getBoundingClientRect().height;
+
   function unfoldInsight(bar, part = 'rest') {
+    const seen = barHeight(bar) - covered(bar);
     settleMotion();
     setOpen(part, true);
     syncExpanded(bar);
     try {
-      const panel = bar.querySelector(BAR_PARTS[part].panel);
-      if (!panel || !canAnimate()) return;
-      const m = startMotion(null);
-      m.bar = true;
-      play(m, panel, Core.expandKeyframes(measureBox(panel)), M.UNFOLD_MS);
-      endMotion(m, M.UNFOLD_MS + 32);
+      if (bar.isConnected && canAnimate()) slideFold(startMotion(null), bar, part, seen - barHeight(bar), 0, M.UNFOLD_MS);
     } catch (_) {
       settleMotion();
     }
   }
 
   function foldInsight(bar, part = 'rest') {
-    const panel = bar.querySelector(BAR_PARTS[part].panel);
-    let box = null;
-    // Measured before settling: a fold during the unfold starts at the height seen.
-    try { if (panel && canAnimate()) box = measureBox(panel); } catch (_) {}
+    const seen = barHeight(bar) - covered(bar);
     settleMotion();
+    const open = barHeight(bar), shown = Object.values(BAR_PARTS).map(({ attr }) => attr).filter(attr => bar.hasAttribute(attr));
     setOpen(part, false);
     if (part === 'rest') setOpen('ones', false); // it opens again folded
+    syncExpanded(bar);
     try {
-      // Settling can re-render the bar (releaseBar): fold the panel shown now.
-      const live = box && bar.isConnected ? bar.querySelector(BAR_PARTS[part].panel) : null;
-      if (!live) { syncExpanded(bar); return; }
-      syncToggles(bar);
-      const m = startMotion(() => syncExpanded(bar));
-      m.bar = true;
-      play(m, live, Core.collapseKeyframes(box), M.FOLD_MS, 'forwards');
-      endMotion(m, M.FOLD_MS);
+      if (!bar.isConnected || !canAnimate()) return;
+      const to = barHeight(bar) - open;
+      for (const attr of shown) bar.setAttribute(attr, '');
+      slideFold(startMotion(() => syncExpanded(bar)), bar, part, seen - open, to, M.FOLD_MS);
     } catch (_) {
       settleMotion();
       syncExpanded(bar);
@@ -5089,9 +5228,9 @@
     state = target;
     feedAt++;
 
-    if (state.hideShorts) injectCSS(); else removeCSS();
-    applyPromoStyle(state.hidePromos);
-    if (state.gridColumns === null) removeGridStyle(); else applyGridStyle(state.gridColumns);
+    applyShortsStyle(state.hideShorts);
+    setStyle(PROMO_STYLE_ID, state.hidePromos ? `${PROMO_SELECTORS} { display: none !important; }` : null);
+    setStyle(GRID_STYLE_ID, state.gridColumns === null ? null : Core.buildGridCSS(state.gridColumns));
     setStyle(THUMB_STYLE_ID, state.hideThumbs ? 'a.ytLockupViewModelContentImage { display: none !important; }' : null);
     applyListStyle(state.listView);
     if (curate) dressCurate();
@@ -5102,12 +5241,11 @@
 
     const suspended = (settings.paused || comparing) && settings.channelBar;
     if (state.channelBar) {
-      injectInsightCSS();
       const dock = document.getElementById(DOCK_ID);
       if (dock) dock.hidden = false;
       if (curate) {
         curate.suspended = false;
-        if (curate.off) document.documentElement.setAttribute('data-byte-curate', curate.stage);
+        if (curate.off) document.documentElement.setAttribute('data-byte-curate', '');
       }
       if (load.phase === 'busy' && !loadTimer) {
         load = { ...load, grewAt: Date.now() };

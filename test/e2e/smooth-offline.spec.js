@@ -328,3 +328,90 @@ test('no pick mark shows through the Tools menu', async ({ page }) => {
   expect(menu).toBeGreaterThan(mark);
   await expect(page.locator('.byte-ask')).toHaveCount(0);
 });
+
+// ── What makes it stutter, by its causes (KIV-6) ──
+
+// Which properties every animation outside the cards that BYTE starts moves.
+const LAID_OUT = ['height', 'width', 'marginTop', 'marginBottom', 'paddingTop', 'paddingBottom', 'top', 'left'];
+const moved = page => page.evaluate(() => window.__moves.slice(window.__told || 0, window.__told = window.__moves.length).map(m => ({ on: m.effect.target.id || m.effect.target.className || m.effect.target.localName, props: [...new Set(m.effect.getKeyframes().flatMap(k => Object.keys(k)))] })));
+// How often the page asks each card who it is from: the cost of a look at the whole feed.
+const countReads = page => page.evaluate(() => {
+  window.__reads = 0;
+  for (const name of ['querySelector', 'querySelectorAll']) {
+    const real = Element.prototype[name];
+    Element.prototype[name] = function (sel) { if (this.localName === 'ytd-rich-item-renderer') window.__reads++; return real.call(this, sel); };
+  }
+});
+const reads = page => page.evaluate(() => { const n = window.__reads; window.__reads = 0; return n; });
+
+for (const [name, stored] of [['grid', {}], ['list', { byte_list_view: true }]]) {
+  test(`${name}: the channel bar opens and closes without laying the page out again, also when turned round halfway`, async ({ page }) => {
+    const errors = await open(page, stored), card = page.locator('ytd-rich-item-renderer').first(), toggle = page.locator('.byte-ib-toggle');
+    await expect.poll(() => running(page)).toBe(0);
+    const shut = await top(card);
+    await moved(page);
+    await toggle.click();
+    const opening = await moved(page);
+    expect(opening.length).toBeGreaterThan(3);
+    expect(opening.filter(m => m.props.some(p => LAID_OUT.includes(p)))).toEqual([]);
+    await expect.poll(() => running(page)).toBe(0);
+    const wide = await top(card);
+    expect(wide).toBeGreaterThan(shut + 40);
+    await toggle.click();
+    expect((await moved(page)).filter(m => m.props.some(p => LAID_OUT.includes(p)))).toEqual([]);
+    await expect.poll(() => running(page)).toBe(0);
+    await expect.poll(() => top(card)).toBe(shut);
+    // Halfway: no jump. Where the card is in every frame, from the first click to the end.
+    const path = await page.evaluate(async () => {
+      const b = document.querySelector('.byte-ib-toggle'), c = document.querySelector('ytd-rich-item-renderer'), at = [], frame = () => new Promise(requestAnimationFrame);
+      const look = async ms => { for (const t = performance.now(); performance.now() - t < ms;) { await frame(); at.push([performance.now(), c.getBoundingClientRect().top]); } };
+      b.click(); await look(110);
+      const before = c.getBoundingClientRect().top;
+      b.click();
+      const after = c.getBoundingClientRect().top;
+      await look(600);
+      return { before, after, end: at.at(-1)[1] };
+    });
+    expect(path.before).toBeGreaterThan(shut + 5);
+    expect(Math.abs(path.after - path.before), 'it turns round where it is').toBeLessThan(2);
+    expect(Math.round(path.end)).toBe(shut);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the player, and BYTE\u2019s own pop-ups, are no news about the feed', async ({ page }) => {
+  const errors = await open(page, { byte_list_view: true, byte_calm_titles: true });
+  await curate(page);
+  await expect.poll(() => running(page)).toBe(0);
+  await page.evaluate(() => { const v = document.createElement('div'); v.className = 'html5-video-player'; document.body.append(v); });
+  await countReads(page);
+  // The player goes on changing for longer than BYTE waits between two full looks at the feed (2 s).
+  const busy = () => page.evaluate(async () => { for (let i = 0; i < 45; i++) { document.querySelector('.html5-video-player').textContent = String(i); await new Promise(r => setTimeout(r, 60)); } });
+  await busy();
+  await reads(page); // what was still due when this began
+  await busy();
+  expect(await reads(page), 'the player').toBe(0);
+  await page.locator('ytd-rich-item-renderer').nth(2).hover();
+  await expect(page.locator('.byte-ask')).toBeVisible();
+  await busy();
+  expect(await reads(page), 'the choices over a card').toBeLessThan(10);
+  expect(errors).toEqual([]);
+});
+
+test('List view and Calm titles read a card that changed, not the whole feed, and before it is painted', async ({ page }) => {
+  const errors = await open(page, { byte_list_view: true, byte_calm_titles: true });
+  await expect.poll(() => running(page)).toBe(0);
+  await countReads(page);
+  await expect.poll(() => reads(page), 'the feed has been read').toBe(0);
+  const seen = await page.evaluate(async () => {
+    const card = document.querySelectorAll('ytd-rich-item-renderer')[5], a = card.querySelector('a.ytLockupMetadataViewModelTitle');
+    window.__reads = 0;
+    a.querySelector('span').textContent = 'THIS IS ANOTHER VIDEO ENTIRELY!!!';
+    await new Promise(r => queueMicrotask(r)); // the observer has asked for its frame; ours comes after it, in the same one
+    await new Promise(requestAnimationFrame);
+    return { title: a.getAttribute('data-byte-title'), reads: window.__reads };
+  });
+  expect(seen.title).toBe('This Is Another Video Entirely!');
+  expect(seen.reads).toBeLessThan(10);
+  expect(errors).toEqual([]);
+});

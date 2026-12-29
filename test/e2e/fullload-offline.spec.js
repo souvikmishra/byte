@@ -290,3 +290,19 @@ test('the blocks come in order, one after the other, and stay where they are', a
   expect(at.filter((t, i) => i && t < at[i - 1] - 17), 'none before an earlier one').toEqual([]);
   expect(columns, 'no reshuffle').toHaveLength(1);
 });
+
+test('pausing BYTE during Analyze unpins loading and resuming picks back up', async ({ page }) => {
+  const errors = await feed(page, { total: 100000, batch: 6 });
+  await begin(page);
+  await expect(pinned(page)).toHaveCount(1);
+  await page.evaluate(() => window.__change({ byte_paused: true }));
+  await expect(pinned(page)).toHaveCount(0);
+  await page.waitForTimeout(300);
+  const pausedAt = await cards(page);
+  await page.waitForTimeout(350);
+  expect(await cards(page), 'paused tab does not keep loading').toBe(pausedAt);
+  await page.evaluate(() => window.__change({ byte_paused: false }));
+  await expect(pinned(page)).toHaveCount(1);
+  await expect.poll(() => cards(page)).toBeGreaterThan(pausedAt);
+  expect(errors).toEqual([]);
+});

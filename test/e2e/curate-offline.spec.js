@@ -943,10 +943,21 @@ test('after Remove, Escape during hold triggers Undo safely; after done, Escape 
 test('List view Review hides thumbnails, and Pause preserves active Curate picks', async ({ page }) => {
   const errors = await home(page, { stored: { byte_list_view: true } });
   await pick(page, 0, 1);
-  // Pausing BYTE suspends Curate visually without wiping picks.
+  // Pausing BYTE suspends Curate visually and stops intercepting page pointer/click events without wiping picks.
   await page.evaluate(() => window.__change({ byte_paused: true }));
   await expect(dock(page)).toBeHidden();
   await expect(page.locator('#byte-insight')).toHaveCount(0);
+  await pointAt(page, card(page, 2));
+  await expect(page.locator('.byte-ask')).toHaveCount(0);
+  const cancelled = await page.evaluate(() => {
+    const a = document.querySelector('[data-n="2"] h3 a');
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+    let blockedByCapture = false;
+    a.addEventListener('click', e => { blockedByCapture = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    a.dispatchEvent(ev);
+    return blockedByCapture;
+  });
+  expect(cancelled).toBe(false);
   await page.evaluate(() => window.__change({ byte_paused: false }));
   await expect(dock(page)).toBeVisible();
   await expect(count(page, 'less')).toHaveText('2 videos');

@@ -1006,7 +1006,9 @@ test('the list and sort styles: every list rule is !important, and a sort alone 
     for (const d of body[1].split(';').map(x => x.trim()).filter(Boolean)) assert.match(d, /!important$/, d);
   }
   assert.doesNotMatch(Core.buildSortCSS({}), /display: none/);
-  assert.match(Core.buildSortCSS({ late: '3 new videos' }), /order: 8999/);
+  const lateCSS = Core.buildSortCSS({ late: '3 new videos' });
+  assert.match(lateCSS, /order: 8999/);
+  assert.ok(lateCSS.indexOf('@supports not (anchor-name: --a)') > lateCSS.indexOf('#byte-sort-late { position: absolute'), 'anchor fallback comes after base rule');
 });
 
 test('listCell: views and age as short as they go; anything else stays YouTube\u2019s', () => {

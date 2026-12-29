@@ -2920,6 +2920,7 @@
   // nothing: it could mean either choice, so it points to the two.
   function onCurateClick(e) {
     try {
+      if (!curate || curate.suspended) return;
       const on = pickTarget(e);
       if (!on) return;
       e.preventDefault(); // no video or channel opens while picking
@@ -3100,7 +3101,7 @@
 
   function onCuratePoint(e) {
     try {
-      if (curate.stage !== 'pick' || !(e.target instanceof Element)) return;
+      if (!curate || curate.suspended || curate.stage !== 'pick' || !(e.target instanceof Element)) return;
       onCurateScroll(); // the browser tells of the card first, then of the scroll
       if (e.type === 'pointerover' && performance.now() - scrolled < SETTLE) {
         if (passing) passing.target = e.target; else passing = { target: e.target, timer: setTimeout(afterScroll, SETTLE) };
@@ -3121,7 +3122,7 @@
   }
 
   function onCurateKey(e) {
-    if (tools || (barPeek && e.key === 'Escape') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!curate || curate.suspended || tools || (barPeek && e.key === 'Escape') || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape' && !(e.target instanceof Element && e.target.matches('input, textarea, [contenteditable]'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -3720,14 +3721,18 @@
     let bad = 0, told = 0;
     try {
       while (curate === mine && !mine.away) await sleep(40); // told at once: the cards are still falling to dust
-      for (const job of mine.jobs) {
+      for (let ji = 0; ji < mine.jobs.length; ji++) {
+        const job = mine.jobs[ji];
         if (mine.stop || bad >= C.GIVE_UP) break;
+        while (curate === mine && !mine.stop && mine.suspended) await sleep(100);
+        if (curate !== mine || mine.stop) break;
         if (job.press.length) await pressJob(job, mine);
         else {
           if (dockFace && job.who?.name) dockFace.querySelector('p')?.replaceChildren(...boldly(Core.curateSay('work', { told, jobs: mine.jobs.length, finding: job.who.name })));
           await findJob(job, mine);
         }
         if (curate !== mine) return; // the page went; dropCurate has put the rest back
+        if (mine.suspended && !job.told) { ji--; continue; } // paused mid-job: wait and resume
         if (mine.stop && !job.told) break;
         bad = job.told ? 0 : bad + (job.press.length ? 1 : 0); // only the menu can be given up on
         if (job.told) told++;
@@ -3759,9 +3764,9 @@
   }
 
   async function pressJob(job, mine) {
-    const going = () => curate === mine && !mine.stop;
+    const going = () => curate === mine && !mine.stop && !mine.suspended;
     for (let i = 0; i < C.TRIES && going(); i++) {
-      // Not while you click or type, not in a hidden tab, not over a menu you opened.
+      // Not while you click or type, not while paused, not in a hidden tab, not over a menu you opened.
       while (going() && (document.hidden || performance.now() - touched < C.CALM_MS && touched || openEntries().length)) await sleep(100);
       const there = new Map(homeCards().map(c => [c.getAttribute(GONE), c]));
       const rotated = [...job.press.slice(i % job.press.length), ...job.press.slice(0, i % job.press.length)];
@@ -3777,7 +3782,7 @@
   // These are the only pages BYTE ever loads: from YouTube, for a channel you
   // picked, and only after the undo time. Reading a page plays nothing.
   async function findJob(job, mine) {
-    const { id } = job.who, off = new AbortController(), going = () => curate === mine && !mine.stop;
+    const { id } = job.who, off = new AbortController(), going = () => curate === mine && !mine.stop && !mine.suspended;
     if (!id) return;
     const watch = setInterval(() => { if (!going()) off.abort(); }, 100);
     try {
@@ -5104,6 +5109,12 @@
         curate.suspended = false;
         if (curate.off) document.documentElement.setAttribute('data-byte-curate', curate.stage);
       }
+      if (load.phase === 'busy' && !loadTimer) {
+        load = { ...load, grewAt: Date.now() };
+        loadBegan = performance.now();
+        setStyle(LOAD_STYLE_ID, Core.buildFullLoadCSS());
+        loadTimer = setInterval(lookAtLoad, L.TICK_MS);
+      }
       updateInsightBar();
       if (curate && curate.off) markPicks();
     } else if (suspended) {
@@ -5137,10 +5148,14 @@
     scheduleHealth();
   }
 
-  // Compare or Pause: remove the bar visually and pause Curate's undo clock without wiping picks or full load.
+  // Compare or Pause: remove the bar visually, unpin Analyze loading, and pause Curate without wiping picks or full load.
   function suspendInsightBar() {
     closeTools();
     dropAsk();
+    if (load.phase === 'busy') {
+      if (loadTimer) { clearInterval(loadTimer); loadTimer = 0; loadSpent += performance.now() - loadBegan; }
+      document.getElementById(LOAD_STYLE_ID)?.remove();
+    }
     const bar = document.getElementById(INSIGHT_BAR_ID);
     dropStick();
     if (bar) { openSort(false); dropNote(); if (barPeek) setPeek(bar, false); bar.remove(); }

@@ -117,7 +117,8 @@
     function preview(featureId, state) {
       stop();
       const [before, after] = previewViews(featureId, state);
-      if (root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const same = Object.keys(before).every(k => before[k] === after[k]);
+      if (same || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         apply(after);
         return;
       }

@@ -29,7 +29,8 @@
   --paper: light-dark(#ffffff, #161618);
   --ink: light-dark(#18181b, #f4f4f5);
   --ink2: light-dark(#52525b, #a1a1aa);
-  --ink3: light-dark(#a1a1aa, #71717a);
+  --ink3: light-dark(#63636d, #8c8c96);
+  --accent-ui: light-dark(color-mix(in srgb, var(--accent) 82%, #000), var(--accent));
   --line: light-dark(#e4e4e7, #2a2a2e);
   --wash: light-dark(#f4f4f5, #202024);
   --bar: light-dark(#d4d4d8, #3a3a40);
@@ -196,7 +197,7 @@ body.paused #pause .icon-play { display: block; }
   transform: scaleX(var(--share, 0));
   transform-origin: left;
 }
-.share.is-loop .share-track i { background: var(--accent); }
+.share.is-loop .share-track i { background: var(--accent-ui); }
 .share-pct {
   font-size: 12px;
   color: var(--ink2);
@@ -221,7 +222,7 @@ body.paused #pause .icon-play { display: block; }
   background: var(--bar);
 }
 .bars.dense i { border-radius: 2px 2px 1px 1px; }
-.bars i.top { background: var(--accent); }
+.bars i.top { background: var(--accent-ui); }
 .bars-more {
   flex: none;
   align-self: flex-end;
@@ -488,7 +489,7 @@ label.row { cursor: pointer; }
 
 /* Popup 2 (round 3): "Paused on this page" under a row whose feature stepped
    back on this page. The row grows by 8px; nothing else moves. */
-.row.two { padding-top: 6px; padding-bottom: 6px; }
+.row.two { padding-top: 3px; padding-bottom: 3px; }
 .label .note {
   display: block;
   margin-top: 1px;
@@ -676,4 +677,4 @@ label.row { cursor: pointer; }
   }
 }
 
-.prefs { padding-bottom: 6px; }
+.prefs { margin-top: 4px; padding-top: 4px; padding-bottom: 6px; border-top: 1px solid var(--line); }

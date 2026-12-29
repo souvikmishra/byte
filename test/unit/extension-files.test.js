@@ -128,11 +128,14 @@ test('toolbar icon uses the chosen accent', async () => {
     assert.ok(i < d.length, `size ${px} has lit pixels`);
     assert.deepEqual([d[i], d[i + 1], d[i + 2]], [61, 90, 254]);
   }
-  // A change to another key does nothing; a change to the accent re-draws.
-  listeners.changed({ byte_paused: {} }, 'local');
+  // A change to an unrelated key does nothing; accent and pause re-draw.
+  listeners.changed({ byte_hide_shorts: {} }, 'local');
   listeners.changed({ byte_accent: {} }, 'local');
   await new Promise(r => setImmediate(r));
   assert.equal(calls.length, 2);
+  listeners.changed({ byte_paused: {} }, 'local');
+  await new Promise(r => setImmediate(r));
+  assert.equal(calls.length, 3);
 });
 
 test('every file the manifest references exists', () => {

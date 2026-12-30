@@ -16,7 +16,6 @@
   const LOAD_STYLE_ID   = 'byte-fullload-style';
   const PROCESSED_ATTR  = 'data-byte-seen';
   const LIST_STYLE_ID   = 'byte-list-style';
-  const FAR_STYLE_ID    = 'byte-far-style';
   const TITLES_STYLE_ID = 'byte-titles-style';
   const SORT_STYLE_ID   = 'byte-sort-style';
   const GLASS_STYLE_ID  = 'byte-glass-style';
@@ -218,29 +217,6 @@
   function applyTitlesStyle(on) {
     setStyle(TITLES_STYLE_ID, on ? Core.buildTitlesCSS() : null);
     if (!on) document.querySelectorAll(`[${Core.TITLE_ATTR}]`).forEach(el => el.removeAttribute(Core.TITLE_ATTR));
-  }
-
-  // ── Cards far from the screen (KIV-144) ──
-  // The browser skips them (content-visibility): a change to the page costs what is
-  // near the screen, not the whole feed. Skipped, a card stands in with the height
-  // of the ones on screen; once seen, with its own (`auto`). YouTube's highlight
-  // reaches 12px out of a card, so the edge is let out by 16 (checked live, 30 Dec
-  // 2026); browsers that can't do that are left out.
-  let farKey = '', farTimer = 0;
-  function syncFar() {
-    const key = settings.paused ? '' : [state.listView, state.gridColumns, innerWidth, location.pathname].join(' ');
-    if (key === farKey) return;
-    const soon = !farKey; // the first look: nothing is moving yet
-    farKey = key;
-    clearTimeout(farTimer);
-    if (!key) { setStyle(FAR_STYLE_ID, null); return; }
-    const css = high => setStyle(FAR_STYLE_ID, `@supports (overflow-clip-margin: 1px) { ${LIST.card} { content-visibility: auto; contain-intrinsic-height: ${high}; overflow-clip-margin: 16px; } }`);
-    // Without `auto` first: heights remembered from another layout would be wrong here.
-    css(`${state.listView ? 48 : Math.round(innerWidth * 0.48 / (state.gridColumns || 4) + 106)}px`);
-    farTimer = setTimeout(function measureFar() {
-      const high = Math.max(0, ...feedCards().filter(c => Core.inView(c.getBoundingClientRect(), innerHeight, 0)).map(c => c.offsetHeight));
-      if (high) css(`auto ${high}px`); else farKey = ''; // no cards yet: at the next tick
-    }, soon ? 60 : 600);
   }
 
   function setAttr(el, name, value) {
@@ -2640,6 +2616,7 @@
   const signCSS = (act, ink) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${ink}' stroke-width='2.4' stroke-linecap='round'><path d='${SIGNS[act]}'/></svg>`)}")`;
   const ROW = `html[data-byte-curate] ${LIST.card}`;
   const NO_PICK = 'data-byte-nopick'; // a card with no video in it
+  const REST = 'data-byte-rest'; // near the screen while picking: YouTube's hover previews rest
   // A card's inside, by name: after `html[data-byte-curate]`, `> *` or :has() would
   // make the browser style all of YouTube again at every stage.
   const INSIDE = ':is(yt-lockup-view-model, #content)';
@@ -2650,7 +2627,7 @@
 
     /* Picking: what's inside a card (links, hover previews) rests. A picked card says what for. */
     ${CARD}[${PICK}] { position: relative; }
-    html[data-byte-curate] ${CARD} > ${INSIDE} { pointer-events: none; }
+    html[data-byte-curate] ${CARD}[${REST}] > ${INSIDE} { pointer-events: none; } /* handed down to all in a card, so only near the screen; onCurateClick guards the rest */
     ${CARD} > ${INSIDE} { transition: opacity 150ms; }
     html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; background: var(--byte-pick-ink) 9px 50% / 16px no-repeat; color: var(--byte-pick-on); font: 600 12.5px/16px ${FONT}; pointer-events: none; }
     html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background-image: ${signCSS('less', accent.onAccent)}; }
@@ -2957,6 +2934,9 @@
 
   function attachCurateListeners() {
     const off = new AbortController(), on = { signal: off.signal, capture: true };
+    const near = new IntersectionObserver(es => { for (const e of es) e.target.toggleAttribute(REST, e.isIntersecting); }, { rootMargin: '100% 0px' });
+    off.near = near;
+    off.signal.addEventListener('abort', () => near.disconnect());
     window.addEventListener('click', onCurateClick, on);
     window.addEventListener('keydown', onCurateKey, on);
     for (const type of ['pointerover', 'focusin']) window.addEventListener(type, onCuratePoint, on);
@@ -2998,7 +2978,7 @@
     curate.off = null;
     dropAsk();
     document.documentElement.removeAttribute('data-byte-curate');
-    for (const card of document.querySelectorAll(`[${PICK}], [${NO_PICK}]`)) { card.removeAttribute(PICK); card.removeAttribute(NO_PICK); }
+    for (const card of document.querySelectorAll(`[${PICK}], [${NO_PICK}], [${REST}]`)) for (const name of [PICK, NO_PICK, REST]) card.removeAttribute(name);
     const bar = loadBar();
     if (bar) markChannels(bar);
   }
@@ -3284,7 +3264,10 @@
     if (curate.told !== curate.feed) {
       curate.told = curate.feed;
       const can = new Set(curate.feed.map(v => v.card));
-      for (const c of homeCards()) if (c.hasAttribute(NO_PICK) === can.has(c)) c.toggleAttribute(NO_PICK, !can.has(c));
+      for (const c of homeCards()) {
+        if (c.hasAttribute(NO_PICK) === can.has(c)) c.toggleAttribute(NO_PICK, !can.has(c));
+        curate.off.near.observe(c); // one that is watched already stays so
+      }
     }
     for (const v of curate.feed) {
       const as = Core.pickedAs(curate.picks, v);
@@ -4574,7 +4557,6 @@
       if (cardWatch && Date.now() - cardsAt > CARDS_MS) syncCards();
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
-      syncFar();
       syncGone();
       // While the whole feed loads, lookAtLoad keeps the bar up to date.
       if (state.channelBar && load.phase !== 'busy') updateInsightBar(getChannels);
@@ -5270,7 +5252,6 @@
     setStyle(GRID_STYLE_ID, state.gridColumns === null ? null : Core.buildGridCSS(state.gridColumns));
     setStyle(THUMB_STYLE_ID, state.hideThumbs ? 'a.ytLockupViewModelContentImage { display: none !important; }' : null);
     applyListStyle(state.listView);
-    syncFar();
     if (curate) dressCurate();
     applyTitlesStyle(state.calmTitles);
     watchCards(state.listView || state.calmTitles);

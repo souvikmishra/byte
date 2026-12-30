@@ -193,7 +193,7 @@ function runContent({ matchMedia = () => ({ matches: false }), data = {} } = {})
   };
   class MutationObserver { observe() {} disconnect() {} }
   const location = { pathname: '/', search: '', hash: '', hostname: 'www.youtube.com' };
-  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia, location, innerWidth: 1400, innerHeight: 900 });
+  const ctx = vm.createContext({ document, chrome, MutationObserver, setTimeout, clearTimeout, matchMedia, location });
   ctx.globalThis = ctx;
   for (const f of manifest.content_scripts[0].js.filter(x => !x.startsWith('dev/'))) vm.runInContext(read(f), ctx, { filename: f });
   return {

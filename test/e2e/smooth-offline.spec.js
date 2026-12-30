@@ -416,45 +416,7 @@ test('List view and Calm titles read a card that changed, not the whole feed, an
   expect(errors).toEqual([]);
 });
 
-// ── Cards far from the screen ──
 const nth = (page, i) => page.locator('ytd-rich-item-renderer').nth(i);
-const drawn = l => l.evaluate(c => c.querySelector('a').checkVisibility({ contentVisibilityAuto: true }));
-
-test('the browser skips cards far from the screen, and draws them in time; paused, BYTE leaves them alone', async ({ page }) => {
-  const errors = await open(page);
-  await expect.poll(() => drawn(nth(page, 230))).toBe(false);
-  expect(await drawn(nth(page, 1))).toBe(true);
-  // The ones in between stand in with the height of a real one, so the page is as long as it was.
-  const high = l => l.evaluate(c => c.offsetHeight);
-  await expect.poll(async () => Math.abs(await high(nth(page, 200)) - await high(nth(page, 0)))).toBeLessThan(30);
-  await nth(page, 230).scrollIntoViewIfNeeded();
-  await expect.poll(() => drawn(nth(page, 230))).toBe(true);
-  await page.evaluate(() => window.__change({ byte_paused: true }));
-  await expect(page.locator('#byte-far-style')).toHaveCount(0);
-  await scroll(page, 0);
-  expect(await drawn(nth(page, 230))).toBe(true);
-  expect(errors).toEqual([]);
-});
-
-test('nothing that sticks out of a card is cut off: YouTube\u2019s highlight reaches 12px', async ({ page }) => {
-  const errors = await open(page);
-  const box = await nth(page, 1).evaluate(c => {
-    const mark = document.createElement('div');
-    mark.style.cssText = 'position:absolute;inset:-12px;background:rgb(255,0,0);z-index:5';
-    c.append(mark);
-    c.style.position = 'relative';
-    const r = c.getBoundingClientRect();
-    return { x: r.left - 11, y: r.bottom + 6, width: 5, height: 5 };
-  });
-  const png = (await page.screenshot({ clip: box })).toString('base64');
-  const colour = await page.evaluate(async data => {
-    const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
-    const c = document.createElement('canvas').getContext('2d'); c.drawImage(img, 0, 0);
-    return [...c.getImageData(2, 2, 1, 1).data].slice(0, 3);
-  }, png);
-  expect(colour).toEqual([255, 0, 0]);
-  expect(errors).toEqual([]);
-});
 
 for (const [name, stored] of [['grid', {}], ['list', { byte_list_view: true }]]) {
   test(`${name}: going to a video far down the feed lands on it, and scrolling back up doesn’t jump`, async ({ page }) => {
@@ -483,3 +445,18 @@ for (const [name, stored] of [['grid', {}], ['list', { byte_list_view: true }]])
     expect(errors).toEqual([]);
   });
 }
+
+test('picking quiets only the cards near the screen, follows a scroll, and gives them back', async ({ page }) => {
+  const errors = await open(page);
+  const rests = i => nth(page, i).evaluate(c => getComputedStyle(c.querySelector('a')).pointerEvents);
+  await curate(page);
+  await expect.poll(() => rests(1)).toBe('none');
+  expect(await rests(230)).toBe('auto');
+  expect(await page.locator('[data-byte-rest]').count()).toBeLessThan(60);
+  await nth(page, 230).scrollIntoViewIfNeeded();
+  await expect.poll(() => rests(230)).toBe('none');
+  await dock(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('[data-byte-rest]')).toHaveCount(0);
+  expect(await rests(230)).toBe('auto');
+  expect(errors).toEqual([]);
+});

@@ -455,6 +455,13 @@ test('picking quiets only the cards near the screen, follows a scroll, and gives
   expect(await page.locator('[data-byte-rest]').count()).toBeLessThan(60);
   await nth(page, 230).scrollIntoViewIfNeeded();
   await expect.poll(() => rests(230)).toBe('none');
+  // Paused, the cards are YouTube's; on again, they rest again.
+  await page.evaluate(() => window.__change({ byte_paused: true }));
+  await expect.poll(() => rests(230)).toBe('auto');
+  await page.evaluate(() => window.__change({ byte_paused: false }));
+  await expect(dock(page)).toBeVisible();
+  await nth(page, 230).scrollIntoViewIfNeeded(); // the grid's columns came back, so the page moved
+  await expect.poll(() => rests(230)).toBe('none');
   await dock(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('[data-byte-rest]')).toHaveCount(0);
   expect(await rests(230)).toBe('auto');
@@ -516,3 +523,23 @@ test('cards that load during the review rest too, and the middle button opens no
   expect(context.pages().length).toBe(1);
   expect(errors).toEqual([]);
 });
+
+for (const [name, stored] of [['grid', {}], ['list', { byte_list_view: true }]]) {
+  test(`${name}: starting Curate restyles what is near the screen, not the whole feed`, async ({ page, browser }) => {
+    const errors = await open(page, stored);
+    await page.locator('.byte-ib-load').click();
+    await still(page);
+    await page.locator('#byte-tool-curate').hover();
+    await expect(page.locator('.byte-cta')).toBeVisible();
+    await still(page);
+    await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] });
+    await page.locator('.byte-cta').click();
+    await expect(dock(page)).toBeVisible();
+    await still(page);
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString());
+    const most = Math.max(...traceEvents.filter(e => e.name === 'UpdateLayoutTree').map(e => e.args.elementCount || 0));
+    expect(most, 'the count is there').toBeGreaterThan(0);
+    expect(most, '240 cards; before, every element in them').toBeLessThan(1500);
+    expect(errors).toEqual([]);
+  });
+}

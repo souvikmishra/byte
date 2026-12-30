@@ -30,8 +30,12 @@ async function sort(page, name) {
   await page.locator('.byte-sort').click();
   await still(page);
   await page.getByRole('menuitemradio', { name }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveCount(0); // it closes, then the videos glide
-  await still(page);
+  await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+  // The videos leave, then land; between the two nothing runs for a moment.
+  await page.evaluate(async () => {
+    const moving = () => document.getAnimations().some(a => a.id === 'byte-motion' && a.playState === 'running');
+    for (let calm = 0; calm < 12; calm = moving() ? 0 : calm + 1) await new Promise(requestAnimationFrame);
+  });
 }
 async function pick(page, ...list) {
   await page.locator('.byte-ib-load').click();

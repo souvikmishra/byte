@@ -724,7 +724,7 @@
     #byte-insight .byte-ways { position: absolute; right: 0; top: 0; display: flex; opacity: 0; } /* see-through, not hidden: Tab would skip what appears only once it is there */
     #byte-insight .byte-ib-ones-cols li:is(:hover, :has(:focus-visible)) > .byte-ways { opacity: 1; }
     html[data-byte-curate] #byte-insight .byte-ways { display: none; }
-    html:not([data-byte-curate]) #byte-insight .byte-ib-ones-cols li:is(:hover, :has(:focus-visible)) > a { max-width: calc(100% - 46px); }
+    html:not([data-byte-curate]) #byte-insight .byte-ib-ones-cols li:is(:hover, :has(:focus-visible)) > .byte-one { max-width: calc(100% - 46px); } /* by class: a bare link tag here made every link on the page restyle when Curate starts */
     #byte-insight .byte-ways > * { box-sizing: border-box; width: 26px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--byte-ink2); cursor: pointer; outline: none; }
     #byte-insight .byte-ways > *::before { content: ''; display: block; width: 16px; height: 16px; margin: auto; background: currentColor; mask: var(--byte-way) 50% / contain no-repeat; }
     #byte-insight .byte-ways > a { display: grid; --byte-way: ${wayIcon('M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7.2a2.9 2.9 0 1 0 0 5.8a2.9 2.9 0 0 0 0-5.8M6.4 18.6c.8-2.2 2.9-3.3 5.6-3.3s4.8 1.1 5.6 3.3')}; }
@@ -1234,7 +1234,7 @@
       ]));
       rest.appendChild(el('div', { class: 'byte-ib-ones-cols', id: 'byte-insight-ones' }, [
         el('ul', null, model.ones.map(ch => el('li', null, [
-          el('a', { href: safeChannelHref(ch.href), 'data-byte-tip': ch.name, 'data-byte-tip-clip': '' }, [ch.name]),
+          el('a', { class: 'byte-one', href: safeChannelHref(ch.href), 'data-byte-tip': ch.name, 'data-byte-tip-clip': '' }, [ch.name]),
           el('span', { class: 'byte-ways' }, [
             // The name is the same link: one is enough for Tab and screen readers.
             el('a', { href: safeChannelHref(ch.href), 'data-byte-tip': 'Open channel', tabindex: '-1', 'aria-hidden': 'true' }),
@@ -2627,8 +2627,9 @@
   const ROW = `html[data-byte-curate] ${LIST.card}`;
   const NO_PICK = 'data-byte-nopick'; // a card with no video in it
   const REST = 'data-byte-rest'; // near the screen while picking: YouTube's hover previews rest
-  // A card's inside, by name: after `html[data-byte-curate]`, `> *` or :has() would
-  // make the browser style all of YouTube again at every stage.
+  // After `html[data-byte-curate]`, a rule must end in an attribute or class of our
+  // own: `> *`, :has(), a tag or one of YouTube's classes would make the browser
+  // style every such element on the page again when Curate starts and ends.
   const INSIDE = ':is(yt-lockup-view-model, #content)';
   const curateCSS = (accent, list) => `
     :root { --byte-pick: ${accent.accent}; --byte-pick-on: ${accent.onAccent}; --byte-pick-ink: color-mix(in srgb, ${accent.accent} 94%, #000); /* under words: violet alone is too light for its white */ --byte-stop-sign: ${signCSS('stop', accent.onAccent)}; }
@@ -2637,7 +2638,7 @@
 
     /* Picking: what's inside a card (links, hover previews) rests. A picked card says what for. */
     ${CARD}[${PICK}] { position: relative; }
-    html[data-byte-curate] ${CARD}[${REST}] > ${INSIDE} { pointer-events: none; } /* handed down to all in a card, so only near the screen; onCurateClick guards the rest */
+    ${CARD}[${REST}] > ${INSIDE} { pointer-events: none; } /* handed down to all in a card, so only near the screen; onCurateClick guards the rest */
     ${CARD} > ${INSIDE} { transition: opacity 150ms; }
     html[data-byte-curate] ${CARD}[${PICK}]::before { position: absolute; left: 10px; top: 10px; z-index: 2; box-sizing: border-box; max-width: calc(100% - 20px); min-height: 28px; padding: 6px 11px 6px 30px; border-radius: 14px; background: var(--byte-pick-ink) 9px 50% / 16px no-repeat; color: var(--byte-pick-on); font: 600 12.5px/16px ${FONT}; pointer-events: none; }
     html[data-byte-curate] ${CARD}[${PICK}="less"]::before { content: ${Core.cssString(actName('less'))}; background-image: ${signCSS('less', accent.onAccent)}; }
@@ -2645,7 +2646,7 @@
     html[data-byte-curate] ${CARD}[${ASK}]::before { visibility: hidden; }
     ${CARD}[${PICK}] > * { opacity: .45; }
     ${CARD}[${NO_PICK}] { opacity: .35; }
-    html[data-byte-curate] ${CARD}:focus-within { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
+    ${CARD}[${REST}]:focus-within { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
     html[data-byte-curate] ${CARD}[${NEAR}] { outline: 3px solid var(--byte-pick); outline-offset: 4px; border-radius: 12px; }
 
     /* A choice's icon. The two are one set: the shape and the name tell them apart,
@@ -2695,12 +2696,12 @@
     ${!list ? '' : `
     /* In List view the names sit at the row's right end, in place of its numbers. */
     ${ROW}[${PICK}]::before { left: auto; right: 12px; top: calc(50% - 14px); white-space: nowrap; }
-    ${ROW}:is([${PICK}], [${ASK}]) :is(yt-thumbnail-bottom-overlay-view-model, .ytContentMetadataViewModelMetadataRow > :not(:first-child), .ytContentMetadataViewModelMetadataRow + .ytContentMetadataViewModelMetadataRow > *), ${ROW} .ytLockupMetadataViewModelMenuButton { visibility: hidden; }
+    ${LIST.card}:is([${PICK}], [${ASK}]) :is(yt-thumbnail-bottom-overlay-view-model, .ytContentMetadataViewModelMetadataRow > :not(:first-child), .ytContentMetadataViewModelMetadataRow + .ytContentMetadataViewModelMetadataRow > *), ${LIST.card}[${REST}] .ytLockupMetadataViewModelMenuButton { visibility: hidden; }
     ${ROW}[${PICK}][${PICK}] { background: color-mix(in srgb, var(--byte-pick) 16%, transparent) !important; }
     ${LIST.card}[${PICK}][${PICK}] > * { opacity: .6; }
     ${ROW}[${NEAR}] { outline: none; border-radius: 0; background: color-mix(in srgb, var(--yt-sys-color-baseline--text-primary, #f1f1f1) 9%, transparent) !important; }
     ${ROW}[${NEAR}][${PICK}][${PICK}] { background: color-mix(in srgb, var(--byte-pick) 24%, transparent) !important; }
-    ${ROW}:focus-within { outline-offset: -3px; border-radius: 6px; }
+    ${LIST.card}[${REST}]:focus-within { outline-offset: -3px; border-radius: 6px; }
     .byte-ask { flex-direction: row; align-items: center; justify-content: flex-end; padding: 8px; }
     .byte-ask::before { content: none; }
     .byte-ask button { min-height: 34px; gap: 7px; padding: 0 11px 0 5px; border-radius: 17px; font-size: 12.5px; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
@@ -2944,15 +2945,13 @@
 
   function attachCurateListeners() {
     const off = new AbortController(), on = { signal: off.signal, capture: true };
-    const near = new IntersectionObserver(es => { for (const e of es) e.target.toggleAttribute(REST, e.isIntersecting); }, { rootMargin: '100% 0px' });
-    off.near = near;
-    off.signal.addEventListener('abort', () => near.disconnect());
     window.addEventListener('click', onCurateClick, on);
     window.addEventListener('auxclick', e => { if (curate && !curate.suspended && pickTarget(e)?.card) { e.preventDefault(); e.stopImmediatePropagation(); } }, on); // the middle button opens nothing either
     window.addEventListener('keydown', onCurateKey, on);
     for (const type of ['pointerover', 'focusin']) window.addEventListener(type, onCuratePoint, on);
     window.addEventListener('pointermove', placeAsk, { ...on, passive: true });
     window.addEventListener('resize', dropAsk, on);
+    window.addEventListener('resize', () => syncNear(true), on);
     seenY = scrollY;
     window.addEventListener('scroll', onCurateScroll, { ...on, passive: true });
     return off;
@@ -3221,6 +3220,7 @@
     if (scrollY === seenY) return;
     seenY = scrollY;
     scrolled = performance.now();
+    syncNear(true);
     if (ask && !state.listView) followAsk(); // clear of the header, also half scrolled away
   }
   function afterScroll() {
@@ -3264,8 +3264,18 @@
   }
 
   // Shows what is picked, on the cards, in the bar and in the dock.
-  // Cards that loaded since; one that is watched already stays so.
-  const watchNear = () => { for (const c of homeCards()) curate.off.near.observe(c); };
+  // The cards within a screen of what is seen rest. Looked at once things are still:
+  // an observer on every card of a long feed costs something in every frame of a scroll.
+  let nearTimer = 0;
+  function syncNear(again) {
+    if (again) clearTimeout(nearTimer); else if (nearTimer) return;
+    nearTimer = setTimeout(() => {
+      nearTimer = 0;
+      if (!curate || !curate.off || curate.suspended) return;
+      const near = homeCards().map(c => [c, c.getBoundingClientRect()]).map(([c, r]) => [c, r.height > 0 && r.bottom > -innerHeight && r.top < 2 * innerHeight]);
+      for (const [c, on] of near) if (c.hasAttribute(REST) !== on) c.toggleAttribute(REST, on);
+    }, SETTLE);
+  }
 
   function markPicks() {
     const cards = homeCards().length;
@@ -3280,7 +3290,7 @@
       curate.told = curate.feed;
       const can = new Set(curate.feed.map(v => v.card));
       for (const c of homeCards()) if (c.hasAttribute(NO_PICK) === can.has(c)) c.toggleAttribute(NO_PICK, !can.has(c));
-      watchNear();
+      syncNear();
     }
     for (const v of curate.feed) {
       const as = Core.pickedAs(curate.picks, v);
@@ -4580,7 +4590,7 @@
       syncGhostCards();
       syncSort();
       rememberFeed(getChannels);
-      if (curate && curate.stage === 'pick') markPicks(); else if (curate && curate.off) watchNear();
+      if (curate && curate.stage === 'pick') markPicks(); else if (curate && curate.off) syncNear();
       scheduleHealth();
     }, 120);
     observer = new MutationObserver(records => {
@@ -5286,7 +5296,7 @@
       if (dock) dock.hidden = false;
       if (curate) {
         curate.suspended = false;
-        if (curate.off) document.documentElement.setAttribute('data-byte-curate', '');
+        if (curate.off) { document.documentElement.setAttribute('data-byte-curate', ''); syncNear(true); }
       }
       if (load.phase === 'busy' && !loadTimer) {
         load = { ...load, grewAt: Date.now() };
@@ -5345,6 +5355,7 @@
     if (curate) {
       curate.suspended = true;
       document.documentElement.removeAttribute('data-byte-curate');
+      for (const c of document.querySelectorAll(`[${REST}]`)) c.removeAttribute(REST);
     }
     insightKey = '';
     tipTarget = null;

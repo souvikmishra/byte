@@ -10,7 +10,7 @@ var fakeLocation = {
 };
 const $ = s => document.querySelector(s);
 const app = $('ytd-app'), pages = $('#page-manager'), mini = $('ytd-miniplayer');
-const esc = ByteCore.escapeAttr;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const handle = name => '/@' + name.toLowerCase().replace(/[^a-z0-9]/g, '');
 const byId = new Map();
 

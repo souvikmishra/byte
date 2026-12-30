@@ -206,6 +206,7 @@
   let changed = new Set();  // cards, or whole parts of the page, to read before the next frame
   let cardsAt = 0;          // when all of them were read
   const CARDS_MS = 2000;
+  let cardsDue = 0;         // the timer for the next time
 
   function applyListStyle(on) {
     setStyle(LIST_STYLE_ID, on ? Core.buildListCSS() : null);
@@ -839,10 +840,11 @@
       const from = owners.get(card);
       if (!from || !from.href) return;
       const { href, name } = from;
-      const avatarSrc = from.several ? '' : from.pic || card.querySelector(AVATAR_IMG)?.src || '';
+      if (!from.several && !from.img?.isConnected) from.img = card.querySelector(AVATAR_IMG); // read each time: YouTube may change it after the link
+      const avatarSrc = from.several ? '' : from.img?.src || '';
       let ch = map.get(href);
       if (!ch) map.set(href, ch = { name, href, avatarSrc: '', count: 0 });
-      if (/^https?:/i.test(avatarSrc)) { from.pic = avatarSrc; if (!ch.avatarSrc) ch.avatarSrc = avatarSrc; }
+      if (!ch.avatarSrc && /^https?:/i.test(avatarSrc)) ch.avatarSrc = avatarSrc;
       ch.count++;
     });
     const channels = [...map.values()].sort((a, b) => b.count - a.count);
@@ -2270,6 +2272,7 @@
     const { cells } = tools, from = cells.childElementCount, now = performance.now();
     if (!from) tools.flow = { since: now, last: now, had: to, moves: [], cooling: new Set(), wave: [] };
     if (to <= from) return;
+    tools.flow.place = null; // measured once a batch: the colours may have changed
     const { flow } = tools, fresh = Array.from({ length: to - from }, () => el('i')), columns = Core.loadColumns(to);
     const live = !still && canAnimate();
     if (live) for (const c of fresh) c.className = 'b1';
@@ -2298,6 +2301,7 @@
     const { cells, flow } = tools, blocks = [...cells.children].slice(from, to), grey = tint(cells, flow.columns, () => '--c0', from, to, flow.place ||= placeOf(cells));
     const cool = () => { clearTimeout(timer); flow.cooling.delete(cool); for (const c of blocks) c.className = ''; grey.remove(); };
     const timer = setTimeout(cool, delay + 740);
+    Object.assign(cool, { grey, from, to });
     flow.cooling.add(cool);
     fade(grey, 0, 1, { duration: 700, delay });
   }
@@ -2332,10 +2336,11 @@
     const at = k => (k % columns) * 14 + Math.floor(k / columns) * 22, most = Math.max(1, at(Math.min(columns, cells.childElementCount) - 1), at(cells.childElementCount - 1)), span = Math.min(900, most);
     const step = k => Math.min(WAVE - 1, Math.floor(at(k) / most * WAVE));
     flow.wave = Array.from({ length: WAVE }, (_, b) => tint(cells, columns, k => (step(k) === b ? '--c1' : ''), 0, cells.childElementCount, flow.place ||= placeOf(cells)));
+    cells.parentNode.querySelector('.byte-map-foot').before(...flow.wave); // over the strips that still cool
     flow.wave.forEach((n, b) => fade(n, 0, 1, { duration: 300, delay: after + b * span / WAVE }));
     const mine = tools, on = f => { if (tools === mine && tools.cells === cells && load.phase === 'done') whenIdle(() => { if (tools === mine && tools.cells === cells) f(); }); };
     setTimeout(() => on(() => readFeed()), after + 60);
-    setTimeout(() => on(() => { for (const cool of flow.cooling) cool(); mine.next = { feed: feedAt, parts: mapParts({ cells, columns }) }; }), after + span + 320);
+    setTimeout(() => on(() => { for (const cool of flow.cooling) cool(); const off = new AbortController(); mine.next = { feed: feedAt, off, parts: mapParts({ cells, columns, signal: off.signal }) }; }), after + span + 320);
   }
 
   // The same blocks become the map: they never leave or change size, and neither does
@@ -2344,7 +2349,11 @@
     const { see, cells, flow, next } = tools, { columns } = flow, face = cells.parentNode, h = see.offsetHeight, was = face.querySelector('.byte-map-foot'), ghosts = was.querySelector('.byte-ghosts'), room = was.offsetHeight;
     let covers = flow.wave, parts = !partialPhase && next && next.feed === feedAt ? next.parts : null;
     if (!parts) {
-      if (canAnimate() && !covers.length) covers = [tint(cells, columns, k => (cells.children[k].className ? '--c1' : '--c0'))]; // as they are now
+      next?.off.abort(); // made for another feed
+      if (canAnimate() && !covers.length) { // as they are now, half cooled too
+        covers = [tint(cells, columns, k => (cells.children[k].className ? '--c1' : '--c0'))];
+        for (const { grey, from, to } of flow.cooling) covers[0].byteDraw(k => (k >= from && k < to ? '--c0' : ''), Number(getComputedStyle(grey).opacity));
+      }
       for (const cool of flow.cooling) cool();
       parts = mapParts({ cells, columns, partialPhase });
     }
@@ -2356,6 +2365,7 @@
     face.removeAttribute('data-done');
     face.classList.toggle('byte-room', some && sameRows);
     cells.removeAttribute('aria-hidden');
+    cells.setAttribute('tabindex', '0');
     if (some && sameRows) foot.style.setProperty('min-height', `${room}px`);
     tools.cells = tools.next = null;
     if (!partialPhase) tools.kept.set('map', { node: face, feed: feedAt });
@@ -2446,14 +2456,14 @@
     return el('div', { class: 'byte-map' }, [say, cells, foot]);
   }
 
-  function mapParts({ cells = el('div', { class: 'byte-map-cells' }), columns = 0, partialPhase = '' } = {}) {
+  function mapParts({ cells = el('div', { class: 'byte-map-cells' }), columns = 0, partialPhase = '', signal } = {}) {
     const feed = readFeed(), had = cells.childElementCount;
     const above = feed.filter(v => { const r = v.card.getBoundingClientRect(); return r.height > 0 && r.top + scrollY + r.height / 2 < innerHeight; }).length;
     const ways = Core.feedLenses(feed, above);
     columns = columns || loadCols || Core.mapColumns(feed.length);
     const say = el('p', { class: 'byte-map-say', 'aria-live': 'polite' });
     // One stop for Tab; the arrows move from block to block, Enter goes to the video.
-    for (const [k, x] of Object.entries({ role: 'listbox', tabindex: '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' })) cells.setAttribute(k, x);
+    for (const [k, x] of Object.entries({ role: 'listbox', tabindex: cells.hasAttribute('aria-hidden') ? '-1' : '0', 'aria-label': 'Videos in your feed. Enter goes to the video.' })) cells.setAttribute(k, x);
     while (cells.childElementCount > feed.length) cells.lastChild.remove();
     if (had < feed.length) cells.append(...Array.from({ length: feed.length - had }, () => el('i')));
     const blocks = [...cells.children];
@@ -2563,20 +2573,20 @@
       tell(i);
     };
     const visit = i => { const v = feed[i]; if (v) { closeTools(); goToCard(v.card); } };
-    cells.addEventListener('pointerover', e => { const i = blocks.indexOf(e.target); if (i >= 0) tell(i); });
-    cells.addEventListener('pointerleave', () => tell(here));
+    cells.addEventListener('pointerover', e => { const i = blocks.indexOf(e.target); if (i >= 0) tell(i); }, { signal });
+    cells.addEventListener('pointerleave', () => tell(here), { signal });
     foot.addEventListener('pointerenter', () => tell(-1)); // what you point at is there, wherever the keyboard is
     foot.addEventListener('pointerleave', () => tell(here));
-    cells.addEventListener('click', e => visit(blocks.indexOf(e.target)));
-    cells.addEventListener('focus', () => { if (cells.matches(':focus-visible')) stand(Math.max(0, here)); });
-    cells.addEventListener('blur', () => stand(-1));
+    cells.addEventListener('click', e => visit(blocks.indexOf(e.target)), { signal });
+    cells.addEventListener('focus', () => { if (cells.matches(':focus-visible')) stand(Math.max(0, here)); }, { signal });
+    cells.addEventListener('blur', () => stand(-1), { signal });
     cells.addEventListener('keydown', e => {
       const to = { ArrowRight: here + 1, ArrowLeft: here - 1, ArrowDown: here + columns, ArrowUp: here - columns, Home: 0, End: feed.length - 1 }[e.key];
       if (e.altKey || e.ctrlKey || e.metaKey || (to === undefined && e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
       e.stopPropagation(); // the same keys are YouTube's shortcuts
       if (to === undefined) visit(here); else if (feed[to]) stand(to);
-    });
+    }, { signal });
     if (ways.length) choose(ways.find(w => w.id === mapWay) || ways[0]); else say.append('Every video in this feed, one block each.');
     return { say, cells, foot };
   }
@@ -2938,6 +2948,7 @@
     off.near = near;
     off.signal.addEventListener('abort', () => near.disconnect());
     window.addEventListener('click', onCurateClick, on);
+    window.addEventListener('auxclick', e => { if (curate && !curate.suspended && pickTarget(e)?.card) { e.preventDefault(); e.stopImmediatePropagation(); } }, on); // the middle button opens nothing either
     window.addEventListener('keydown', onCurateKey, on);
     for (const type of ['pointerover', 'focusin']) window.addEventListener(type, onCuratePoint, on);
     window.addEventListener('pointermove', placeAsk, { ...on, passive: true });
@@ -2987,6 +2998,7 @@
     unpick();
     if (curate) clearInterval(curate.timer);
     curate = null;
+    clearDust(); // left before they were hidden
     setStage('');
   }
 
@@ -3252,6 +3264,9 @@
   }
 
   // Shows what is picked, on the cards, in the bar and in the dock.
+  // Cards that loaded since; one that is watched already stays so.
+  const watchNear = () => { for (const c of homeCards()) curate.off.near.observe(c); };
+
   function markPicks() {
     const cards = homeCards().length;
     // More has loaded, or YouTube put other videos in the same cards (a topic chip does).
@@ -3264,10 +3279,8 @@
     if (curate.told !== curate.feed) {
       curate.told = curate.feed;
       const can = new Set(curate.feed.map(v => v.card));
-      for (const c of homeCards()) {
-        if (c.hasAttribute(NO_PICK) === can.has(c)) c.toggleAttribute(NO_PICK, !can.has(c));
-        curate.off.near.observe(c); // one that is watched already stays so
-      }
+      for (const c of homeCards()) if (c.hasAttribute(NO_PICK) === can.has(c)) c.toggleAttribute(NO_PICK, !can.has(c));
+      watchNear();
     }
     for (const v of curate.feed) {
       const as = Core.pickedAs(curate.picks, v);
@@ -3673,6 +3686,10 @@
   // Hides or brings back videos, and lets the feed close up or make room.
   // Everything that moves is measured once, changed once, and played by the browser.
   let recount = 0;
+  // Removed cards fade before they are hidden; without this they'd stay see-through.
+  function clearDust() {
+    for (const c of document.querySelectorAll('[data-byte-dust]')) { c.removeAttribute('data-byte-dust'); for (const a of c.getAnimations()) if (a.id === M.ANIM_ID) a.cancel(); }
+  }
   function setGone(ids, on) {
     // Boxes from before the first removal are yours.
     if (on && !gone.size) for (const c of homeCards()) if (c.querySelector(Core.REMOVED_BOX)) yours.add(c);
@@ -3681,7 +3698,7 @@
     const near = r => r.height > 0 && r.bottom > -300 && r.top < innerHeight + 500, cards = canAnimate() ? homeCards() : [], was = new Map();
     for (const c of cards) { const r = c.getBoundingClientRect(); if (near(r)) was.set(c, r); }
     syncGone();
-    for (const c of document.querySelectorAll('[data-byte-dust]')) { c.removeAttribute('data-byte-dust'); for (const a of c.getAnimations()) if (a.id === M.ANIM_ID) a.cancel(); }
+    clearDust();
     syncGhostCards();
     // The bar's numbers and the popup's memory: once this has stopped moving.
     clearTimeout(recount);
@@ -4554,7 +4571,7 @@
       countNewElements();
       if (state.hideShorts && document.getElementById(STYLE_ID)) shortsCssTicks++;
       // What no change tells of (how much was watched, a link): now and then.
-      if (cardWatch && Date.now() - cardsAt > CARDS_MS) syncCards();
+      if (cardWatch && !cardsDue) cardsDue = setTimeout(() => { cardsDue = 0; if (cardWatch) syncCards(); }, Math.max(0, CARDS_MS - (Date.now() - cardsAt)));
       let walked = null;
       const getChannels = () => walked || (walked = collectChannelData());
       syncGone();
@@ -4563,7 +4580,7 @@
       syncGhostCards();
       syncSort();
       rememberFeed(getChannels);
-      if (curate && curate.stage === 'pick') markPicks();
+      if (curate && curate.stage === 'pick') markPicks(); else if (curate && curate.off) watchNear();
       scheduleHealth();
     }, 120);
     observer = new MutationObserver(records => {
@@ -5179,8 +5196,8 @@
   // flips at once; barBusy holds re-renders meanwhile.
   const clipTo = px => `inset(0 -20px ${px}px -20px)`;
   // How much of the bar's end a running fold still covers.
-  function covered(bar) {
-    const panel = motion?.fold && bar.querySelector(BAR_PARTS[motion.fold].panel);
+  function covered() {
+    const panel = motion?.fold && motion.panel;
     return Number(panel && /^inset\(\S+ \S+ (-?[\d.]+)px/.exec(getComputedStyle(panel).clipPath)?.[1]) || 0;
   }
 
@@ -5198,42 +5215,47 @@
     return out;
   }
 
-  function slideFold(m, bar, part, from, to, ms) {
-    const panel = bar.querySelector(BAR_PARTS[part].panel), at = y => ({ transform: y ? `translateY(${y}px)` : 'none' });
-    const below = belowBar(bar, from, to);
-    Object.assign(m, { bar: true, fold: part });
+  // While the list hangs under the row (barPeek), the names in it fold in the list
+  // alone: that is what gets shorter, and the page under it stays.
+  const foldsIn = (bar, part) => (part === 'ones' && barPeek ? bar.querySelector(BAR_PARTS.rest.panel) : null);
+  const foldHeight = (bar, part) => (foldsIn(bar, part) || bar).getBoundingClientRect().height;
+  // How strong a part is seen now; out of a running fold: as if all closed or all open.
+  const foldLight = (bar, part, or) => (motion?.fold === part ? Number(getComputedStyle(bar.querySelector(BAR_PARTS[part].panel)).opacity) : or);
+
+  function slideFold(m, bar, part, from, to, ms, open, light) {
+    const names = bar.querySelector(BAR_PARTS[part].panel), list = foldsIn(bar, part), panel = list || names, at = y => ({ transform: y ? `translateY(${y}px)` : 'none' });
+    const below = list ? [] : belowBar(bar, from, to);
+    Object.assign(m, { bar: true, fold: part, panel });
     play(m, panel, [{ clipPath: clipTo(Math.max(0, -from)) }, { clipPath: clipTo(Math.max(0, -to)) }], ms, 'both');
-    play(m, panel, to ? [{ opacity: 1 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], ms, 'both');
+    play(m, names, open ? [{ opacity: light }, { opacity: 1 }] : [{ opacity: light }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], ms, 'both');
     for (const el of below) play(m, el, [at(from), at(to)], ms, 'both');
     endMotion(m, ms + 32);
   }
 
-  const barHeight = bar => bar.getBoundingClientRect().height;
-
   function unfoldInsight(bar, part = 'rest') {
-    const seen = barHeight(bar) - covered(bar);
+    const seen = foldHeight(bar, part) - covered(), light = foldLight(bar, part, 0);
     settleMotion();
     setOpen(part, true);
     syncExpanded(bar);
     try {
-      if (bar.isConnected && canAnimate()) slideFold(startMotion(null), bar, part, seen - barHeight(bar), 0, M.UNFOLD_MS);
+      if (bar.isConnected && canAnimate()) slideFold(startMotion(null), bar, part, seen - foldHeight(bar, part), 0, M.UNFOLD_MS, true, light);
     } catch (_) {
       settleMotion();
     }
   }
 
   function foldInsight(bar, part = 'rest') {
-    const seen = barHeight(bar) - covered(bar);
+    const seen = foldHeight(bar, part) - covered(), light = foldLight(bar, part, 1);
     settleMotion();
-    const open = barHeight(bar), shown = Object.values(BAR_PARTS).map(({ attr }) => attr).filter(attr => bar.hasAttribute(attr));
+    const open = foldHeight(bar, part), shown = Object.values(BAR_PARTS).map(({ attr }) => attr).filter(attr => bar.hasAttribute(attr));
     setOpen(part, false);
     if (part === 'rest') setOpen('ones', false); // it opens again folded
     syncExpanded(bar);
     try {
       if (!bar.isConnected || !canAnimate()) return;
-      const to = barHeight(bar) - open;
+      const to = foldHeight(bar, part) - open;
       for (const attr of shown) bar.setAttribute(attr, '');
-      slideFold(startMotion(() => syncExpanded(bar)), bar, part, seen - open, to, M.FOLD_MS);
+      slideFold(startMotion(() => syncExpanded(bar)), bar, part, seen - open, to, M.FOLD_MS, false, light);
     } catch (_) {
       settleMotion();
       syncExpanded(bar);

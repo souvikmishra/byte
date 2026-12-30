@@ -306,3 +306,27 @@ test('pausing BYTE during Analyze unpins loading and resuming picks back up', as
   await expect.poll(() => cards(page)).toBeGreaterThan(pausedAt);
   expect(errors).toEqual([]);
 });
+
+test('a feed that changes just before the map comes: a click on it still goes to one video, once', async ({ page }) => {
+  const errors = await feed(page);
+  await page.evaluate(() => { // the map is built early, on the blocks themselves; then one more video comes
+    window.__went = 0;
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...a) { if (this.matches('ytd-rich-item-renderer')) window.__went++; return real.apply(this, a); };
+    new MutationObserver((_, o) => {
+      if (!document.querySelector('.byte-load .byte-map-cells[role="listbox"]')) return;
+      o.disconnect();
+      window.__early = document.querySelector('.byte-map-cells').tabIndex;
+      const all = document.querySelectorAll('ytd-rich-item-renderer'), last = all[all.length - 1], c = last.cloneNode(true);
+      last.after(c);
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['role'] });
+  });
+  await begin(page);
+  await expect(page.locator('.byte-map-ways:not(.byte-ghosts)')).toBeVisible({ timeout: 30000 });
+  expect(await page.evaluate(() => window.__early), 'not a stop for Tab before it can be read').toBe(-1);
+  await expect(page.locator('.byte-map-cells')).toHaveAttribute('tabindex', '0');
+  await page.locator('.byte-map-cells i').nth(5).click();
+  await expect(page.locator('.byte-tools')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__went)).toBe(1);
+  expect(errors).toEqual([]);
+});

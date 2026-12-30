@@ -460,3 +460,59 @@ test('picking quiets only the cards near the screen, follows a scroll, and gives
   expect(await rests(230)).toBe('auto');
   expect(errors).toEqual([]);
 });
+
+test('in the list hanging under the row, the one-video names fold away as they do in the page', async ({ page }) => {
+  const errors = await open(page);
+  await scroll(page, 900);
+  await page.locator('.byte-ib-toggle').click();
+  const names = page.locator('.byte-ib-ones-cols'), list = page.locator('#byte-insight-rest'), button = page.locator('.byte-ib-ones-btn');
+  const light = async () => { // where the running fold begins and ends
+    await button.click();
+    return page.evaluate(() => document.querySelector('.byte-ib-ones-cols').getAnimations().filter(a => a.id === 'byte-motion').flatMap(a => a.effect.getKeyframes()).filter(k => 'opacity' in k).map(k => Number(k.opacity)));
+  };
+  const place = () => nth(page, 30).evaluate(c => Math.round(c.getBoundingClientRect().top)), was = await place(), low = (await list.boundingBox()).height;
+  expect(await light()).toEqual([0, 1]);
+  await still(page);
+  await expect(names).toBeVisible();
+  expect((await list.boundingBox()).height).toBeGreaterThan(low);
+  expect(await light()).toEqual([1, 0, 0]);
+  await still(page);
+  await expect(names).toBeHidden();
+  expect((await list.boundingBox()).height).toBeCloseTo(low, 1);
+  expect(await place()).toBe(was);
+  await expect.poll(() => running(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('Curate left while removed cards still fade: they are all seen again', async ({ page }) => {
+  const errors = await open(page);
+  await curate(page);
+  await page.locator('#byte-insight-rest .byte-rk').first().click();
+  await dock(page).getByRole('button', { name: 'Review' }).click();
+  await page.evaluate(() => { // the moment they start to fade, the bar is turned off
+    new MutationObserver((_, o) => { if (!document.querySelector('[data-byte-dust]')) return; o.disconnect(); window.__faded = true; window.__change({ byte_channel_bar: false }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-byte-dust'] });
+  });
+  const hold = dock(page).locator('.byte-dk:not([inert]) .byte-next'), b = await hold.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(() => window.__faded)).toBe(true);
+  await page.mouse.up();
+  await expect(dock(page)).toHaveCount(0);
+  await page.waitForTimeout(700); // longer than the cards take to go
+  expect(await page.evaluate(() => [...document.querySelectorAll('ytd-rich-item-renderer')].filter(c => getComputedStyle(c).opacity !== '1' || getComputedStyle(c).display === 'none' || c.hasAttribute('data-byte-dust')).length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('cards that load during the review rest too, and the middle button opens nothing', async ({ page, context }) => {
+  const errors = await open(page);
+  await curate(page);
+  await page.locator('#byte-insight-rest .byte-rk').first().click();
+  await dock(page).getByRole('button', { name: 'Review' }).click();
+  await page.evaluate(() => { const c = document.querySelector('ytd-rich-item-renderer').cloneNode(true); for (const n of [...c.attributes]) if (n.name.startsWith('data-byte')) c.removeAttribute(n.name); c.id = 'late'; document.querySelector('ytd-rich-item-renderer').before(c); });
+  await expect(page.locator('#late')).toHaveAttribute('data-byte-rest', '');
+  const b = await page.locator('#late').boundingBox();
+  await page.mouse.click(b.x + 40, b.y + 40, { button: 'middle' });
+  await page.locator('#late a').first().dispatchEvent('auxclick', { button: 1 });
+  expect(context.pages().length).toBe(1);
+  expect(errors).toEqual([]);
+});

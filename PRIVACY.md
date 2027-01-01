@@ -10,7 +10,7 @@ BYTE has no servers, no accounts, no analytics and no ads. It never sends anythi
 
 BYTE runs only on youtube.com. To do its job it reads the YouTube page you have open: which items are Shorts or promos, how the video grid is laid out, and which channel each video on your Home or Subscriptions feed comes from (for the channel bar and the popup's feed summary). For the channel bar's pictures it reads the channel-photo addresses that are already in the YouTube page you're on (in the page's own feed data and its card images). If the bar shows a photo YouTube hasn't loaded yet (for a card further down the feed), your browser loads it from the address in YouTube's page (YouTube's own image servers), just as it would when you scroll to that card. It keeps those addresses only in the open YouTube page's memory (they stay while you move between YouTube pages in that tab) and never saves them: closing or reloading the tab clears them.
 
-Some features also read what the video cards on the page say: Calm titles reads titles; List view reads lengths, views, ages and how far you've watched; Sort reads channels, lengths, views and ages. When you open Tools in the channel bar, BYTE reads all of these to draw the feed's map and Curate's groups. None of it is saved, apart from the feed summary below.
+Some features also read what the video cards on the page say: Calm titles reads titles; List view and Sort read lengths, views, ages and how far you've watched, and Sort reads channels too. When you open Tools in the channel bar, BYTE reads all of these to draw the feed's map and Curate's groups. None of it is saved, apart from the feed summary below.
 
 ## What Curate tells YouTube
 

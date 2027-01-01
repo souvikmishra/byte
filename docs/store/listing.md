@@ -2,7 +2,7 @@
 
 Copy-paste source for the Chrome Web Store and Firefox Add-ons forms. Store fields don't render Markdown: paste the text inside each block as is. Bullets use "•".
 
-To preview how both store pages look with the final assets and copy, open `design/reviews/2026-12-15-store-page-preview.html` in a browser.
+`design/reviews/2026-12-15-store-page-preview.html` shows how both store pages looked for 1.0.0, with that version's text; this file is the current text.
 
 ---
 

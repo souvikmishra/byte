@@ -18,6 +18,7 @@ All notable changes to BYTE are documented here. This project follows [Semantic 
 - **Channel bar:** Point at a channel with one video for two buttons: open the channel, or go to its video in your feed.
 - **Channel bar:** The open list no longer numbers the channels. They're still in order, most videos first. The row and the buttons in it react to the pointer at once.
 - **Smoother everywhere:** The channel bar opens and closes more smoothly, and turns round if you change your mind. Analyze feed's blocks arrive in your colour again and settle into the map. In Curate, choices, removed videos and undo fade instead of jumping, also in a feed of 1,000 videos. BYTE does less work while you just watch or scroll.
+- **Firefox:** Firefox now says that BYTE shares "website activity", and asks you to accept that when you update. That is Curate telling YouTube what you chose to remove. Nothing is sent to us.
 
 ### Fixed
 - **Videos per row:** On channel pages, some videos sat slightly out of line with the ones above and below at certain numbers per row. YouTube had renamed the markers BYTE uses to even them out.

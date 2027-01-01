@@ -428,7 +428,7 @@ test('targetManifest builds clean Chrome and Firefox manifests from the shared r
   const firefox = targetManifest(manifest, 'firefox');
   assert.deepEqual(firefox.background.scripts, ['lib/core.js', 'lib/mark.js', 'background.js']);
   assert.equal('service_worker' in firefox.background, false);
-  assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+  assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['websiteActivity'] }); // Curate passes the user's choice to YouTube (KIV-199)
 });
 
 // Dev mode (dev/) is for the unpacked folder only.

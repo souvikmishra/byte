@@ -16,6 +16,8 @@ Some features also read what the video cards on the page say: Calm titles reads 
 
 When you remove videos with Curate, BYTE waits 8 seconds in case you undo. Then it presses "Not interested" or "Don't recommend channel" in YouTube's own menu on those cards, as you would by hand. YouTube gets that as your feedback, under your YouTube account and Google's privacy policy. BYTE does this only for what you chose to remove, and never on its own. "Tell now" is you skipping the wait.
 
+Firefox lists this as "website activity" when you install or update BYTE. It means only what this section describes.
+
 A video can be made by several channels, and YouTube's menu there has a button for one of them. If you pick another one, BYTE looks for that button where YouTube does show it. After the wait, it loads that channel's page and up to four of its videos' pages from youtube.com, as your browser would if you opened them, signed in as you are. YouTube can see that those pages were loaded; no video is played. BYTE reads only what it needs from them, keeps nothing, and YouTube's own code then sends the choice. If BYTE finds no button, it sends nothing and says so. BYTE never reads your login or your cookies.
 
 ## What BYTE stores, and where

@@ -35,7 +35,7 @@ Add these under GitHub **Settings → Secrets and variables → Actions** so eve
 ## Store review: what to expect
 
 - Chrome review usually takes 1–3 days. It can take longer for a first submission, or after a permission changes. Adding a permission makes Chrome **disable BYTE for existing users until they accept it**, so avoid adding any (AGENTS.md: never without asking).
-- AMO signs the upload automatically within minutes, and a human may review it later. A data-collection declaration (`data_collection_permissions`) is required. BYTE declares `none` and must keep the key in every version.
+- AMO signs the upload automatically within minutes, and a human may review it later. A data-collection declaration (`data_collection_permissions`) is required. BYTE declares `websiteActivity` since 1.1.0, because Curate passes the user's choice to YouTube, and must keep the key in every version. Firefox asks existing users to accept any data type a new version adds, so avoid adding more.
 - If a reviewer rejects it, the email names the policy. Typical causes: a vague single-purpose statement, a permission without a justification, or the word "YouTube" placed so it looks like an official product. The answers in `docs/store/listing.md` are written to avoid these.
 
 ## Things that are permanent

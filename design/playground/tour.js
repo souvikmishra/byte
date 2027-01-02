@@ -101,7 +101,9 @@ const tour = (() => {
     put(scene.is);
     scene.look();
     if (isFirst) look(at, true);
-    if (!scene.sorted && q('.byte-sort[data-sorted]')) sortBy((b, i) => i === 0, 0);
+    // Waited for: Tools, which two scenes open, would close the menu before its first line is pressed.
+    if (!scene.sorted && q('.byte-sort[data-sorted]')) await sortBy((b, i) => i === 0, 0, live);
+    if (!live()) return;
     if (scene.then) { await wait(scene.pause); if (live()) { put(scene.then); scene.after?.(); } }
     if (live() && scene.act) await scene.act(live);
   }

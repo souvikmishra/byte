@@ -2,7 +2,7 @@
 // The playground's browser window. It holds two frames, a made-up YouTube page and BYTE's real
 // popup, and stands in for the parts of `chrome` they use, so BYTE's own code runs unchanged.
 // Nothing is stored: a reload starts over.
-// Address options: ?theme=light, ?popup=closed, ?start=on (BYTE is on from the start). The embedding
+// Address options: ?tour=1 (tour.js), ?theme=light, ?popup=closed, ?start=on (BYTE is on from the start). The embedding
 // page can post { byteTheme: 'light' }; it is sent { byteHeight } whenever the window's height
 // changes, and { byteReady } once everything in the window has been drawn.
 const S = ByteCore.STORAGE;
@@ -136,6 +136,7 @@ el('byte').onclick = () => { (el('pop').hidden ? openPopup : hidePopup)(); };
 
 // The page is laid out as on a laptop and scaled to fit the window.
 function layout() {
+  if (TOUR) return tour.size();
   const w = el('view').clientWidth, tall = el('win').clientWidth < 560;
   el('win').classList.toggle('tall', tall);
   const h = el('view').clientHeight, k = Math.min(1, w / (tall ? 640 : w < 800 ? 940 : 1160));
@@ -143,6 +144,8 @@ function layout() {
   // The mini player stays clear of the open popup.
   el('page').contentDocument?.documentElement?.style.setProperty('--popup', !tall && !el('pop').hidden ? `${332 / k}px` : '0px');
 }
+__TOUR__
+
 new ResizeObserver(layout).observe(el('view'));
 new ResizeObserver(() => parent.postMessage({ byteHeight: Math.ceil(el('win').getBoundingClientRect().height) }, '*')).observe(el('win'));
 
@@ -165,6 +168,6 @@ setTheme(theme);
 drawIcon();
 label(false);
 // The popup connects to the page as it opens, so the page comes first.
-el('page').onload = () => { if (el('page').contentWindow.fakeLocation && opts.get('popup') !== 'closed') openPopup(); else ready(); layout(); };
+el('page').onload = () => { if (el('page').contentWindow.fakeLocation && opts.get('popup') !== 'closed' && !TOUR) openPopup(); else ready(); layout(); if (TOUR) tour.show(0); };
 el('page').srcdoc = dress(FRAMES.page);
 layout();

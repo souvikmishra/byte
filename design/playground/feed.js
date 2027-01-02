@@ -119,6 +119,27 @@ const FEEDS = {
   varied: storeFeed([['Field Notes Daily', 4], ['Copper & Clay', 3], ['Slow Cartography', 3], ['Bright Lathe', 2], ['Juniper Bakes', 2], ['Tin Can Radio', 2], ['Sundial Science', 2]],
     NAMES.filter(n => !['Field Notes Daily', 'Copper & Clay', 'Slow Cartography', 'Bright Lathe', 'Juniper Bakes', 'Tin Can Radio', 'Sundial Science'].includes(n)).slice(0, 30), 17, false),
 };
+// Some are shouting (Calm titles), some you have started, a few are old, huge or nearly unseen: what the map looks for.
+const LOUD = ['THIS CHANGED EVERYTHING!!! 😱', 'I Ate ONLY Eggs For 30 DAYS 🥚🔥', 'You\u2019re Doing It WRONG!!!', 'The TRUTH About Cheap Headphones...', 'WHY IS NOBODY TALKING ABOUT THIS?!', 'I Built a BOAT in 24 HOURS 🚤'];
+const ODD = { age: ['9 years ago', '4 years ago', '2 years ago'], views: ['312', '1.4K', '2.8K', '6.1M', '11M'], dur: ['2:30', '3:45', '4:10', '1:58'] };
+function season(videos, seed) {
+  const r = rng(seed);
+  videos.forEach((v, i) => {
+    if (i % 7 === 1) v.title = LOUD[(i - 1) / 7 % LOUD.length];
+    if (r() < .11) v.watched = 15 + Math.floor(r() * 70);
+    if (r() < .05) v.age = ODD.age[Math.floor(r() * 3)];
+    if (r() < .08) v.views = ODD.views[Math.floor(r() * 5)];
+    if (r() < .09) v.dur = ODD.dur[Math.floor(r() * 4)];
+  });
+  return videos;
+}
+season(FEEDS.loop.videos, 7);
+season(FEEDS.varied.videos, 11);
+// The rest of Home, loaded as you scroll or by Analyze feed.
+const MORE = (() => {
+  const r = rng(99), nextTitle = deck(rng(100)), top = FEEDS.loop.channels.slice(0, 7);
+  return season(Array.from({ length: 168 }, () => makeVideo(r() < .55 ? top[Math.floor(r() * r() * 7)] : CHANNELS[Math.floor(r() * CHANNELS.length)], r, nextTitle)), 13);
+})();
 // The Shorts shelf.
 const SHORTS = (() => {
   const r = rng(57);

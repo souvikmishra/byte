@@ -29,19 +29,34 @@ ytd-page-manager{flex:1;min-width:0;padding-right:16px}
 ytd-rich-grid-renderer>#contents{display:flex;flex-wrap:wrap;padding:8px 8px 0}
 ytd-rich-item-renderer{flex:none;width:calc(100%/var(--ytd-rich-grid-items-per-row) - var(--ytd-rich-grid-item-margin));margin:0 8px 36px}
 ytd-rich-section-renderer{flex:0 0 100%;padding:0 8px;margin-bottom:32px}
-.th{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden}
-.ytBadgeShapeText{position:absolute;right:8px;bottom:8px;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.65);color:#fff;font:500 12px/18px Roboto,Arial,sans-serif}
-.meta{display:flex;gap:12px;padding-top:12px}
+.ytLockupViewModelHost{position:relative;display:flex;flex-direction:column}
+.ytLockupViewModelContentImage,.ytThumbnailViewModelHost{position:relative;display:block}
+.ytThumbnailViewModelHost{aspect-ratio:16/9;border-radius:12px;overflow:hidden}
+.ytThumbnailViewModelImage{position:absolute;inset:0}
+.ytThumbnailViewModelImage .pic{display:block;width:100%;height:100%}
+.ytThumbnailBottomOverlayViewModelHost{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse}
+.ytThumbnailBottomOverlayViewModelBadgeContainer{display:flex;justify-content:flex-end;padding:8px}
+.ytBadgeShapeHost{display:flex;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.65);color:#fff}
+.ytBadgeShapeText{font:500 12px/18px Roboto,Arial,sans-serif}
+.ytThumbnailOverlayProgressBarHostWatchedProgressBar{height:4px;background:rgba(255,255,255,.4)}
+.ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment{height:4px;background:#f1f1f1}
+.ytLockupMetadataViewModelHost{display:flex;padding-top:12px}
+.ytLockupMetadataViewModelAvatar{flex:none;margin-right:12px}
+.ytLockupMetadataViewModelTextContainer{flex:1;min-width:0}
+.ytLockupMetadataViewModelHeadingReset{margin:0 0 4px}
+.ytLockupMetadataViewModelTitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:21px;font-weight:500}
+.ytLockupMetadataViewModelMenuButton button{width:28px;height:28px;border-radius:50%;color:var(--text)}
+ytd-continuation-item-renderer{display:block;flex:0 0 100%;height:96px}
+tp-yt-iron-dropdown{position:fixed;right:20px;top:80px;background:var(--bg);color:var(--text)}
 .av{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:12px;font-weight:600;color:hsl(var(--h) 45% 24%);background:hsl(var(--h) 45% 84%)}
 html[dark] .av{color:hsl(var(--h) 45% 86%);background:hsl(var(--h) 30% 30%)}
-.tx{min-width:0}
-.ti{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:21px;font-weight:500;margin-bottom:4px}
 .ytContentMetadataViewModelMetadataRow{color:var(--text2);font-size:13px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ytContentMetadataViewModelMetadataRow a:hover{color:var(--text)}
 .promo{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 28px;border-radius:12px;color:#fff;background:linear-gradient(110deg,#1f2a44,#3b4f86)}
 .promo b{display:block;font-size:20px;line-height:28px}.promo i{font-style:normal;padding:8px 16px;border-radius:18px;background:#fff;color:#111;font-weight:500;white-space:nowrap}
 .sh{margin:0 0 12px;font:700 20px/28px Roboto,Arial,sans-serif}
 .ch{margin:16px 16px 8px;font:700 28px/36px Roboto,Arial,sans-serif}
+.srow .ti{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:21px;font-weight:500;margin-bottom:4px}
 .srow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .st{display:block;aspect-ratio:9/16;border-radius:12px;margin-bottom:8px}
 ytd-watch-flexy{padding:8px 8px 32px;max-width:900px}
@@ -72,6 +87,7 @@ ytd-miniplayer #movie_player{border-radius:0}
 </ytd-app>
 <script>var chrome = parent.bytePlayground.chromeFor('page');</script>
 <script>__CORE__</script>
+<script>__TITLES__</script>
 <script>__MARK__</script>
 <script>__FEED__</script>
 <script>__PAGE__</script>

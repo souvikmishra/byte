@@ -13,24 +13,69 @@ const app = $('ytd-app'), pages = $('#page-manager'), mini = $('ytd-miniplayer')
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const handle = name => '/@' + name.toLowerCase().replace(/[^a-z0-9]/g, '');
 const byId = new Map();
+var madeUpPicture = id => /^url\('(.*)'\)/.exec(byId.get(id)?.thumb || '')?.[1] || ''; // the build gives content.js this in place of YouTube's address
 
+const META = 'ytContentMetadataViewModelMetadataText';
+const title = v => `<h3 class="ytLockupMetadataViewModelHeadingReset" title="${esc(v.title)}"><a class="ytLockupMetadataViewModelTitle" href="/watch?v=${v.id}"><span role="text">${esc(v.title)}</span></a></h3>`;
+// YouTube's own video card, as in test/e2e/feed.js: List view lays these very elements out again.
 function card(v, i, feed) {
-  const id = feed + i, m = ByteCore.monogram(v.ch.name), ch = handle(v.ch.name);
-  byId.set(id, v);
-  return `<ytd-rich-item-renderer><a class="ytLockupViewModelContentImage th" href="/watch?v=${id}" tabindex="-1" aria-hidden="true" style="background:${esc(v.thumb)}"><span class="ytBadgeShapeText">${v.dur}</span></a>`
-    + `<div class="meta"><span class="av" style="--h:${m.hue * 30}" aria-hidden="true">${esc(m.letters)}</span><div class="tx"><a class="ti" href="/watch?v=${id}">${esc(v.title)}</a>`
-    + `<div class="ytContentMetadataViewModelMetadataRow"><a href="${ch}">${esc(v.ch.name)}</a></div>`
-    + `<div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">${v.views} views • ${v.age}</span></div></div></div></ytd-rich-item-renderer>`;
+  const m = ByteCore.monogram(v.ch.name);
+  v.id = feed + i;
+  byId.set(v.id, v);
+  const bar = v.watched ? `<yt-thumbnail-overlay-progress-bar-view-model><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width:${v.watched}%"></div></div></yt-thumbnail-overlay-progress-bar-view-model>` : '';
+  return '<ytd-rich-item-renderer><yt-lockup-view-model><div class="ytLockupViewModelHost ytLockupViewModelVertical">'
+    + `<a class="ytLockupViewModelContentImage" href="/watch?v=${v.id}" tabindex="-1" aria-hidden="true"><yt-thumbnail-view-model class="ytThumbnailViewModelHost"><div class="ytThumbnailViewModelImage"><span class="pic" style="background:${esc(v.thumb)}"></span></div>`
+    + `<yt-thumbnail-bottom-overlay-view-model class="ytThumbnailBottomOverlayViewModelHost">${bar}<div class="ytThumbnailBottomOverlayViewModelBadgeContainer"><yt-thumbnail-badge-view-model><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault"><div class="ytBadgeShapeText">${v.dur}</div></badge-shape></yt-thumbnail-badge-view-model></div></yt-thumbnail-bottom-overlay-view-model></yt-thumbnail-view-model></a>`
+    + `<div class="ytLockupViewModelMetadata"><yt-lockup-metadata-view-model class="ytLockupMetadataViewModelHost"><div class="ytLockupMetadataViewModelAvatar"><span class="av" style="--h:${m.hue * 30}" aria-hidden="true">${esc(m.letters)}</span></div><div class="ytLockupMetadataViewModelTextContainer">${title(v)}`
+    + `<div class="ytLockupMetadataViewModelMetadata"><yt-content-metadata-view-model><div class="ytContentMetadataViewModelMetadataRow"><span class="${META}"><a href="${handle(v.ch.name)}">${esc(v.ch.name)}</a></span></div>`
+    + `<div class="ytContentMetadataViewModelMetadataRow"><span class="${META}">${v.views} views</span><span class="ytContentMetadataViewModelDelimiter" aria-hidden="true"> • </span><span class="${META}">${v.age}</span></div></yt-content-metadata-view-model></div></div>`
+    + '<div class="ytLockupMetadataViewModelMenuButton"><button type="button" aria-label="More actions" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="2.6"/></svg></button></div></yt-lockup-metadata-view-model></div></div></yt-lockup-view-model></ytd-rich-item-renderer>';
 }
 const PROMO = `<ytd-rich-section-renderer><ytd-brand-video-shelf-renderer><div class="promo"><span><b>Watch without ads</b>Try a month of membership for free</span><i>Try it free</i></div></ytd-brand-video-shelf-renderer></ytd-rich-section-renderer>`;
 const SHELF = `<ytd-rich-section-renderer><ytd-rich-shelf-renderer is-shorts><p class="sh">Shorts</p><div class="srow">${SHORTS.slice(0, 5).map((s, i) =>
   `<ytm-shorts-lockup-view-model><a href="/shorts/s${i}"><span class="st" style="background:${esc(s.thumb)}"></span><span class="ti">${esc(s.title)}</span></a><div class="ytContentMetadataViewModelMetadataRow">${s.views}</div></ytm-shorts-lockup-view-model>`).join('')}</div></ytd-rich-shelf-renderer></ytd-rich-section-renderer>`;
 function grid(subtype, feed, head) {
   const cards = FEEDS[feed].videos.map((v, i) => card(v, i, feed));
-  return `<ytd-browse page-subtype="${subtype}" hidden><ytd-rich-grid-renderer><div id="contents">${head}${cards.slice(0, 3).join('')}${SHELF}${cards.slice(3).join('')}</div></ytd-rich-grid-renderer></ytd-browse>`;
+  return `<ytd-browse page-subtype="${subtype}" hidden><ytd-rich-grid-renderer><div id="contents">${head}${cards.slice(0, 3).join('')}${SHELF}${cards.slice(3).join('')}${feed === 'loop' ? '<ytd-continuation-item-renderer></ytd-continuation-item-renderer>' : ''}</div></ytd-rich-grid-renderer></ytd-browse>`;
 }
 pages.innerHTML = grid('home', 'loop', PROMO) + grid('subscriptions', 'varied', '') + '<ytd-watch-flexy hidden></ytd-watch-flexy>'
   + '<ytd-browse page-subtype="channels" hidden><h1 class="ch"></h1><ytd-rich-grid-renderer><div id="contents"></div></ytd-rich-grid-renderer></ytd-browse>';
+
+// More of Home, a batch whenever its end comes into view, as YouTube does. Analyze feed needs it.
+const more = $('ytd-continuation-item-renderer'), rest = MORE.slice();
+let count = FEEDS.loop.videos.length, loading = false;
+function loadMore() {
+  if (loading || more.getBoundingClientRect().top > innerHeight + 200 || !more.getClientRects().length) return;
+  loading = true;
+  setTimeout(() => {
+    more.insertAdjacentHTML('beforebegin', rest.splice(0, 24).map(v => card(v, count++, 'loop')).join(''));
+    if (!rest.length) { more.remove(); clearInterval(watch); }
+    loading = false;
+  }, 260);
+}
+// Not an IntersectionObserver: it counts what the window around this page cuts off, and YouTube has no such window.
+const watch = setInterval(loadMore, 120);
+
+// YouTube's card menu, which Curate presses. Here it tells nobody.
+app.insertAdjacentHTML('beforeend', '<ytd-popup-container><tp-yt-iron-dropdown style="display:none"><yt-list-view-model></yt-list-view-model></tp-yt-iron-dropdown></ytd-popup-container>');
+const drop = $('tp-yt-iron-dropdown'), list = drop.firstChild, closeMenu = () => { drop.style.display = 'none'; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.ytLockupMetadataViewModelMenuButton button');
+  if (!b) { if (!drop.contains(e.target)) closeMenu(); return; }
+  const from = b.closest('ytd-rich-item-renderer');
+  setTimeout(() => {
+    list.replaceChildren(...['less', 'stop'].map(act => {
+      const item = document.createElement('yt-list-item-view-model'), button = document.createElement('button');
+      button.setAttribute('role', 'menuitem');
+      button.textContent = ByteCore.CURATE.ACTS[act].label;
+      button.onclick = () => { closeMenu(); from.remove(); };
+      item.append(button);
+      return item;
+    }));
+    drop.style.display = 'block';
+  }, 60);
+});
 
 // A channel's page: its name and the videos it has in either feed, each once.
 const CHANNEL = 'ytd-browse[page-subtype=channels]';
@@ -77,7 +122,7 @@ function go(url) {
     $(`${CHANNEL} .ch`).textContent = cards[0].name;
     $(`${CHANNEL} #contents`).innerHTML = cards.map(c => c.html).join('');
     // As on YouTube, the videos here don't repeat the channel, so BYTE shows no channel bar.
-    for (const n of document.querySelectorAll(`${CHANNEL} .av, ${CHANNEL} .ytContentMetadataViewModelMetadataRow:has(a)`)) n.remove();
+    for (const n of document.querySelectorAll(`${CHANNEL} .ytLockupMetadataViewModelAvatar, ${CHANNEL} .ytContentMetadataViewModelMetadataRow:has(a)`)) n.remove();
   }
   for (const p of pages.children) p.hidden = !p.matches(sel);
   for (const a of document.querySelectorAll('#guide a')) a.toggleAttribute('aria-current', a.getAttribute('href') === u.pathname);

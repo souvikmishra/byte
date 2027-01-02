@@ -9,7 +9,7 @@ Everything BYTE looks like, in one place. This folder is dev-only (`web-ext-conf
 | UI icons (compare, external, pause, play) | `ui-icons/` (sources in `ui-icons/source/`) | `../icons.yaml` (draw-icons DNA) | draw-icons skill: `node <skill>/scripts/icons.js build` |
 | Popup screenshots | `screenshots/popup/` | `popup/` | `npm run screenshots` |
 | On-page channel bar screenshots | `screenshots/page/` | `content.js` + live YouTube | `npm run screenshots:page` |
-| Store images (Chrome Web Store, Firefox Add-ons, GitHub, Product Hunt) | `store/` | the approved review pages: `reviews/2026-12-08-round-5-store-images.html` (shots, marquee) and `reviews/2026-12-08-round-6-promo-tile-type.html` (tile T1), with `lib/mark.js` | `npm run store-assets` |
+| Store images (Chrome Web Store, Firefox Add-ons, GitHub, Product Hunt) | `store/` | `store/captures/` (the real extension), laid out as picked in `reviews/2027-01-02-round-42-store-images.html`, and `reviews/2026-12-08-round-6-promo-tile-type.html` (tile T1), with `lib/mark.js` | `npm run store-assets` |
 
 `npm test` fails if the committed icons or brand SVGs differ from what `lib/mark.js` draws.
 
@@ -183,4 +183,4 @@ Each round of design options is one self-contained HTML page in [`reviews/`](rev
 - [Round 39, 28 Dec 2026: several channels on one video (KIV-118), and what the panel does after you remove (KIV-120)](reviews/2026-12-28-round-39-several-channels-and-the-last-card.html). Picked: 1A (one box, a button per channel) and 2B (the round clock)
 - [Round 40, 28 Dec 2026: a calm row for each channel in Curate's review (KIV-126): one line each, more when you ask, or pictures](reviews/2026-12-28-round-40-a-calm-row-for-each-channel.html). Picked: **A**, one line each
 - [Round 41, 29 Dec 2026: UX flow polish across Curate, Analyze, and the Channel bar (bottom-scrim card overlay, partial Analyze map with visible Stop, discovery vs cleanup lens CTAs, List view Review rows, and aligned Sort/Tools surfaces)](reviews/2026-12-29-round-41-ux-flow-polish.html)
-- [Round 42, 2 Jan 2027: store images for 1.1.0 (KIV-204): five screenshots in three layouts and two wide banners, made from the real extension](reviews/2027-01-02-round-42-store-images.html). Pick pending
+- [Round 42, 2 Jan 2027: store images for 1.1.0 (KIV-204): five screenshots in three layouts and two wide banners, made from the real extension](reviews/2027-01-02-round-42-store-images.html). Picked: **B**, big page, and banner **1**

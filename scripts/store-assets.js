@@ -1,12 +1,11 @@
 'use strict';
-// Store images for design/store/, rendered from the approved design review pages.
-//   Shots and marquee: design/reviews/2026-12-08-round-5-store-images.html (style 3, logo 1)
-//   Small tile:        design/reviews/2026-12-08-round-6-promo-tile-type.html (tile T1)
-// The pages are driven through their address options and left unchanged: this script
-// only injects a render style that shows one canvas at 1:1 (no preview scale, no frame).
-// Every file is written as a 24-bit RGB PNG (no alpha), because the stores reject alpha.
+// Store images for design/store/. Every file is a 24-bit RGB PNG (no alpha): the stores reject alpha.
+//   Screenshots, marquee, GitHub and Product Hunt: round 42, layout B and banner 1
+//     (design/reviews/2027-01-02-round-42-store-images.html), composed here from pictures of the
+//     real extension in design/store/captures/.
+//   Small tile: design/reviews/2026-12-08-round-6-promo-tile-type.html (tile T1), opened unchanged.
 // Usage: npm run store-assets   (dev-only; needs `npx playwright install chromium`)
-// Type is the system font, so render on macOS to match the review pages.
+// Type is the system font, so render on macOS to match the review page.
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -18,7 +17,6 @@ const Core = require('../lib/core.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'design', 'store');
 const review = name => pathToFileURL(path.join(ROOT, 'design', 'reviews', name)).href;
-const ROUND5 = review('2026-12-08-round-5-store-images.html');
 const ROUND6 = review('2026-12-08-round-6-promo-tile-type.html');
 const ACCENT = 'lime'; // the store default (design/README.md)
 const ACCENT_HEX = Core.PALETTES.find(p => p.id === ACCENT).accent;
@@ -141,6 +139,47 @@ async function capture(page, hostSel, w, h, file) {
   writeRgb(file, await handle.screenshot({ animations: 'disabled', caret: 'hide' }), w, h);
 }
 
+// ── Round 42: layout B (words on top, the page large below) and banner 1 ──
+const pic = name => pathToFileURL(path.join(OUT, 'captures', `${name}.webp`)).href;
+const SHOTS = [
+  { title: 'Shorts, gone.', line: 'The Shorts shelf and the Shorts tab disappear. A real off-switch.', page: 'before', after: 'after' },
+  { title: 'Your feed, as a list.', line: 'One video per row. Sort by newest, shortest, most viewed and more.', page: 'list' },
+  { title: 'See what fills your feed.', line: 'Analyze feed draws a map of it, one block for each video.', page: 'map' },
+  { title: 'Clear out what you don’t want.', line: 'Pick videos and channels. BYTE tells YouTube for you, and you stay subscribed.', page: 'curate' },
+  { title: 'All in one small popup.', line: 'More videos per row, calm titles, no promos, and your video keeps playing.', page: 'grid', popup: true },
+];
+const SHOT_CSS = `*{box-sizing:border-box;margin:0}body{background:#000;font-family:-apple-system,'SF Pro Display',system-ui,sans-serif;color:#f4f4f5;-webkit-font-smoothing:antialiased}
+.cv{position:relative;overflow:hidden;background:radial-gradient(1100px 700px at 62% 40%,#26262b 0,#1a1a1d 55%,#141416 100%)}
+.cv>*{position:absolute}.logo{line-height:0}h1{font-weight:700;letter-spacing:-.032em}p{color:#a1a1aa;letter-spacing:-.01em;font-size:24px;line-height:32px;margin-top:10px}
+.words h1{font-size:60px;line-height:66px}.line h1{font-size:46px;line-height:54px}
+.win{width:1120px;border-radius:16px 16px 0 0;overflow:hidden;background:#0f0f0f;box-shadow:0 0 0 1px rgba(255,255,255,.11),0 40px 90px -20px rgba(0,0,0,.75)}
+.win img{position:absolute;left:0;top:0;width:1120px}.win .after{clip-path:inset(0 0 0 50%)}.win i{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff}
+.pill{height:40px;padding:0 18px;border-radius:20px;background:#1c1c1f;box-shadow:0 0 0 1px rgba(255,255,255,.14);font-size:18px;line-height:40px;font-weight:600;letter-spacing:-.01em}.pill.q{color:#a1a1aa}
+.pop{border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 30px 70px -10px rgba(0,0,0,.8)}.pop img{display:block;width:100%}`;
+const logo = (x, y, h) => `<div class="logo" style="left:${x}px;top:${y}px">${Mark.logoSVG(h, ACCENT_HEX, '#F4F4F5')}</div>`;
+const popup = (x, y, w) => `<div class="pop" style="left:${x}px;top:${y}px;width:${w}px"><img src="${pic('popup')}"></div>`;
+
+// The window keeps its real size and runs off the bottom; `w` only moves the left margin.
+function shot(s, w) {
+  const x = (w - 1120) / 2, mid = x + 560;
+  return `${logo(x, 52, 24)}<div class="words" style="left:${x}px;top:92px"><h1>${s.title}</h1><p>${s.line}</p></div>
+    <div class="win" style="left:${x}px;top:232px;bottom:0"><img src="${pic(s.page)}">${s.after ? `<img class="after" src="${pic(s.after)}"><i></i>` : ''}</div>
+    ${s.after ? `<span class="pill q" style="right:${w - mid + 14}px;bottom:24px">Before</span><span class="pill" style="left:${mid + 14}px;bottom:24px">With BYTE</span>` : ''}
+    ${s.popup ? popup(x + 816, 120, 320) : ''}`;
+}
+const banner = (x, y, pop) => `${logo(x, y, 96)}<div class="line" style="left:${x}px;top:${y + 138}px"><h1>YouTube without the Shorts,<br>and with a mirror.</h1></div>${pop}`;
+
+async function compose(page, html, w, h, file) {
+  await page.evaluate(({ html, css, w, h }) => {
+    document.head.innerHTML = `<style>${css}</style>`;
+    document.body.innerHTML = `<div class="cv" style="width:${w}px;height:${h}px">${html}</div>`;
+    return Promise.all([...document.images].map(i => i.decode()));
+  }, { html, css: SHOT_CSS, w, h });
+  const box = await page.$eval('.cv > .logo svg', e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+  if (box.some(v => !Number.isInteger(v))) throw new Error(`${file}: the logo sits at a fractional position ${box.join(',')}`);
+  writeRgb(file, await page.locator('.cv').screenshot(), w, h);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
@@ -149,53 +188,25 @@ async function capture(page, hostSel, w, h, file) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => { if (!/^(file|data|about):/.test(r.url())) errors.push(`network request: ${r.url()}`); });
   try {
-    // Screenshots 1–5: style 3 (laptop), logo 1, shot 1 before–after. Dark, and light for choosing at upload.
-    for (const theme of ['dark', 'light']) {
-      for (let n = 1; n <= 5; n++) {
-        await open(page, `${ROUND5}?theme=${theme}&accent=${ACCENT}&logo=1&shot=${n}`);
-        await capture(page, '[data-gal="3"] [data-main]', 1280, 800, `chrome/${theme === 'light' ? 'light/' : ''}shot-${n}.png`);
-      }
-    }
-    // Product Hunt gallery: shots 1–4 (dark) re-placed for PH's 1270×760. The canvas loses 10px
-    // of width and 40px of height. The caption column re-centres by itself, the logo stays in its
-    // corner, and the laptop, the floating popup and the before–after label move 10px left and 20px
-    // up, by whole pixels, so the shot keeps its margins and stays centred vertically.
-    for (let n = 1; n <= 4; n++) {
-      await open(page, `${ROUND5}?theme=dark&accent=${ACCENT}&logo=1&shot=${n}`);
-      await page.evaluate(() => {
-        const cv = document.querySelector('[data-gal="3"] [data-main] > .cv');
-        cv.style.width = '1270px';
-        cv.style.height = '760px';
-        for (const el of cv.children) if (!el.matches('.lg1, .cap-col')) el.style.translate = '-10px -20px';
-      });
-      await capture(page, '[data-gal="3"] [data-main]', 1270, 760, `producthunt/gallery-${n}-1270x760.png`);
-    }
     // Small promo tile: tile T1 (always ink).
     await open(page, `${ROUND6}?theme=dark&accent=${ACCENT}`);
     await capture(page, '[data-host="T1-1"]', 440, 280, 'chrome/tile-440x280.png');
-    // Marquee: 1A. Its popup follows the page theme, and the marquee shows the dark popup.
-    await open(page, `${ROUND5}?theme=dark&accent=${ACCENT}`);
-    await capture(page, '[data-tile="A"] .mq .fit', 1400, 560, 'chrome/marquee-1400x560.png');
-    // GitHub social preview: marquee 1A's own nodes (logoSVG at 96px, the line, the popup), re-placed for 1280×640.
-    await page.evaluate(() => {
-      const src = document.querySelector('[data-tile="A"] .mq .fit'), host = src.cloneNode(true);
-      host.id = 'store-social';
-      src.after(host);
-      const cv = host.firstElementChild, [col, pop] = cv.children;
-      cv.style.width = '1280px';
-      cv.style.height = '640px';
-      col.style.left = '96px';
-      pop.style.right = '96px';
-      pop.style.top = `${Math.round((640 - pop.offsetHeight) / 2)}px`; // the whole popup, centred (the marquee crops it)
-    });
-    await capture(page, '#store-social', 1280, 640, 'github/social-preview-1280x640.png');
+    // The rest starts from an empty file:// page, so it may load the pictures beside it.
+    await page.goto(pathToFileURL(path.join(OUT, 'captures', 'blank.html')).href);
+    for (const [i, s] of SHOTS.entries()) {
+      await compose(page, shot(s, 1280), 1280, 800, `chrome/shot-${i + 1}.png`);
+      await compose(page, shot(s, 1270), 1270, 760, `producthunt/gallery-${i + 1}-1270x760.png`);
+    }
+    await compose(page, banner(96, 150, popup(960, 48, 330)), 1400, 560, 'chrome/marquee-1400x560.png');
+    // GitHub's picture shows the whole popup, centred.
+    await compose(page, banner(80, 190, popup(880, 33, 320)), 1280, 640, 'github/social-preview-1280x640.png');
     // Product Hunt thumbnail: the logo's 24-cell mark at 144px (6px a cell), centred on ink.
     await page.setContent(`<!doctype html><html><body style="margin:0"><div id="ph" style="width:240px;height:240px;background:${INK};display:grid;place-items:center">${Mark.logoMarkSVG(144, ACCENT_HEX)}</div></body></html>`);
     const ph = await page.$('#ph');
     const svgBox = await page.$eval('#ph svg', s => { const r = s.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     if (svgBox.join() !== '48,48,144,144') throw new Error(`thumbnail mark at ${svgBox}, expected 48,48,144,144`);
     writeRgb('producthunt/thumbnail-240x240.png', await ph.screenshot(), 240, 240);
-    if (errors.length) throw new Error(`the review pages reported:\n${errors.join('\n')}`);
+    if (errors.length) throw new Error(`the pages reported:\n${errors.join('\n')}`);
   } finally {
     await browser.close();
   }

@@ -88,7 +88,7 @@ If you've tried it, I'd love to hear what worked and what didn't, there or here.
 ```
 
 ### Reply 3 (optional, about an hour later)
-Attach `design/store/chrome/shot-2.png` (or `shot-3.png`).
+Attach `design/store/chrome/shot-3.png`.
 
 ```text
 The part I didn't expect to like most: a quiet bar at the top of Home that shows which channels fill your feed.

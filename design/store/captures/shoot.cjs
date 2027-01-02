@@ -6,7 +6,8 @@ const Y = require('./page.cjs'), { card, SHELF, PROMO, DATA, HERE, ROOT, ORDER }
 const OUT = path.join(HERE, 'out/store'); if (!HERE) throw new Error('set BYTE_FILM_KIT, see design/store/README.md'); fs.mkdirSync(OUT, { recursive: true });
 const W = 1120, H = 860, DPR = 3, which = process.argv.slice(2), J = {}, file = path.join(OUT, 'places.json');
 if (fs.existsSync(file)) Object.assign(J, JSON.parse(fs.readFileSync(file)));
-const wait = (p, ms) => p.waitForTimeout(ms), shot = async (p, n) => { await p.screenshot({ path: path.join(OUT, n + '.png') }); console.log(n); };
+const wait = (p, ms) => p.waitForTimeout(ms), errorsOf = new WeakMap(); // what each page threw or logged as an error: a picture of a broken page is never saved
+const shot = async (p, n) => { const e = errorsOf.get(p); if (!e || e.length) throw new Error(`${n}: ${e ? e.join('\n') : 'nobody listens for errors on this page'}`); await p.screenshot({ path: path.join(OUT, n + '.png') }); console.log(n); };
 const box = async l => { const r = await l.boundingBox(); return r && [r.x, r.y, r.width, r.height].map(v => +v.toFixed(1)); };
 const I = { Home: 'M4 10.5 12 4l8 6.5V20h-5.5v-6h-5v6H4z', Shorts: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 18h4', Subscriptions: 'M5 8h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM6 5h12M8.5 2h7', You: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0' };
 const HREF = { Home: '/', Shorts: '/shorts/', Subscriptions: '/feed/subscriptions', You: '/feed/you' };
@@ -18,6 +19,7 @@ ytd-mini-guide-entry-renderer svg{width:24px;height:24px;fill:none;stroke:curren
 .neutral{display:block;width:30px;height:20px;border-radius:6px;background:#5a5a5e;margin-left:4px}.film-row>*:nth-child(n+6){display:none!important}`;
 async function home(o) {
   const h = await Y.home({ w: W, h: H, dpr: DPR, menu: true, ...o });
+  errorsOf.set(h.page, h.errors);
   await h.page.addStyleTag({ content: CSS });
   await h.page.evaluate(([I, HREF]) => {
     document.querySelectorAll('ytd-topbar-logo-renderer ytd-logo').forEach(e => { const s = document.createElement('span'); s.className = 'neutral'; e.replaceWith(s); });
@@ -75,6 +77,7 @@ const DO = {
     const src = fs.readFileSync(path.join(ROOT, 'scripts/screenshot-popup.js'), 'utf8'), stub = src.slice(src.indexOf('function installChromeStub'), src.indexOf('const hover ='));
     for (const [n, stored, act] of [['popup', {}, null], ['popup-list', { byte_list_view: true }, null], ['popup-colours', {}, 'colour']]) {
       const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 320, height: 575 }, deviceScaleFactor: 6, colorScheme: 'dark' });
+      const errors = []; errorsOf.set(p, errors); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
       await p.addInitScript(`${stub}; installChromeStub(${JSON.stringify({ data: { byte_theme: 'dark', byte_count: 1234, byte_calm_titles: true, byte_grid_columns: 4, ...stored }, url: 'https://www.youtube.com/', status: { page: 'home', channelCounts: counts } })});`);
       await p.goto(pathToFileURL(path.join(ROOT, 'popup/popup.html')).href); await wait(p, 1200); J.popup = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]); await p.setViewportSize({ width: J.popup[0], height: J.popup[1] }); await wait(p, 300); await shot(p, n); await b.close();
     }

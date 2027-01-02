@@ -5,6 +5,7 @@
 //   card-1280x640.png                      the link preview card in the portfolio's style
 // The feed comes from the round 5 review page's own copy of YouTube (no real creators).
 // Usage: npm run site-assets   (dev-only; needs Playwright's Chromium, ffmpeg and cwebp)
+//        npm run site-assets -- card   only the card, after the popup's screenshot changed
 // Type is the system font, so render on macOS to match the store images.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -19,14 +20,15 @@ const OUT = path.join(ROOT, 'design', 'store', 'site');
 const ROUND5 = pathToFileURL(path.join(ROOT, 'design', 'reviews', '2026-12-08-round-5-store-images.html')).href;
 const FILM = path.join(ROOT, 'design', 'store', 'film', 'byte-launch-v4-1080p60.mp4');
 const W = 1120, H = 630;
+const onlyCard = process.argv[2] === 'card';
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'byte-site-'));
+  const tmp = onlyCard ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'byte-site-'));
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
-    for (const theme of ['dark', 'light']) {
+    for (const theme of onlyCard ? [] : ['dark', 'light']) {
       for (const side of ['before', 'after']) {
         // Shot 3 is the feed with BYTE. "Before" is the same feed with the Shorts shelf and
         // tab that shot 1's Before half shows, in place of BYTE's channel bar.
@@ -78,6 +80,7 @@ const W = 1120, H = 630;
     await browser.close();
   }
 
+  if (onlyCard) return;
   const ff = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   ff(['-ss', '2.5', '-i', FILM, '-frames:v', '1', '-vf', 'scale=1280:-2', path.join(tmp, 'poster.png')]);
   execFileSync('cwebp', ['-quiet', '-q', '84', path.join(tmp, 'poster.png'), '-o', path.join(OUT, 'film-poster.webp')]);

@@ -168,6 +168,6 @@ setTheme(theme);
 drawIcon();
 label(false);
 // The popup connects to the page as it opens, so the page comes first.
-el('page').onload = () => { if (el('page').contentWindow.fakeLocation && opts.get('popup') !== 'closed' && !TOUR) openPopup(); else ready(); layout(); if (TOUR) tour.show(0); };
+el('page').onload = () => { if (el('page').contentWindow.fakeLocation && opts.get('popup') !== 'closed' && !TOUR) openPopup(); else ready(); layout(); if (TOUR) tour.show(-1); };
 el('page').srcdoc = dress(FRAMES.page);
 layout();

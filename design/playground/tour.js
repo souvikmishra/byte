@@ -1,6 +1,6 @@
 'use strict';
 // The phone's tour: ?tour=1 shows only the made-up page, close up, and the embedding page says which
-// scene to show ({ byteScene: 3 }) as the visitor scrolls. Every scene is BYTE itself: its settings
+// scene to show ({ byteScene: 3 }) as the visitor scrolls; -1 is the plain feed, before the first. Every scene is BYTE itself: its settings
 // are written and its own buttons are pressed; here is only the order, and where to look.
 const TOUR = opts.get('tour') === '1', TOUR_W = 944;
 const tour = (() => {
@@ -9,16 +9,20 @@ const tour = (() => {
   const q = s => doc().querySelector(s), HOME = 'ytd-browse[page-subtype=home] ';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(done => setTimeout(done, ms));
-  let turn = 0, seen = -1, at = null;
+  let turn = 0, seen = null, at = null;
 
-  // The camera: a part of the page, as wide as the window. Only a transform moves.
+  // The camera: a part of the page, as wide as the window. Only a transform moves. BYTE's panels need
+  // some height, so a low window shows more of the page on both sides instead, but never YouTube's side menu.
+  const RAIL = 78;
+  const zoom = w => Math.min(view.clientWidth / w, view.clientHeight / (w * 1.18));
   function look({ x, y, w, top = 0 }, quick) {
     at = { x, y, w, top };
-    const k = view.clientWidth / w;
+    const k = zoom(w), seenW = view.clientWidth / k;
+    x = Math.max(RAIL, Math.min(x - (seenW - w) / 2, TOUR_W - seenW));
     frame.style.transition = quick || calm ? 'none' : 'transform 800ms cubic-bezier(.2, .8, .2, 1)';
     frame.style.transform = `translate(${-x * k}px, ${-y * k + top}px) scale(${k})`;
   }
-  const LEFT = { x: 78, y: 62, w: 440 };
+  const LEFT = { x: RAIL, y: 62, w: 440 };
 
   const all = s => [...doc().querySelectorAll(s)];
   const fire = (node, type, more) => node.dispatchEvent(new (frame.contentWindow.PointerEvent)(type, { bubbles: true, composed: true, button: 0, pointerType: 'mouse', ...more }));
@@ -83,11 +87,12 @@ const tour = (() => {
     { is: { list: false, calm: true }, look: () => look(CARDS), act: curate },
   ];
 
+  const PLAIN = { is: SCENES[0].is, look: SCENES[0].look };
   const put = is => write(Object.fromEntries(Object.entries(is).map(([k, v]) => [SET[k], v])));
   async function show(n) {
-    const scene = SCENES[n];
+    const scene = n < 0 ? PLAIN : SCENES[n];
     if (!scene || n === seen || !doc()?.querySelector(HOME)) return;
-    const mine = ++turn, live = () => mine === turn, isFirst = seen < 0;
+    const mine = ++turn, live = () => mine === turn, isFirst = seen === null;
     seen = n;
     endCurate();
     tools(false);
@@ -101,7 +106,7 @@ const tour = (() => {
     if (live() && scene.act) await scene.act(live);
   }
   function size() {
-    Object.assign(frame.style, { width: `${TOUR_W}px`, height: `${Math.ceil(view.clientHeight * CARDS.w / view.clientWidth) + CARDS.y}px` });
+    Object.assign(frame.style, { width: `${TOUR_W}px`, height: `${Math.ceil(view.clientHeight / zoom(CARDS.w)) + CARDS.y}px` });
     if (at) look(at, true);
   }
   return { show, size };

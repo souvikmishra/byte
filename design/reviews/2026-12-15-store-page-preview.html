@@ -286,11 +286,6 @@
       <button type="button" data-view="social">YouTube &amp; GitHub Card</button>
     </div>
 
-    <div class="seg" aria-label="Screenshot theme">
-      <button type="button" class="active" data-shots="dark">Dark shots (primary)</button>
-      <button type="button" data-shots="light">Light shots</button>
-    </div>
-
     <div class="seg" aria-label="Publisher name">
       <button type="button" class="active" data-pub="0xkivous">Publisher: 0xkivous</button>
       <button type="button" data-pub="BYTE">Publisher: BYTE</button>
@@ -527,20 +522,17 @@ BYTE is not affiliated with or endorsed by YouTube or Google.`;
   document.getElementById('amo-desc').textContent = LONG_DESC;
 
   const SHOT_LABELS = [
-    'Shot 1 — Shorts, gone (Before / With BYTE)',
-    'Shot 2 — See the loop (Channel bar)',
-    'Shot 3 — What your feed is made of (Popup mirror)',
-    'Shot 4 — More videos per row (Grid density)',
-    'Shot 5 — No promos & Keeps playing (Mini player)',
+    'Shot 1: Shorts, gone (before and with BYTE)',
+    'Shot 2: Your feed, as a list (List view and Sort)',
+    'Shot 3: See what fills your feed (Analyze feed)',
+    'Shot 4: Clear out what you don\'t want (Curate)',
+    'Shot 5: All in one small popup',
   ];
 
-  let shotTheme = 'dark';
   let cwsIndex = 0; // 0 = film, 1..5 = shots
   let amoIndex = 0; // 0..4 = shots
 
-  const shotPath = i => shotTheme === 'dark'
-    ? `../store/chrome/shot-${i}.png`
-    : `../store/chrome/light/shot-${i}.png`;
+  const shotPath = i => `../store/chrome/shot-${i}.png`;
 
   function renderCws() {
     const video = document.getElementById('cws-video');
@@ -603,16 +595,6 @@ BYTE is not affiliated with or endorsed by YouTube or Google.`;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + btn.dataset.view).classList.add('active');
       if (btn.dataset.view !== 'cws') document.getElementById('cws-video').pause();
-    });
-  });
-
-  document.querySelectorAll('[data-shots]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-shots]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      shotTheme = btn.dataset.shots;
-      renderCws();
-      renderAmo();
     });
   });
 

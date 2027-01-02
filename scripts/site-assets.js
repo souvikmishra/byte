@@ -24,7 +24,7 @@ const onlyCard = process.argv[2] === 'card';
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'byte-site-'));
+  const tmp = onlyCard ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'byte-site-'));
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });

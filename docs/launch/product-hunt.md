@@ -24,7 +24,7 @@ Tone: the problem first, then the fix. Plain words, no hype, no "best" or "#1" (
 | Open source | Yes, MIT | |
 | Launch tags (3) | Chrome Extensions · Open Source · Productivity | 3 |
 | Thumbnail | `design/store/producthunt/thumbnail-240x240.png` | 240 × 240 |
-| Gallery | `design/store/producthunt/gallery-1-1270x760.png` … `gallery-4-1270x760.png`, in order | 1270 × 760 |
+| Gallery | `design/store/producthunt/gallery-1-1270x760.png` … `gallery-5-1270x760.png`, in order | 1270 × 760 |
 | Video | https://www.youtube.com/watch?v=P0-Bcq4zOsk (the approved v4 film, uploaded 18 Dec) | |
 
 YouTube's brand rules forbid "YouTube" in a product's name but allow "for YouTube" in a description, so the name stays `BYTE` and the tagline uses "for YouTube".

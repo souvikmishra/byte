@@ -18,7 +18,7 @@ Copy-paste source for the Chrome Web Store and Firefox Add-ons forms. Store fiel
 | Category | Required | Dropdown | `Lifestyle` → `Well-being` |
 | Language | Required | Dropdown | `English` |
 | Store icon | Required | 128×128 PNG | `icons/icon128.png` |
-| Screenshots (1–5) | Required (≥1) | 1280×800 PNG, RGB, no alpha | **Dark set (chosen):** `design/store/chrome/shot-1.png` … `shot-5.png` |
+| Screenshots (1–5) | Required (≥1) | 1280×800 PNG, RGB, no alpha | `design/store/chrome/shot-1.png` … `shot-5.png` |
 | YouTube video URL | Optional (recommended) | Public/Unlisted YouTube URL | URL of uploaded `design/store/film/byte-launch-1080p.mp4` (see YouTube section below) |
 | Small promo tile | Recommended | 440×280 PNG, RGB, no alpha | `design/store/chrome/tile-440x280.png` |
 | Marquee promo tile | Optional | 1400×560 PNG, RGB, no alpha | `design/store/chrome/marquee-1400x560.png` |
@@ -44,7 +44,7 @@ Copy-paste source for the Chrome Web Store and Firefox Add-ons forms. Store fiel
 | Summary | Required | ≤250 chars | Short description block below (122 chars) |
 | Description | Required | Plain text / basic HTML | Long description block below |
 | Categories | Required (up to 2) | Dropdown | `Photos, Music & Videos`; `Appearance` |
-| Screenshots | Recommended | 1280×800 PNG | `design/store/chrome/shot-1.png` … `shot-5.png` (Dark set) |
+| Screenshots | Recommended | 1280×800 PNG | `design/store/chrome/shot-1.png` … `shot-5.png` |
 | Support site | Optional (recommended) | URL | `https://github.com/souvikmishra/byte/issues` |
 | Support email | Optional | Email | Leave blank (keeps personal email off the public listing) |
 | Homepage | Optional | URL | `https://github.com/souvikmishra/byte` |
@@ -120,7 +120,7 @@ BYTE is not affiliated with or endorsed by YouTube or Google.
 - **Language**: English.
 - **Images** (rendered by `npm run store-assets`; see `design/store/README.md`):
   - Store icon 128×128: `icons/icon128.png`.
-  - Screenshots 1280×800, in order: **Dark set (chosen):** `design/store/chrome/shot-1.png` … `shot-5.png`. (Light set exists in `design/store/chrome/light/` for reference; don't mix the two sets.)
+  - Screenshots 1280×800, in order: `design/store/chrome/shot-1.png` … `shot-5.png`.
   - Small promo tile 440×280: `design/store/chrome/tile-440x280.png`.
   - Marquee promo tile 1400×560 (optional): `design/store/chrome/marquee-1400x560.png`.
 - **YouTube video** (recommended): upload `design/store/film/byte-launch-1080p.mp4` to YouTube first (see section below) and paste its URL here. Chrome Web Store puts the video in slot 1 of the carousel.
@@ -174,7 +174,7 @@ Both stores' definitions, read again on 2 January 2027 for the first release wit
 - **Categories**: Photos, Music & Videos; Appearance.
 - **Summary**: the short description above.
 - **Description**: the long description above.
-- **Screenshots**: the same five as Chrome, in order: `design/store/chrome/shot-1.png` … `shot-5.png` (or the light set in `design/store/chrome/light/`). AMO has no promo tiles; the icon comes from the manifest.
+- **Screenshots**: the same five as Chrome, in order: `design/store/chrome/shot-1.png` … `shot-5.png`. AMO has no promo tiles; the icon comes from the manifest.
 - **Support email**: optional. Leave it blank to keep your email off the page; the support site is enough.
 - **Support site**: the issues link.
 - **Licence**: MIT.
